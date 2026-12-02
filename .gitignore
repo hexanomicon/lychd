@@ -1,0 +1,27 @@
+# Local environment
+.jj/
+.venv/
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python builds and caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Generated documentation
+/site/
+
+# Client builds and dependencies
+node_modules/
+.svelte-kit/
+.gradle/
