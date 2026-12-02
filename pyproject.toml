@@ -1,0 +1,289 @@
+[project]
+name = "lychd"
+dynamic = ["version"]
+description = "Systemd-native daemon for local agentic orchestration"
+readme = "README.md"
+authors = [
+    { name = "The Hexanomicon", email = "hexanomicon@proton.me" }
+]
+requires-python = ">=3.12, <3.15"
+license = { text = "MPL-2.0" }
+keywords = ["systemd", "agentic", "llm", "daemon", "litestar", "pydantic-ai", "quadlet", "ai"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+    "Operating System :: POSIX :: Linux",
+    "Environment :: No Input/Output (Daemon)",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Systems Administration",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Framework :: Pydantic",
+    "Typing :: Typed",
+]
+
+dependencies = [
+    "jinja2>=3.1.6",
+    "pydantic-settings[toml]>=2.10.1",
+    "litestar>=2.18.0",
+    "httpx<=0.28.1", # PINNED, review later
+]
+
+[project.urls]
+Homepage = "https://github.com/hexanomicon/lychd"
+Issues = "https://github.com/hexanomicon/lychd/issues"
+
+[dependency-groups]
+server = [
+    "litestar[sqlalchemy,structlog,jinja,pydantic,opentelemetry]>=2.18.0",
+    "litestar-granian>=0.14.2",
+    "litestar-vite",
+    "litestar-saq[psycopg]>=0.5.3",
+    "pydantic-ai-slim[openai, logfire]>=1.25.1",
+    "asyncpg>=0.29.0",
+]
+docs = [
+    "zensical"
+]
+test = [
+  "pytest",
+  "pytest-asyncio",
+  "pytest-xdist",
+  "pytest-mock",
+  "pytest-cov",
+  "polyfactory",
+  "pytest-sugar",
+]
+lint = [
+    "ruff>=0.1.0",
+    "codespell>=2.4.1",
+    "bump-my-version"
+]
+typing = [
+    "basedpyright>=1.1.0"
+]
+# NOTE:
+# `typing` is intentionally NOT included in `dev`.
+# Reason: some contributor setups (notably VSCodium + Pyright integration)
+# can degrade when basedpyright is always installed in the default dev env.
+# Use `make type-check` (which runs via `uv`) or sync the group explicitly
+# when strict type analysis is needed.
+dev = [
+    { include-group = "server" },
+    { include-group = "docs" },
+    { include-group = "test" },
+    { include-group = "lint" },
+]
+
+[project.scripts]
+lychd = "lychd.__main__:run_cli"
+
+# --- BUILD SYSTEM ---
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/lychd/__about__.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/LICENSE",
+    "/README.md",
+    "/TRADEMARKS.md",
+    "/pyproject.toml",
+    "/src",
+    "/tests",
+]
+exclude = [
+    "/.agents",
+    "/.cache",
+    "/.coverage",
+    "/.jj",
+    "/node_modules",
+    "/site",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lychd"]
+
+# --- TESTING (Pytest) ---
+[tool.pytest.ini_options]
+minversion = "6.0"
+testpaths = ["tests"]
+# Keep core pytest defaults here. Parallelism and coverage mode are controlled
+# by Makefile targets (`make test`, `make coverage`) to avoid duplicated flags.
+addopts = [
+    "--strict-markers",        # Fail on typos in markers
+    "--strict-config",         # Fail on bad config
+    "--tb=short",              # Cleaner error tracebacks
+    "-ra",                     # Show summary of skips/fails
+    "-v",                      # Verbose
+]
+
+log_cli = true
+log_cli_level = "DEBUG"
+log_cli_date_format = "%Y-%m-%d %H:%M:%S"
+log_cli_format = "%(asctime)s %(levelname)s %(message)s"
+
+markers = [
+    "unit: Pure logic tests. Fast. No database/network required.",
+    "integration: Tests that hit the DB, Redis, or external APIs. Slower.",
+    "slow: Tests that take a long time (e.g., heavy AI inference).",
+]
+
+# Silence noise from dependencies
+filterwarnings = [
+    "ignore::DeprecationWarning:pkg_resources",
+    "ignore::DeprecationWarning:google.*",
+    "ignore::DeprecationWarning:passlib.*",
+    "ignore::DeprecationWarning:litestar.constants.*",
+    "ignore::DeprecationWarning:httpx._client",
+]
+
+[tool.coverage.run]
+branch = true
+parallel = true
+concurrency = ["multiprocessing"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 80
+exclude_lines = [
+  'if TYPE_CHECKING:',
+  'pragma: no cover',
+  "if __name__ == .__main__.:",
+  'def __repr__',
+  'raise NotImplementedError',
+  'if 0:',
+  'class .*\bProtocol\):',
+  '@(abc\.)?abstractmethod',
+  'if settings\.debug:',
+]
+
+# --- LINTING (Ruff) ---
+[tool.ruff]
+line-length = 120
+target-version = "py313" # Restored to your preference
+src = ["src", "tests"]
+
+[tool.codespell]
+ignore-words-list = "tread,wither,selectin,selectinload"
+
+[tool.ruff.lint]
+select = ["ALL"]
+fixable = ["ALL"]
+
+# I merged your broad ignores ("D", "ANN") with the reference's specific ones.
+# This list is safer than ignoring "ALL" docstrings, but still suppresses
+# the annoying ones like "Missing docstring in __init__".
+ignore = [
+    "E501",    # Line length (Handled by formatter)
+    "ANN101",  # Missing type annotation for `self`
+    "ANN102",  # Missing type annotation for `cls`
+    "ANN401",  # Dynamically typed expressions (Any)
+    "D100",    # Missing docstring in public module
+    "D104",    # Missing docstring in public package
+    "D106",    # Missing docstring in public nested class
+    "D102",    # pydocstyle - missing docstring in public method
+    "D101",    # pydocstyle - missing docstring in public class
+    "D103",    # pydocstyle - missing docstring in public function
+    "D203",    # One-blank-line-before-class (conflicts with D211)
+    "D213",    # Multi-line-summary-second-line (conflicts with D212)
+    "TD003",   # Missing issue link for TODO
+    "FIX002",  # Line contains TODO (Restored your ignore)
+    "COM812",  # Trailing comma (Conflicts with formatter)
+    "ISC001",  # Implicit string concatenation (Conflicts with formatter)
+    "PLC0415", # Import outside toplevel (Useful for lazy loading)
+    "TC001",  # Move import to TYPE_CHECKING (Sometimes annoying with Pydantic)
+    "TC002",  # Move import to TYPE_CHECKING
+    "TC003",  # Move import to TYPE_CHECKING
+    "TD",      # flake8-todos - Ignores rules about TODO formatting
+    "PLR0913", # Too many arguments
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lychd", "tests"]
+
+[tool.ruff.lint.pep8-naming]
+# Allow SQLAlchemy standard class methods
+classmethod-decorators = [
+    "classmethod",
+    "sqlalchemy.ext.declarative.declared_attr",
+    "sqlalchemy.orm.declared_attr.directive",
+    "sqlalchemy.orm.declared_attr",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+# --- TESTS ---
+"tests/**/*" = [
+    "S101",    # Use of `assert` detected. (Standard for pytest, though insecure in production code).
+    "PLR2004", # Magic value used in comparison. (Allowed for assertions like `status == 200`).
+    "SLF001",  # Private member accessed. (Allowed for white-box testing of internal state).
+    "ARG001",  # Unused function argument. (Allowed for pytest fixtures that handle setup/teardown).
+    "D",       # Missing docstrings. (Test functions names should be descriptive enough).
+]
+
+# --- INIT FILES ---
+"__init__.py" = [
+    "F401",    # Module imported but unused. (Required for re-exporting symbols to the public API).
+    "D104",    # Missing docstring in public package. (Redundant for init files that just expose imports).
+    "TID252",  # Relative imports. (Idiomatic in __init__ to expose APIs via `from . import ...`).
+]
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# --- TYPE CHECKING (BasedPyright) ---
+[tool.pyright]
+include = ["src", "tests"]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "strict"
+reportMissingImports = true
+reportMissingTypeStubs = false
+disableBytesTypePromotions = true
+reportUnnecessaryTypeIgnoreComment = true
+# Restored to TRUE as per your original file.
+# You fixed the _engine issue, so you can afford to be strict here.
+reportPrivateUsage = true
+
+# --- VERSIONING ---
+[tool.bumpversion]
+current_version = "0.1.0"
+parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
+serialize = ["{major}.{minor}.{patch}"]
+search = "{current_version}"
+replace = "{new_version}"
+regex = false
+ignore_missing_files = false
+tag = true
+sign_tags = false
+tag_name = "v{new_version}"
+tag_message = "Bump version: {current_version} → {new_version}"
+allow_dirty = false
+commit = true
+message = "Bump version: {current_version} → {new_version}"
+commit_args = ""
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "src/lychd/__about__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'
+
+[[tool.bumpversion.files]]
+filename = "package.json"
+search = '"version": "{current_version}"'
+replace = '"version": "{new_version}"'
