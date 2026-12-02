@@ -1,13 +1,18 @@
 [project]
 name = "lychd"
 dynamic = ["version"]
-description = "Systemd-native daemon for local agentic orchestration"
+description = "Local agentic orchestration for Linux, macOS and Windows"
 readme = "README.md"
 authors = [
-    { name = "The Hexanomicon", email = "hexanomicon@proton.me" }
+    { name = "LychD contributors", email = "hexanomicon@proton.me" }
 ]
-requires-python = ">=3.12, <3.15"
-license = { text = "MPL-2.0" }
+requires-python = ">=3.12, <3.16"
+license = "MPL-2.0"
+license-files = [
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "clients/web/static/THIRD_PARTY_NOTICES.txt",
+]
 keywords = ["systemd", "agentic", "llm", "daemon", "litestar", "pydantic-ai", "quadlet", "ai"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
@@ -15,9 +20,13 @@ classifiers = [
     "Intended Audience :: System Administrators",
     "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
     "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
     "Environment :: No Input/Output (Daemon)",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: System :: Systems Administration",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Framework :: Pydantic",
@@ -25,10 +34,39 @@ classifiers = [
 ]
 
 dependencies = [
+    "advanced-alchemy>=1.12.0",
+    "alembic>=1.20.1",
+    "anyio>=4.16.0",
+    "asyncpg>=0.29.0",
+    "click>=8.1.0",
+    "dnspython>=2.9.2,<3",
+    "h11>=0.16.0,<0.17",
+    "http-message-signatures==3.0.0", # exact Intercom message-signature adapter contract
+    "http-sf==1.5.0", # exact Intercom structured-field parser contract
+    "httpx2>=2.16.0,<3",
     "jinja2>=3.1.6",
-    "pydantic-settings[toml]>=2.10.1",
-    "litestar>=2.18.0",
-    "httpx<=0.28.1", # PINNED, review later
+    "litestar[sqlalchemy,structlog,pydantic,opentelemetry]>=2.24.0,<3", # v3 migration not audited
+    "litestar-granian>=0.17.0",
+    "litestar-saq>=0.5.3",
+    "pgvector>=0.5.1",
+    "psycopg[pool]>=3.3.9,<4",
+    "pydantic>=2.14.3",
+    "pydantic-ai-slim[logfire,openai]==2.77.0", # exact agent/message/Graph adapter contract
+    "pydantic-settings[toml]>=2.16.2",
+    "rich>=13.9.0",
+    "sqlalchemy>=2.1.8",
+    "structlog>=24.4.0",
+    "tomlkit>=0.15.2",
+    "typing-extensions==4.16.0",
+    "certifi>=2026.10.23",
+    "cryptography>=50.0.2,<51",
+]
+
+[project.optional-dependencies]
+# Psycopg's binary extra selects the native wheel matching the adapter version.
+# The production Vessel uses system libpq and rejects the binary distribution.
+postgres-binary = [
+    "psycopg[binary]",
 ]
 
 [project.urls]
@@ -36,33 +74,34 @@ Homepage = "https://github.com/hexanomicon/lychd"
 Issues = "https://github.com/hexanomicon/lychd/issues"
 
 [dependency-groups]
-server = [
-    "litestar[sqlalchemy,structlog,jinja,pydantic,opentelemetry]>=2.18.0",
-    "litestar-granian>=0.14.2",
-    "litestar-vite",
-    "litestar-saq[psycopg]>=0.5.3",
-    "pydantic-ai-slim[openai, logfire]>=1.25.1",
-    "asyncpg>=0.29.0",
-]
 docs = [
     "zensical"
 ]
 test = [
+  "discord.py==2.7.1", # exact optional Discord edge contract, exercised only by development checks
   "pytest",
   "pytest-asyncio",
   "pytest-xdist",
   "pytest-mock",
   "pytest-cov",
-  "polyfactory",
   "pytest-sugar",
+  "respx",
+  "selectolax",
+  "httpx>=0.28.1",
+  "pytest-httpx2==1.0.0",
+]
+container-test = [
+  "testcontainers[postgres]>=4.15.0,<5",
 ]
 lint = [
-    "ruff>=0.1.0",
+    "ruff>=0.17.4",
     "codespell>=2.4.1",
     "bump-my-version"
 ]
 typing = [
-    "basedpyright>=1.1.0"
+    { include-group = "desktop-browser" },
+    "basedpyright>=1.40.2",
+    "numpy>=2.0,<3",
 ]
 # NOTE:
 # `typing` is intentionally NOT included in `dev`.
@@ -71,10 +110,16 @@ typing = [
 # Use `make type-check` (which runs via `uv`) or sync the group explicitly
 # when strict type analysis is needed.
 dev = [
-    { include-group = "server" },
     { include-group = "docs" },
     { include-group = "test" },
     { include-group = "lint" },
+]
+music-probe = [
+    "dawdreamer==0.9.0",
+    "numpy>=2.0,<3",
+]
+desktop-browser = [
+    "playwright==1.65.2",
 ]
 
 [project.scripts]
@@ -82,28 +127,51 @@ lychd = "lychd.__main__:run_cli"
 
 # --- BUILD SYSTEM ---
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
 path = "src/lychd/__about__.py"
 
-[tool.hatch.build.targets.sdist]
-include = [
-    "/LICENSE",
-    "/README.md",
-    "/TRADEMARKS.md",
-    "/pyproject.toml",
-    "/src",
-    "/tests",
-]
+[tool.hatch.build]
 exclude = [
     "/.agents",
     "/.cache",
     "/.coverage",
     "/.jj",
-    "/node_modules",
+    "/clients/web/.svelte-kit",
+    "/clients/web/**/.vite",
+    "/clients/web/**/build",
+    "/clients/web/**/dist",
+    "/clients/web/**/dist-ssr",
+    "/clients/web/**/*.tsbuildinfo",
+    "*.log",
+    "*-debug.log*",
+    "*-error.log*",
+    ".env*",
+    "!.env.*.example",
+    "!.env.testing",
+    "node_modules",
     "/site",
+]
+
+[tool.hatch.build.targets.sdist]
+# Prune npm workspace links before Hatch visits their tracked source directories.
+skip-excluded-dirs = true
+include = [
+    "/.containerignore",
+    "/Containerfile",
+    "/Containerfile.tests",
+    "/LICENSE",
+    "/Makefile",
+    "/README.md",
+    "/THIRD_PARTY_NOTICES.md",
+    "/clients/web",
+    "/pyproject.toml",
+    "/scripts",
+    "/src",
+    "/tests",
+    "/uv.lock",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -123,7 +191,7 @@ addopts = [
     "-v",                      # Verbose
 ]
 
-log_cli = true
+log_cli = false
 log_cli_level = "DEBUG"
 log_cli_date_format = "%Y-%m-%d %H:%M:%S"
 log_cli_format = "%(asctime)s %(levelname)s %(message)s"
@@ -131,7 +199,9 @@ log_cli_format = "%(asctime)s %(levelname)s %(message)s"
 markers = [
     "unit: Pure logic tests. Fast. No database/network required.",
     "integration: Tests that hit the DB, Redis, or external APIs. Slower.",
+    "container: Explicit disposable-container receipt excluded from the ordinary test/check gate.",
     "slow: Tests that take a long time (e.g., heavy AI inference).",
+    "httpx2: Configure the HTTPX2 RESPX bridge fixture.",
 ]
 
 # Silence noise from dependencies
@@ -183,8 +253,6 @@ fixable = ["ALL"]
 # the annoying ones like "Missing docstring in __init__".
 ignore = [
     "E501",    # Line length (Handled by formatter)
-    "ANN101",  # Missing type annotation for `self`
-    "ANN102",  # Missing type annotation for `cls`
     "ANN401",  # Dynamically typed expressions (Any)
     "D100",    # Missing docstring in public module
     "D104",    # Missing docstring in public package
@@ -204,6 +272,8 @@ ignore = [
     "TC003",  # Move import to TYPE_CHECKING
     "TD",      # flake8-todos - Ignores rules about TODO formatting
     "PLR0913", # Too many arguments
+    "PLR0917", # Positional-argument count follows the same policy as PLR0913.
+    "CPY001",  # The root LICENSE owns project terms; per-file copyright headers are not required.
 ]
 
 [tool.ruff.lint.isort]
@@ -237,13 +307,21 @@ ban-relative-imports = "all"
     "D104",    # Missing docstring in public package. (Redundant for init files that just expose imports).
     "TID252",  # Relative imports. (Idiomatic in __init__ to expose APIs via `from . import ...`).
 ]
+
+# --- DB MIGRATIONS ---
+"src/lychd/db/migrations/versions/*" = [
+    "D",       # Docstring rules. (Migration files follow the semi-generated alembic template).
+    "E501",    # Line length. (Autogenerated column DDL can be long).
+    "INP001",  # Implicit namespace package. (Alembic version dirs carry no __init__.py).
+    "PGH003",  # Blanket type-ignore. (The alembic script template uses `# type: ignore`).
+]
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 
 # --- TYPE CHECKING (BasedPyright) ---
 [tool.pyright]
-include = ["src", "tests"]
+include = ["scripts", "src", "tests"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "strict"
@@ -257,19 +335,19 @@ reportPrivateUsage = true
 
 # --- VERSIONING ---
 [tool.bumpversion]
-current_version = "0.1.0"
+current_version = "0.0.2"
 parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
 serialize = ["{major}.{minor}.{patch}"]
 search = "{current_version}"
 replace = "{new_version}"
 regex = false
 ignore_missing_files = false
-tag = true
+tag = false
 sign_tags = false
 tag_name = "v{new_version}"
 tag_message = "Bump version: {current_version} → {new_version}"
 allow_dirty = false
-commit = true
+commit = false
 message = "Bump version: {current_version} → {new_version}"
 commit_args = ""
 
@@ -282,8 +360,3 @@ replace = 'version = "{new_version}"'
 filename = "src/lychd/__about__.py"
 search = '__version__ = "{current_version}"'
 replace = '__version__ = "{new_version}"'
-
-[[tool.bumpversion.files]]
-filename = "package.json"
-search = '"version": "{current_version}"'
-replace = '"version": "{new_version}"'
