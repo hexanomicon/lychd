@@ -1,0 +1,27 @@
+[project]
+name = "lychd"
+version = "0.1.0"
+description = "LychD v1: chat with your local documents using local models"
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.30",
+    "httpx>=0.28",
+    "litestar[standard]>=2.24.0,<3",
+    "pypdfium2>=4.30",
+    "python-docx>=1.1",
+]
+
+[project.scripts]
+lychd = "lychd.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
