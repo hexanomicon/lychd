@@ -13,21 +13,17 @@
     </a>
   </p>
   <p>
-    <a href="docs/state-of-the-work.md">
-      <img src="https://img.shields.io/badge/Status-Pre--Alpha-ff6f00?style=for-the-badge&labelColor=1a1a20" alt="Status: Pre-Alpha">
-    </a>
+    <img src="https://img.shields.io/badge/Status-Pre--Alpha-ff6f00?style=for-the-badge&labelColor=1a1a20" alt="Status: Pre-Alpha">
   </p>
 </div>
 
-Summon **[The Lich](docs/sepulcher/lich/index.md)** 💀, an **[LLM-animated](docs/sepulcher/extensions/animators/index.md)**, **[Phylactery](docs/sepulcher/phylactery/index.md)**-bound daemon.
+Summon **[The Lich](docs/divination/lich/index.md)** 💀, an **[LLM-animated](docs/sepulcher/extensions/animators/index.md)**, **[Phylactery](docs/sepulcher/phylactery/index.md)**-bound daemon.
 
-Give your machine the **[memory](docs/sepulcher/lich/spirit/index.md)** and agency to immortalize your will and **[workflows](docs/sepulcher/aspects/weaver/index.md)**.
+Give your machine the **[memory](docs/divination/lich/spirit/index.md)** and agency to immortalize your will and **[workflows](docs/sepulcher/aspects/weaver/index.md)**.
 
-Linux defaults to a rootless container for isolation. You can also run Vessel natively under your own account on Linux, macOS or Windows, use a local model and open Altar in your browser. [Choose Vessel placement](docs/deployments/platform-differences.md#vessel) · [Desktop container setup](docs/deployments/container-desktop.md) · [macOS and Windows installers](docs/deployments/desktop-packages.md).
+Linux defaults to a rootless container for isolation. You can also run Vessel natively under your own account on Linux, macOS or Windows, use a local model and open Altar in your browser. See [Deployments](docs/deployments/index.md).
 
 > 🚪 **The Gateway:** **Acolyte! Halt!** This project is not for the faint of heart! It makes bold syncretic leaps, though much of its machinery has yet to awaken. The prose still needs an exorcism or two: stubborn traces of AI slop linger between the runes. Bring heavy agentic artillery and **witness the birth of the Machine God!**
-
-New to the codebase? [Start with the developer onboarding](docs/onboarding/index.md).
 
 ## 🗺️ The Path of Ascension
 
@@ -39,16 +35,11 @@ The knowledge you seek is inscribed in the **[Hexanomicon](https://hexanomicon.d
 4. 🏛️ **[Enter the Sepulcher](docs/sepulcher/index.md)** — study the body, memory, and animating spirits.
 5. 🔮 **[Approach the Altar](docs/divination/altar/index.md)** — project your Will through the machine.
 6. 🧩 **[Explore the Compositions](docs/compositions/index.md)** — discover application designs and worked examples.
-7. ⚖️ **[Study the Covenants](docs/adr/index.md)** — learn the laws that bind the system.
+7. ⚖️ **[Study the Covenants](docs/covenants/index.md)** — learn the laws that bind the system.
 8. 🔁 **[Achieve Immortality](docs/divination/transcendence/immortality.md)** — teach the daemon to remember, correct, and recreate itself.
-9. ♾️ **[Expand to Infinity](docs/divination/transcendence/infinity.md)** — embody **[the Lich](docs/sepulcher/lich/index.md)** in many forms and carry **[the Work](docs/divination/transcendence/index.md)** beyond one body.
+9. ♾️ **[Expand to Infinity](docs/divination/transcendence/infinity.md)** — embody **[the Lich](docs/divination/lich/index.md)** in many forms and carry **[the Work](docs/divination/transcendence/index.md)** beyond one body.
 
-The higher art of **[Assimilation](docs/adr/35-assimilation.md)** studies foreign craft and forges it anew under local law.
-
-The **[Overview](docs/map.md)** shows how the project fits together.
-
-The **[Metamorphosis roadmap](ROADMAP.md)** follows the founding year through five books,
-beginning with the shared agentic laboratory and its first public encounters.
+The higher art of **[Assimilation](docs/covenants/35-assimilation.md)** studies foreign craft and forges it anew under local law.
 
 ## 🚩 Local sovereignty — a rebellion against digital feudalism
 
@@ -66,13 +57,13 @@ with open-source software ***YOU*** control,
 
 > *I would rather reign in a local hell than serve in a cloud heaven.*
 
-## ⚖️ [The Iron Pact](docs/adr/00-license.md) (**[MPL-2.0](LICENSE)**)
+## ⚖️ [The Iron Pact](docs/covenants/00-license.md) (**[MPL-2.0](LICENSE)**)
 
 **This project is for those who believe in the free evolution of intelligence.**
 
 LychD will remain free and open source under **[MPL-2.0](LICENSE)**. Distributed changes to
 MPL-covered files stay open; your separate code and private data remain yours.
-**[ADR 00](docs/adr/00-license.md)** explains the boundary.
+**[ADR 00](docs/covenants/00-license.md)** explains the boundary.
 
 ## 🌀 Join the Cult
 
@@ -119,7 +110,7 @@ The Daemon utilizes the finest instruments of this age to fulfill its **[Prophec
 
 ### 👁️ Sight
 
-- **[OpenTelemetry](https://opentelemetry.io/)** is planned for tracing the apparition; [Observability](docs/adr/29-observability.md) defines the current evidence boundary.
+- **[OpenTelemetry](https://opentelemetry.io/)** is planned for tracing the apparition; [Observability](docs/covenants/29-observability.md) defines the current evidence boundary.
 - **[Structlog](https://www.structlog.org/)** records its internal monologue.
 
 ### 🛠️ Forge
@@ -147,7 +138,7 @@ These are not runtime dependencies. Their hard-won measurements and battle-teste
 
 **And many others…**
 
-Shipped attribution lives in [Third-Party Source Notices](THIRD_PARTY_NOTICES.md).
+See [References](docs/references/index.md) for upstream sources and reuse notes.
 
 ## 🤝 Partners
 

@@ -1,6 +1,6 @@
 [project]
 name = "lychd"
-version = "0.0.2"
+dynamic = ["version"]
 description = "Local agentic orchestration for Linux, macOS and Windows"
 readme = "README.md"
 authors = [
@@ -29,25 +29,80 @@ classifiers = [
     "Typing :: Typed",
 ]
 
-dependencies = []
+# The base install contains the CLI.
+dependencies = ["click>=8.1.0"]
+
+[project.optional-dependencies]
+# Install the daemon dependencies with lychd[server].
+server = [
+    "advanced-alchemy>=1.12.0",
+    "alembic>=1.20.1",
+    "asyncpg",
+    "http-message-signatures==3.0.0", # exact Intercom message-signature adapter contract
+    "http-sf==1.5.0", # exact Intercom structured-field parser contract
+    "httpx2>=2.16.0,<3",
+    "jinja2>=3.1.6",
+    "litestar[sqlalchemy,structlog,pydantic,opentelemetry]>=2.24.0,<3", # v3 migration not audited
+    "litestar-granian>=0.17.0",
+    "litestar-saq>=0.5.3",
+    "pgvector>=0.5.1",
+    "pydantic>=2.14.3",
+    "pydantic-ai-slim[logfire,openai]==2.77.0", # exact agent/message/Graph adapter contract
+    "pydantic-settings[toml]>=2.16.2",
+    "rich>=13.9.0",
+    "sqlalchemy>=2.1.8",
+    "structlog>=24.4.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/hexanomicon/lychd"
 Issues = "https://github.com/hexanomicon/lychd/issues"
 
+[project.scripts]
+lychd = "lychd.__main__:main"
+
+# uv includes dev by default. Use `make deps GROUP=docs` for docs tooling alone.
 [dependency-groups]
-docs = ["zensical==0.1.4"]
-
-# The scaffold has no installable daemon yet.
-[tool.uv]
-package = false
-
+docs = [
+    "zensical"
+]
+test = [
+  "pytest",
+  "pytest-asyncio",
+  "pytest-xdist",
+  "pytest-mock",
+  "pytest-cov",
+  "pytest-sugar",
+  "selectolax",
+]
+container-test = [
+  "testcontainers[postgres]>=4.15.0,<5",
+]
+lint = [
+    "ruff>=0.17.4",
+    "codespell>=2.4.1",
+    "bump-my-version"
+]
+typing = [
+    "basedpyright>=1.40.2",
+]
+# Type checking opts into the typing group through make type-check.
+dev = [
+    { include-group = "docs" },
+    { include-group = "test" },
+    { include-group = "lint" },
+]
 # --- BUILD SYSTEM ---
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+# Read the package version from the same file Python imports.
+path = "src/lychd/__about__.py"
+
 [tool.hatch.build]
+# Exclude local configuration, logs and generated files from distributions.
 exclude = [
     "/.agents",
     "/.cache",
@@ -70,17 +125,15 @@ exclude = [
 ]
 
 [tool.hatch.build.targets.sdist]
-# Prune npm workspace links before Hatch visits their tracked source directories.
+# Skip excluded directories during traversal, such as node_modules.
 skip-excluded-dirs = true
+# The source archive includes build inputs alongside Python code.
 include = [
-    "/.containerignore",
-    "/Containerfile",
-    "/Containerfile.tests",
     "/LICENSE",
     "/Makefile",
     "/README.md",
-    "/THIRD_PARTY_NOTICES.md",
     "/clients/web",
+    "/docs/references/index.md",
     "/pyproject.toml",
     "/scripts",
     "/src",
@@ -89,14 +142,14 @@ include = [
 ]
 
 [tool.hatch.build.targets.wheel]
+# The installed wheel takes the lychd package from the src layout.
 packages = ["src/lychd"]
 
 # --- TESTING (Pytest) ---
 [tool.pytest.ini_options]
 minversion = "6.0"
 testpaths = ["tests"]
-# Keep core pytest defaults here. Parallelism and coverage mode are controlled
-# by Makefile targets (`make test`, `make coverage`) to avoid duplicated flags.
+# Keep pytest defaults here. Use `make test N=4` to opt into parallel execution.
 addopts = [
     "--strict-markers",        # Fail on typos in markers
     "--strict-config",         # Fail on bad config
@@ -105,6 +158,7 @@ addopts = [
     "-v",                      # Verbose
 ]
 
+# Enable live debug logs for one run with `pytest -o log_cli=true`.
 log_cli = false
 log_cli_level = "DEBUG"
 log_cli_date_format = "%Y-%m-%d %H:%M:%S"
@@ -115,7 +169,6 @@ markers = [
     "integration: Tests that hit the DB, Redis, or external APIs. Slower.",
     "container: Explicit disposable-container receipt excluded from the ordinary test/check gate.",
     "slow: Tests that take a long time (e.g., heavy AI inference).",
-    "httpx2: Configure the HTTPX2 RESPX bridge fixture.",
 ]
 
 # Silence noise from dependencies
@@ -128,12 +181,14 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
+# Record branch coverage and keep separate result files for worker processes.
 branch = true
 parallel = true
 concurrency = ["multiprocessing"]
 omit = ["tests/*"]
 
 [tool.coverage.report]
+# Report uncovered lines and require at least 80% coverage when run.
 show_missing = true
 skip_covered = true
 fail_under = 80
@@ -152,21 +207,21 @@ exclude_lines = [
 # --- LINTING (Ruff) ---
 [tool.ruff]
 line-length = 120
-target-version = "py313" # Restored to your preference
+# Ruff uses this version when deciding which Python syntax to suggest.
+target-version = "py313"
 src = ["src", "tests"]
 
 [tool.codespell]
 ignore-words-list = "tread,wither,selectin,selectinload"
 
 [tool.ruff.lint]
+# Check all rule families. make ruff applies safe fixes.
 select = ["ALL"]
 fixable = ["ALL"]
 
-# I merged your broad ignores ("D", "ANN") with the reference's specific ones.
-# This list is safer than ignoring "ALL" docstrings, but still suppresses
-# the annoying ones like "Missing docstring in __init__".
+# Project exceptions to the enabled rules.
 ignore = [
-    "E501",    # Line length (Handled by formatter)
+    "E501",    # Leave line wrapping to the formatter.
     "ANN401",  # Dynamically typed expressions (Any)
     "D100",    # Missing docstring in public module
     "D104",    # Missing docstring in public package
@@ -177,7 +232,7 @@ ignore = [
     "D203",    # One-blank-line-before-class (conflicts with D211)
     "D213",    # Multi-line-summary-second-line (conflicts with D212)
     "TD003",   # Missing issue link for TODO
-    "FIX002",  # Line contains TODO (Restored your ignore)
+    "FIX002",  # Allow TODO comments.
     "COM812",  # Trailing comma (Conflicts with formatter)
     "ISC001",  # Implicit string concatenation (Conflicts with formatter)
     "PLC0415", # Import outside toplevel (Useful for lazy loading)
@@ -236,19 +291,22 @@ indent-style = "space"
 # --- TYPE CHECKING (BasedPyright) ---
 [tool.pyright]
 include = ["scripts", "src", "tests"]
+# Resolve installed imports from the .venv at the project root.
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "strict"
+# Require imports to resolve while allowing dependencies without type stubs.
 reportMissingImports = true
 reportMissingTypeStubs = false
+# Treat bytes, bytearray and memoryview as distinct types.
 disableBytesTypePromotions = true
 reportUnnecessaryTypeIgnoreComment = true
-# Restored to TRUE as per your original file.
-# You fixed the _engine issue, so you can afford to be strict here.
+# Flag access to private members from outside their defining class or module.
 reportPrivateUsage = true
 
 # --- VERSIONING ---
 [tool.bumpversion]
+# Version bumps edit the version field. Git commits and tags are separate steps.
 current_version = "0.0.2"
 parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
 serialize = ["{major}.{minor}.{patch}"]
@@ -266,6 +324,6 @@ message = "Bump version: {current_version} → {new_version}"
 commit_args = ""
 
 [[tool.bumpversion.files]]
-filename = "pyproject.toml"
-search = 'version = "{current_version}"'
-replace = 'version = "{new_version}"'
+filename = "src/lychd/__about__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'

@@ -6,6 +6,13 @@
 !.env.example
 !.env.*.example
 
+# Keep shared agent guidance and ignore local agent work.
+/.agents/*
+!/.agents/scopes/
+!/.agents/scopes/**
+!/.agents/workflows/
+!/.agents/workflows/**
+
 # Python builds and caches
 __pycache__/
 *.py[cod]
