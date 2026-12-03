@@ -15,8 +15,8 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from lychd.config import Paths
-from lychd.download import download
+from lychd.config.settings import Paths
+from lychd.system.services.download import download
 
 LLAMA_BUILD = "b12722"
 _RELEASE_URL = "https://github.com/ggml-org/llama.cpp/releases/download/{build}/{file}"

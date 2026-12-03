@@ -15,7 +15,10 @@ from litestar.datastructures import State
 from litestar.exceptions import ValidationException
 from litestar.response import Stream
 
-from lychd import answer, db, ingest, llm, retrieve
+from lychd.db import postgres
+from lychd.domain.answering import answer, retrieve
+from lychd.domain.indexing import ingest
+from lychd.domain.models import llm
 
 
 @asynccontextmanager
@@ -23,7 +26,7 @@ async def lifespan(app: Litestar) -> AsyncIterator[None]:
     # Every model call would otherwise be logged at INFO on the launcher's console.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
-    app.state.pool = await db.create_pool()
+    app.state.pool = await postgres.create_pool()
     app.state.http = httpx.AsyncClient()
     try:
         yield

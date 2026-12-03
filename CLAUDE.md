@@ -51,12 +51,18 @@ Metal). Only Postgres runs in a container.
 
 | Area | Files |
 |---|---|
-| Configuration and pins | `config.py` (paths, ports, image), `runtime.py` (llama.cpp build), `models.py` (GGUFs) |
-| Processes and containers | `launcher.py` (setup/start/stop), `procs.py` (the only OS-specific code), `container.py` |
-| Indexing | `parse.py` (pypdfium2, python-docx) → `chunk.py` → `ingest.py` |
-| Asking | `retrieve.py` (vector + full-text, RRF) → `answer.py` (prompt, `[n]` citations) |
-| Interfaces | `app.py` (HTTP API), `cli.py` (`lychd` command), `housekeeping.py` (status, uninstall) |
-| Database | `db.py`, `migrations/*.sql` (numbered, applied at start) |
+| Entry points | `main.py` (`lychd` command), `app.py` (HTTP API) |
+| Command line | `cli/commands.py` (subcommands, arguments), `cli/base.py` (calls to the running API) |
+| Configuration | `config/settings.py` (paths, ports: env vars), `config/constants.py` (host, DB names, image pin) |
+| Models | `domain/models/`: `catalog.py` (GGUF pins), `runtime.py` (llama.cpp build), `llm.py` (clients) |
+| Indexing | `domain/indexing/`: `parse.py` (pypdfium2, python-docx) → `chunk.py` → `ingest.py` |
+| Asking | `domain/answering/`: `retrieve.py` (vector + full-text, RRF) → `answer.py` (prompt, `[n]` citations) |
+| Start, stop, remove | `domain/orchestration/`: `launcher.py` (setup/start/stop), `housekeeping.py` (status, uninstall) |
+| Host services | `system/services/`: `procs.py` (the only OS-specific code), `container.py`, `download.py`, `credentials.py` |
+| Database | `db/postgres.py` (connections, migration runner), `db/migrations/*.sql` (numbered, applied at start) |
+
+Imports point downward: `main`/`cli`/`app` → `domain` → `db` → `system` → `config`. The one
+exception is `launcher.py`, which imports `app.py` in order to serve it.
 
 ## Commands
 

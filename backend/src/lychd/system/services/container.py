@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-from lychd.config import DB_NAME, DB_USER, HOST, PG_IMAGE
+from lychd.config.constants import DB_NAME, DB_USER, HOST, PG_IMAGE
 
 LABEL = "app=lychd"
 CONTAINER = "lychd-postgres"

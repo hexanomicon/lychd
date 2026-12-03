@@ -7,8 +7,9 @@ from collections.abc import AsyncIterator
 
 import httpx
 
-from lychd import config
-from lychd.models import EMBED_DIM
+from lychd.config import settings
+from lychd.config.constants import HOST
+from lychd.domain.models.catalog import EMBED_DIM
 
 EMBED_BATCH = 32
 
@@ -18,11 +19,11 @@ class ModelError(RuntimeError):
 
 
 def chat_url() -> str:
-    return f"http://{config.HOST}:{config.ports().chat}"
+    return f"http://{HOST}:{settings.ports().chat}"
 
 
 def embed_url() -> str:
-    return f"http://{config.HOST}:{config.ports().embed}"
+    return f"http://{HOST}:{settings.ports().embed}"
 
 
 async def embed(client: httpx.AsyncClient, texts: list[str]) -> list[list[float]]:

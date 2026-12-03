@@ -8,16 +8,18 @@ from typing import Any
 
 import asyncpg
 
-from lychd import config
+from lychd.config import settings
+from lychd.config.constants import DB_NAME, DB_USER, HOST
+from lychd.system.services.credentials import pg_password
 
 
 def connect_kwargs() -> dict[str, Any]:
     return {
-        "host": config.HOST,
-        "port": config.ports().postgres,
-        "user": config.DB_USER,
-        "password": config.pg_password(config.paths()),
-        "database": config.DB_NAME,
+        "host": HOST,
+        "port": settings.ports().postgres,
+        "user": DB_USER,
+        "password": pg_password(settings.paths()),
+        "database": DB_NAME,
     }
 
 
@@ -56,7 +58,7 @@ async def create_pool() -> asyncpg.Pool:
 
 
 def _migrations() -> list[tuple[str, str]]:
-    folder = resources.files("lychd") / "migrations"
+    folder = resources.files("lychd.db") / "migrations"
     files = sorted((f for f in folder.iterdir() if f.name.endswith(".sql")), key=lambda f: f.name)
     return [(f.name.removesuffix(".sql"), f.read_text()) for f in files]
 

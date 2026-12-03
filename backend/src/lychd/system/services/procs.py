@@ -15,7 +15,7 @@ from typing import IO
 
 import httpx
 
-from lychd.config import HOST
+from lychd.config.constants import HOST
 
 
 @dataclass
