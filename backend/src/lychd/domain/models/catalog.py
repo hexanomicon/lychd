@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from lychd.config import Paths
-from lychd.download import download
+from lychd.config.settings import Paths
+from lychd.system.services.download import download
 
 
 @dataclass(frozen=True)

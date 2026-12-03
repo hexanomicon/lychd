@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from lychd.parse import Section
+from lychd.domain.indexing.parse import Section
 
 TARGET = 1000  # aim for chunks of about this many characters
 SPLIT_ABOVE = 1500  # split a single section only when it is longer than this

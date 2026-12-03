@@ -14,28 +14,31 @@ from pathlib import Path
 
 import httpx
 
-from lychd import config, container, db, llm, models, procs, runtime
-from lychd.config import HOST
+from lychd.config import settings
+from lychd.config.constants import HOST
+from lychd.db import postgres
+from lychd.domain.models import catalog, llm, runtime
+from lychd.system.services import container, credentials, procs
 
 
 def setup() -> int:
     """Download everything LychD needs into LYCHD_HOME (and the Postgres image). Idempotent."""
-    p = config.paths()
+    p = settings.paths()
     p.ensure()
     print(f"Setting up LychD in {p.home}")
     runtime.install(p)
-    for spec in (models.EMBED, models.CHAT):
-        models.pull(spec, p)
+    for spec in (catalog.EMBED, catalog.CHAT):
+        catalog.pull(spec, p)
     engine = container.find_engine()
     container.pull_image(engine)
-    config.pg_password(p)
+    credentials.pg_password(p)
     print("\nSetup complete. Start LychD with: lychd start")
     return 0
 
 
-def _embed_args(exe: Path, p: config.Paths, port: int) -> list[str]:
+def _embed_args(exe: Path, p: settings.Paths, port: int) -> list[str]:
     return [
-        str(exe), "-m", str(models.EMBED.path(p)), "--alias", "lychd-embed",
+        str(exe), "-m", str(catalog.EMBED.path(p)), "--alias", "lychd-embed",
         "--host", HOST, "--port", str(port),
         "--embedding", "--pooling", "last", "--embd-normalize", "2",
         "-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1",
@@ -44,9 +47,9 @@ def _embed_args(exe: Path, p: config.Paths, port: int) -> list[str]:
     ]  # fmt: skip
 
 
-def _chat_args(exe: Path, p: config.Paths, port: int) -> list[str]:
+def _chat_args(exe: Path, p: settings.Paths, port: int) -> list[str]:
     return [
-        str(exe), "-m", str(models.CHAT.path(p)), "--alias", "lychd-chat",
+        str(exe), "-m", str(catalog.CHAT.path(p)), "--alias", "lychd-chat",
         "--host", HOST, "--port", str(port),
         "-ngl", "99", "-c", "8192", "-np", "1", "--jinja",
         "-cram", "512",  # cap the prompt cache at 512 MiB (default is up to 8 GiB)
@@ -67,12 +70,12 @@ def _raise_interrupt(signum, frame):  # SIGTERM from `lychd stop` → same path 
 
 
 def start() -> int:
-    p = config.paths()
+    p = settings.paths()
     p.ensure()
-    ports = config.ports()
+    ports = settings.ports()
 
     exe = runtime.find_llama_server(p)
-    missing = ([] if exe and exe.exists() else ["llama.cpp runtime"]) + [f"{m.role} model" for m in models.missing(p)]
+    missing = ([] if exe and exe.exists() else ["llama.cpp runtime"]) + [f"{m.role} model" for m in catalog.missing(p)]
     if missing:
         print(f"Missing: {', '.join(missing)}. Run `lychd setup` first.")
         return 1
@@ -88,7 +91,7 @@ def start() -> int:
     if stale:
         print(f"Cleaned up after a previous run that didn't stop properly: {', '.join(stale)}")
     busy = [
-        f"  - port {port} ({name}) is used by another program; set {config.PORT_ENV_VARS[name]} to use a different port"
+        f"  - port {port} ({name}) is used by another program; set {settings.PORT_ENV_VARS[name]} to use a different port"
         for name, port in asdict(ports).items()
         if procs.port_in_use(port)
     ]
@@ -102,10 +105,10 @@ def start() -> int:
     code = 0
     try:
         print("Starting the database…")
-        container.start_postgres(engine, config.pg_password(p), ports.postgres)
+        container.start_postgres(engine, credentials.pg_password(p), ports.postgres)
         postgres_started = True
         container.wait_ready(engine, timeout=90)
-        applied = asyncio.run(db.migrate())
+        applied = asyncio.run(postgres.migrate())
         if applied:
             print(f"  database schema updated: {', '.join(applied)}")
 
@@ -154,7 +157,7 @@ def start() -> int:
 
 def stop() -> int:
     """Stop a running LychD, or clean up after one that crashed."""
-    p = config.paths()
+    p = settings.paths()
     entries = procs.read_pids(p.pids)
     launcher = entries.get("launcher") or {}
     pid, port = launcher.get("pid"), launcher.get("port")

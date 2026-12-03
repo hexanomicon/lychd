@@ -1,4 +1,4 @@
-"""The `lychd` command."""
+"""The `lychd` subcommands and their arguments."""
 
 from __future__ import annotations
 
@@ -9,64 +9,44 @@ from pathlib import Path
 
 import httpx
 
-from lychd import config
-from lychd.config import HOST
+from lychd.cli.base import api_url, not_running, post
 
-
-def _api(path: str) -> str:
-    return f"http://{HOST}:{config.ports().api}{path}"
-
-
-def _not_running() -> int:
-    print("LychD isn't running. Start it in another terminal with: lychd start", file=sys.stderr)
-    return 1
-
-
-def _post(path: str, payload: dict) -> dict | None:
-    try:
-        r = httpx.post(_api(path), json=payload, timeout=None)
-    except httpx.ConnectError:
-        return None
-    if r.status_code >= 400:
-        raise SystemExit(f"Error {r.status_code}: {r.text}")
-    return r.json()
-
-
-# --- commands -------------------------------------------------------------------------
+# Heavy modules (the launcher, the parsers) are imported inside the commands that use them,
+# so `lychd ask` and friends start quickly.
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
-    from lychd import launcher
+    from lychd.domain.orchestration import launcher
 
     return launcher.setup()
 
 
 def cmd_start(args: argparse.Namespace) -> int:
-    from lychd import launcher
+    from lychd.domain.orchestration import launcher
 
     return launcher.start()
 
 
 def cmd_stop(args: argparse.Namespace) -> int:
-    from lychd import launcher
+    from lychd.domain.orchestration import launcher
 
     return launcher.stop()
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    from lychd import housekeeping
+    from lychd.domain.orchestration import housekeeping
 
     return housekeeping.status()
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
-    from lychd import housekeeping
+    from lychd.domain.orchestration import housekeeping
 
     return housekeeping.uninstall(yes=args.yes)
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
-    from lychd.ingest import discover
+    from lychd.domain.indexing.ingest import discover
 
     paths = [Path(x).expanduser().resolve() for x in args.paths]
     for path in paths:
@@ -74,8 +54,8 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             raise SystemExit(f"Not found: {path}")
 
     if args.dump:  # show what the parser extracts; no server needed
-        from lychd.chunk import chunk_sections
-        from lychd.parse import parse
+        from lychd.domain.indexing.chunk import chunk_sections
+        from lychd.domain.indexing.parse import parse
 
         for f in discover(paths):
             doc = parse(f)
@@ -90,9 +70,9 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         print("No PDF or Word (.docx) files found.")
         return 0
     print(f"Indexing {len(files)} file(s)…")
-    res = _post("/api/ingest", {"paths": [str(p) for p in paths]})
+    res = post("/api/ingest", {"paths": [str(p) for p in paths]})
     if res is None:
-        return _not_running()
+        return not_running()
     failed = 0
     for f in res["files"]:
         if f["status"] == "error":
@@ -110,9 +90,9 @@ def cmd_ingest(args: argparse.Namespace) -> int:
 
 
 def cmd_search(args: argparse.Namespace) -> int:
-    res = _post("/api/search", {"question": args.question, "top_k": args.k})
+    res = post("/api/search", {"question": args.question, "top_k": args.k})
     if res is None:
-        return _not_running()
+        return not_running()
     if not res["sources"]:
         print("Nothing indexed yet. Add files with: lychd ingest <folder>")
     for s in res["sources"]:
@@ -125,7 +105,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
     sources: list[dict] = []
     cited: list[int] = []
     try:
-        with httpx.stream("POST", _api("/api/ask"), json={"question": args.question}, timeout=None) as r:
+        with httpx.stream("POST", api_url("/api/ask"), json={"question": args.question}, timeout=None) as r:
             if r.status_code >= 400:
                 r.read()
                 raise SystemExit(f"Error {r.status_code}: {r.text}")
@@ -144,7 +124,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
                     print(f"\nError: {event['message']}", file=sys.stderr)
                     return 1
     except httpx.ConnectError:
-        return _not_running()
+        return not_running()
     print()
 
     shown = sources if args.all else [s for s in sources if s["n"] in cited]
@@ -153,9 +133,6 @@ def cmd_ask(args: argparse.Namespace) -> int:
         for s in shown:
             print(f"  [{s['n']}] {s['file_name']}, {s['locator']}")
     return 0
-
-
-# --- entry point ----------------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -192,22 +169,3 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="list all retrieved sources, not only cited ones")
     p.set_defaults(func=cmd_ask)
     return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    # Print each line as it happens, also when output goes to a file or pipe (e.g. a log).
-    sys.stdout.reconfigure(line_buffering=True)  # type: ignore[union-attr]
-    args = build_parser().parse_args(argv)
-    try:
-        return args.func(args)
-    except KeyboardInterrupt:
-        return 130
-    except Exception as e:  # show a clean message for expected failures
-        from lychd.container import ContainerError
-        from lychd.download import DownloadError
-        from lychd.runtime import LlamaRuntimeError
-
-        if isinstance(e, (ContainerError, DownloadError, LlamaRuntimeError)):
-            print(f"Error: {e}", file=sys.stderr)
-            return 1
-        raise

@@ -8,8 +8,8 @@ from collections.abc import AsyncIterator
 import asyncpg
 import httpx
 
-from lychd import llm
-from lychd.retrieve import Source, retrieve
+from lychd.domain.answering.retrieve import Source, retrieve
+from lychd.domain.models import llm
 
 NOT_FOUND = "I couldn't find this in your documents."
 

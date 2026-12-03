@@ -1,3 +1,3 @@
-from lychd.cli import main
+from lychd.main import main
 
 raise SystemExit(main())

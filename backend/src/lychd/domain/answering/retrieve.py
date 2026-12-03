@@ -8,8 +8,8 @@ from dataclasses import dataclass
 import asyncpg
 import httpx
 
-from lychd import llm
-from lychd.models import EMBED_QUERY_PREFIX
+from lychd.domain.models import llm
+from lychd.domain.models.catalog import EMBED_QUERY_PREFIX
 
 CANDIDATES = 30  # taken from each search before fusing
 TOP_K = 8

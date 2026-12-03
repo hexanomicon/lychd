@@ -9,11 +9,11 @@ from pathlib import Path
 import asyncpg
 import httpx
 
-from lychd import llm
-from lychd.chunk import chunk_sections
-from lychd.download import sha256_file
-from lychd.models import EMBED_MODEL_ID
-from lychd.parse import PARSER_VERSION, kind_of, parse
+from lychd.domain.indexing.chunk import chunk_sections
+from lychd.domain.indexing.parse import PARSER_VERSION, kind_of, parse
+from lychd.domain.models import llm
+from lychd.domain.models.catalog import EMBED_MODEL_ID
+from lychd.system.services.download import sha256_file
 
 
 @dataclass

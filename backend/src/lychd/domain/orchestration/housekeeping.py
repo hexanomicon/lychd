@@ -8,8 +8,11 @@ from pathlib import Path
 
 import httpx
 
-from lychd import config, container, db, launcher
-from lychd.config import HOST
+from lychd.config import settings
+from lychd.config.constants import HOST, PG_IMAGE
+from lychd.db import postgres
+from lychd.domain.orchestration import launcher
+from lychd.system.services import container
 
 _EXPECTED_HOME_ENTRIES = {"runtime", "models", "secrets", "logs", "run", ".DS_Store"}
 
@@ -43,8 +46,8 @@ def _pretty(path: Path) -> str:
 
 
 def status() -> int:
-    p = config.paths()
-    ports = config.ports()
+    p = settings.paths()
+    ports = settings.ports()
     print(f"LychD home: {_pretty(p.home)}")
 
     try:
@@ -72,7 +75,7 @@ def status() -> int:
     if engine:
         name = Path(engine).name
         rows.append(("database volume", container.volume_size(engine), f"{container.VOLUME} ({name})"))
-        rows.append(("Postgres image", container.image_size(engine), config.PG_IMAGE.split("@")[0]))
+        rows.append(("Postgres image", container.image_size(engine), PG_IMAGE.split("@")[0]))
     else:
         rows.append(("database volume", None, "container engine not running"))
     print("\nDisk use:")
@@ -82,12 +85,12 @@ def status() -> int:
     print(f"  {'total':<18} {fmt_size(total):>9}")
 
     if p.pg_password_file.exists():
-        print(f"\nDatabase: {db.dsn_for_display()}  (password in {_pretty(p.pg_password_file)})")
+        print(f"\nDatabase: {postgres.dsn_for_display()}  (password in {_pretty(p.pg_password_file)})")
     return 0
 
 
 def uninstall(yes: bool = False) -> int:
-    p = config.paths()
+    p = settings.paths()
     if p.home.exists():
         unexpected = sorted(e.name for e in p.home.iterdir() if e.name not in _EXPECTED_HOME_ENTRIES)
         if unexpected:
