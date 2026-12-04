@@ -1,4 +1,7 @@
 # Local environment
+/.aws/
+/.codex/
+/.cache/
 .jj/
 .venv/
 .env

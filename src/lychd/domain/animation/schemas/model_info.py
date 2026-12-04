@@ -8,3 +8,4 @@ class ModelInfo(BaseModel):
 
     id: str = Field(min_length=1)
     description: str | None = None
+    # ...

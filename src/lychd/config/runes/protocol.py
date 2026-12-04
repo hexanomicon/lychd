@@ -10,4 +10,10 @@ class Runic[T: RuneConfig](Protocol):
     """A runtime object that exposes the rune it was built from."""
 
     @property
-    def rune(self) -> T: ...
+    def rune(self) -> T:
+        """Expose the runtime's configuration.
+
+        Returns:
+            The validated rune used to configure this runtime.
+        """
+        ...

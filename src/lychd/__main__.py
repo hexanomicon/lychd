@@ -4,6 +4,7 @@ from lychd.cli.commands import cli
 
 
 def main() -> None:
+    """Run the CLI with the process arguments."""
     cli()
 
 

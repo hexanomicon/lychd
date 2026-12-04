@@ -17,25 +17,48 @@ class Connector(ABC):
     @property
     @abstractmethod
     def kind(self) -> str:
-        """Return the connector's protocol family."""
+        """Identify the connector protocol.
+
+        Returns:
+            The name of the connector's protocol family.
+        """
 
     @property
     @abstractmethod
     def base_url(self) -> str:
-        """Return the endpoint root used by this connector."""
+        """Expose the address for this connector.
+
+        Returns:
+            The endpoint root used for requests.
+        """
 
 
 class ModelConnector(ABC):
     @abstractmethod
     def list_models(self) -> Sequence[ModelInfo]:
-        """Return the models available through this connector."""
+        """Discover the available models.
+
+        Returns:
+            Metadata about models available through this connector.
+        """
 
     @abstractmethod
     def get_model(self, *, model_id: str | None = None) -> Model:
-        """Return the requested model, or the connector's default model."""
+        """Resolve a model through this connector.
+
+        Args:
+            model_id: Identifier to resolve, or None to use the connector's default.
+
+        Returns:
+            The model selected by the connector.
+        """
 
 
 class ToolConnector(ABC):
     @abstractmethod
     def get_toolsets(self) -> Sequence[AbstractToolset]:
-        """Return the toolsets exposed by this connector."""
+        """Discover the available tools.
+
+        Returns:
+            The toolsets exposed by this connector.
+        """

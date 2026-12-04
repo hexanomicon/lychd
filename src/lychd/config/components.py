@@ -1,3 +1,5 @@
+"""Translate server settings into Litestar middleware and logging configuration."""
+
 import json
 import logging
 import sys
@@ -19,10 +21,26 @@ from lychd.config.server import LoggingSettings, WebSettings
 
 
 def build_cors_config(settings: WebSettings) -> CORSConfig:
+    """Configure CORS from the allowed origins.
+
+    Args:
+        settings: Web settings containing the origin allowlist.
+
+    Returns:
+        The Litestar CORS configuration.
+    """
     return CORSConfig(allow_origins=settings.allowed_cors_origins)
 
 
 def build_csrf_config(settings: WebSettings) -> CSRFConfig | None:
+    """Configure CSRF when a secret key is available.
+
+    Args:
+        settings: Web settings containing the key and cookie options.
+
+    Returns:
+        The Litestar CSRF configuration, or None without a key.
+    """
     if settings.secret_key is None:
         return None
     return CSRFConfig(
@@ -33,6 +51,14 @@ def build_csrf_config(settings: WebSettings) -> CSRFConfig | None:
 
 
 def build_structlog_config(settings: LoggingSettings) -> StructlogConfig:
+    """Build the HTTP logging plugin configuration.
+
+    Args:
+        settings: Log levels, format override, and request and response fields.
+
+    Returns:
+        Plugin settings using JSON by default when neither stream is a terminal.
+    """
     is_tty = sys.stderr.isatty() or sys.stdout.isatty()
     as_json = settings.json_format if settings.json_format is not None else not is_tty
     return StructlogConfig(
@@ -44,15 +70,16 @@ def build_structlog_config(settings: LoggingSettings) -> StructlogConfig:
     )
 
 
-def configure_cli_logging(settings: LoggingSettings) -> None:
-    """Set up command diagnostics without enabling HTTP request logging."""
-    config = _build_logging_config(settings, as_json=settings.json_format is True)
-    if config.standard_lib_logging_config is not None:
-        config.standard_lib_logging_config.configure()
-    config.configure()
-
-
 def _build_logging_config(settings: LoggingSettings, *, as_json: bool) -> StructLoggingConfig:
+    """Build the shared structlog and standard-library logging configuration.
+
+    Args:
+        settings: Root and dependency log levels.
+        as_json: Whether to render records as JSON instead of terminal text.
+
+    Returns:
+        The logging configuration for both loggers, routed to stderr.
+    """
     processors = default_structlog_processors(as_json=as_json, json_serializer=json.dumps)
     stdlib_processors = default_structlog_standard_lib_processors(as_json=as_json)
     if as_json:

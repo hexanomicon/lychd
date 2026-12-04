@@ -1,3 +1,5 @@
+"""Define the server, web, logging, worker, and frontend settings schemas."""
+
 from typing import Literal
 
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
@@ -33,7 +35,11 @@ class ViteSettings(BaseModel):
 
     @property
     def set_static_files(self) -> bool:
-        """Serve assets locally for a root-relative asset URL."""
+        """Check whether to serve assets locally.
+
+        Returns:
+            True for a root-relative asset URL on this host.
+        """
         return self.asset_url.startswith("/") and not self.asset_url.startswith("//")
 
 
@@ -59,6 +65,17 @@ class ServerJobsSettings(BaseModel):
     @field_validator("admin_ui_path")
     @classmethod
     def validate_admin_ui_path(cls, value: str) -> str:
+        """Normalize the admin UI mount path.
+
+        Args:
+            value: Root-relative mount path from the job settings.
+
+        Returns:
+            The path without trailing slashes, retaining the root slash for `/`.
+
+        Raises:
+            ValueError: The path does not start with a slash.
+        """
         if not value.startswith("/"):
             message = "server.jobs.admin_ui_path must start with '/'"
             raise ValueError(message)

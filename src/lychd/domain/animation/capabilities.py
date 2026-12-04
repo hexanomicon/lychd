@@ -1,3 +1,5 @@
+"""Reserve the base type for future animation capability contracts."""
+
 from abc import ABC
 
 

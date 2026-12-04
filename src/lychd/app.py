@@ -1,10 +1,11 @@
+"""Build the Litestar application from server settings with create_app."""
+
 from typing import override
 
 from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from click import Group
 from litestar import Litestar, get
 from litestar.config.app import AppConfig
-from litestar.config.response_cache import ResponseCacheConfig
 from litestar.openapi.config import OpenAPIConfig
 from litestar.plugins import CLIPluginProtocol, InitPluginProtocol
 from litestar.plugins.problem_details import ProblemDetailsConfig, ProblemDetailsPlugin
@@ -14,9 +15,8 @@ from litestar.stores.registry import StoreRegistry
 from litestar_granian import GranianPlugin
 
 from lychd.__about__ import __version__
-from lychd.cli.commands import show_help
+from lychd.cli.commands import config_path, show_help
 from lychd.config.components import build_cors_config, build_csrf_config, build_structlog_config
-from lychd.config.constants import CACHE_EXPIRATION
 from lychd.config.db import build_database_config
 from lychd.config.server import ServerSettings
 from lychd.config.settings import get_settings
@@ -24,7 +24,11 @@ from lychd.config.settings import get_settings
 
 @get("/health")
 async def health() -> dict[str, str]:
-    """Report that the HTTP process is serving requests."""
+    """Report that the HTTP process is serving requests.
+
+    Returns:
+        The liveness response with status set to `ok`.
+    """
     return {"status": "ok"}
 
 
@@ -32,11 +36,26 @@ class AppInit(InitPluginProtocol, CLIPluginProtocol):
     """Register Litestar server components and application CLI commands."""
 
     def __init__(self, settings: ServerSettings) -> None:
-        """Keep the settings for this app factory invocation."""
+        """Store the settings for this application instance.
+
+        Args:
+            settings: Validated server settings used to configure Litestar.
+        """
         self.settings = settings
 
     @override
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
+        """Install the server plugins, middleware settings, and health route.
+
+        Args:
+            app_config: Litestar configuration to update in place.
+
+        Returns:
+            The updated configuration.
+
+        Raises:
+            ValueError: The database URL is invalid or uses an unsupported driver.
+        """
         settings = self.settings
         app_config.debug = settings.web.debug
         app_config.openapi_config = OpenAPIConfig(
@@ -59,22 +78,25 @@ class AppInit(InitPluginProtocol, CLIPluginProtocol):
         app_config.cors_config = build_cors_config(settings.web)
         app_config.csrf_config = build_csrf_config(settings.web)
         app_config.stores = StoreRegistry(default_factory=lambda _: MemoryStore())
-        app_config.response_cache_config = ResponseCacheConfig(default_expiration=CACHE_EXPIRATION)
 
-        # Routes and controllers
         app_config.route_handlers.append(health)
-
-        # Register providers in app_config.dependencies and handler types in app_config.signature_namespace.
-
-        # Register event subscribers in app_config.listeners.
-
-        # Register startup and cleanup pairs in app_config.lifespan.
         return app_config
 
     @override
     def on_cli_init(self, cli: Group) -> None:
-        cli.command("help")(show_help)
+        """Register the shared LychD commands on Litestar's CLI.
+
+        Args:
+            cli: Click group to extend.
+        """
+        cli.add_command(config_path)
+        cli.add_command(show_help)
 
 
 def create_app() -> Litestar:
+    """Load server settings and initialize the HTTP application.
+
+    Returns:
+        The configured Litestar ASGI application.
+    """
     return Litestar(plugins=[AppInit(get_settings().server)])

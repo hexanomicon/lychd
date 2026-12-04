@@ -20,6 +20,15 @@ class SystemPaths(NamedTuple):
 
 
 def _base_dir(variable: str, fallback: Path) -> Path:
+    """Resolve an absolute environment override or a home-relative default.
+
+    Args:
+        variable: Environment variable to check for an absolute path.
+        fallback: Default path relative to the user's home.
+
+    Returns:
+        The base directory to use for this host.
+    """
     value = os.environ.get(variable)
     if value and Path(value).is_absolute():
         return Path(value)
@@ -27,7 +36,14 @@ def _base_dir(variable: str, fallback: Path) -> Path:
 
 
 def get_paths() -> SystemPaths:
-    """Return config, data and cache paths for the running platform."""
+    """Resolve paths for the running platform without creating them.
+
+    Returns:
+        The application config, data, and cache directories for this user.
+
+    Raises:
+        NotImplementedError: The current operating system is unsupported.
+    """
     if sys.platform == "linux":
         return SystemPaths(
             _base_dir("XDG_CONFIG_HOME", linux.CONFIG_HOME) / APP_NAME,
@@ -47,13 +63,27 @@ def get_paths() -> SystemPaths:
 
 
 def get_config_dir() -> Path:
-    """Return this user's daemon configuration directory."""
+    """Resolve the daemon configuration directory.
+
+    Returns:
+        The platform-specific configuration directory for this user.
+    """
     return get_paths().config
 
 
 def get_config_path() -> Path:
+    """Resolve the user settings file.
+
+    Returns:
+        The path to lychd.toml in the user's configuration directory.
+    """
     return get_config_dir() / CONFIG_FILENAME
 
 
 def get_runes_dir() -> Path:
+    """Resolve the user's default rune directory.
+
+    Returns:
+        The runes subdirectory of the user configuration directory.
+    """
     return get_config_dir() / RUNES_DIRNAME

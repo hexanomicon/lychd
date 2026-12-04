@@ -1,6 +1,7 @@
 ---
 icon: fontawesome/solid/book-skull
 title: Prophecy
+description: Entry into the documentation with the navigation hub for directories
 hide:
   - toc
 ---
@@ -58,22 +59,10 @@ To master **[LychD](https://github.com/hexanomicon/lychd)**, pass through the fo
 - **[The Covenants](./covenants/index.md):** The Canons of Construction. Study the foundational laws
   and architectural decisions that bind the skeleton of the daemon together.
 
-**Enter the Work before raising its body.** Follow
-Broadcast from source evidence to a publication candidate
-and the separate act of release. The **[Composition Portfolio](./compositions/index.md)** opens
-onto the other applications being designed.
-
-For the philosophical journey, begin with [Incantation](./divination/transcendence/incantation.md)
-and follow the five seals of Transcendence. For the creative cycle, enter
-[Transmutation](./divination/transmutation/index.md): give an undertaking form, put it to trial,
-and carry its lesson into the next creation. These paths need no installation.
-
-To contribute, see the [contribution guide](https://github.com/hexanomicon/lychd/blob/main/CONTRIBUTING.md).
 
 !!! tip "The Tongue of the Construct"
     Keep the **[Lexicon](./lexicon/index.md)** at hand to decipher terms like _Soulstone_,
     _Quadlet_, and _Autopoiesis_.
 
-**LychD remains pre-alpha.**
 
 > _When you are ready to give the Work a body, draw the [Summoning Circle](./summoning.md)._

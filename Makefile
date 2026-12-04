@@ -65,7 +65,7 @@ destroy: ## Remove the local Python virtual environment (.venv)
 # Ruff applies safe fixes before formatting. TARGET replaces the default paths.
 .PHONY: ruff
 ruff: ## Fix and format Python code, optionally under TARGET
-	@set -- src tests scripts; \
+	@set -- src tests; \
 	if [[ -n "$${TARGET:-}" ]]; then set -- "$$TARGET"; fi; \
 	uv run --locked ruff check --fix -- "$$@" && \
 	    uv run --locked ruff format -- "$$@"
@@ -80,7 +80,7 @@ type-check: pyright ## Run type checking, optionally under TARGET
 
 .PHONY: codespell
 codespell: ## Check spelling in source and docs, optionally under TARGET
-	@set -- src tests scripts docs README.md; \
+	@set -- src tests docs README.md; \
 	if [[ -n "$${TARGET:-}" ]]; then set -- "$$TARGET"; fi; \
 	uv run --locked codespell -- "$$@"
 
@@ -95,7 +95,7 @@ lint: ruff ## Fix and format with Ruff, then check types and spelling
 # Make turns $$ into $ for Bash. ${K:-} gives pytest an empty filter when K is unset.
 .PHONY: test
 test: ## Run all tests or select them with TARGET, K and N
-	@uv run --locked pytest -k "$${K:-}" -n "$${N:-0}" -- "$${TARGET:-tests}"
+	@uv run --locked --extra server pytest -k "$${K:-}" -n "$${N:-0}" -- "$${TARGET:-tests}"
 ## TARGET selects a file, directory or test ID.
 ## K filters by name. N sets the worker count (default 0).
 ## make test K=animation

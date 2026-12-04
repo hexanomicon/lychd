@@ -1,10 +1,22 @@
+"""Validate PostgreSQL settings and build the optional async SQLAlchemy configuration."""
+
+from pathlib import Path
 from typing import Any, Literal
 
-from advanced_alchemy.extensions.litestar import AsyncSessionConfig, EngineConfig, SQLAlchemyAsyncConfig
+from advanced_alchemy.extensions.litestar import (
+    AlembicAsyncConfig,
+    AsyncSessionConfig,
+    EngineConfig,
+    SQLAlchemyAsyncConfig,
+)
 from litestar.serialization import decode_json, encode_json
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
+
+from lychd.config.constants import APP_NAME
+
+MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "db" / "migrations"
 
 
 class DatabaseSettings(BaseModel):
@@ -33,6 +45,17 @@ class DatabaseSettings(BaseModel):
 
 
 def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig | None:
+    """Build database configuration without opening a connection.
+
+    Args:
+        settings: Database profile, credentials, URL, and pool options.
+
+    Returns:
+        The async SQLAlchemy configuration, or None when PostgreSQL is disabled.
+
+    Raises:
+        ValueError: The supplied database URL is invalid or uses an unsupported driver.
+    """
     if settings.profile == "memory":
         return None
     if settings.url is not None:
@@ -57,6 +80,11 @@ def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig |
         connection_string=url.render_as_string(hide_password=False),
         before_send_handler="autocommit",
         session_config=AsyncSessionConfig(expire_on_commit=False),
+        alembic_config=AlembicAsyncConfig(
+            script_config="",
+            script_location=str(MIGRATIONS_DIR),
+            version_table_name=f"{APP_NAME}_db_version",
+        ),
         engine_config=EngineConfig(
             hide_parameters=True,
             echo=settings.echo,
@@ -74,6 +102,17 @@ def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig |
 
 
 def _asyncpg_url(value: str) -> URL:
+    """Normalize a PostgreSQL connection URL to the asyncpg driver.
+
+    Args:
+        value: PostgreSQL connection string.
+
+    Returns:
+        The parsed URL with the asyncpg driver selected.
+
+    Raises:
+        ValueError: The input cannot be parsed or names an unsupported driver.
+    """
     try:
         url = make_url(value)
     except (ArgumentError, ValueError):
@@ -88,5 +127,13 @@ def _asyncpg_url(value: str) -> URL:
 
 
 def _encode_json(value: Any) -> str:
+    """Serialize a supported value as JSON text for asyncpg.
+
+    Args:
+        value: Value accepted by Litestar's JSON serializer.
+
+    Returns:
+        The serialized JSON as text.
+    """
     # The asyncpg dialect expects text and adds the binary prefix for JSONB itself.
     return encode_json(value).decode("utf-8")

@@ -1,11 +1,16 @@
 ## Progressive Context Loading (PCL)
 
-Start at the [docs navigation](docs/.nav.yml) and use each page's YAML `description` to decide
-what to open, with `title` as a fallback.
+Start at the [docs navigation](docs/.nav.yml). For a file, read its YAML `description` to decide
+whether to open it. For a directory, read the `description` in its `index.md` to decide whether
+to descend into it. Use `title` as a fallback when a description is missing.
 Scan titles and descriptions together when the relevant branch is small.
 For large or deep branches, inspect one level per pass and descend only into the relevant parts.
+See [Documentation](docs/covenants/02-documentation.md#progressive-context-loading-pcl) for how to write navigation metadata.
 
-Linux example for one directory
+Before writing or changing code, read the [Quality requirements](docs/covenants/03-quality.md#requirements).
+Before writing or changing docs or navigation, read the [Documentation requirements](docs/covenants/02-documentation.md#requirements).
+
+Linux example for one directory with single-line metadata. Read the full YAML value when a description spans multiple lines.
 
 ```sh
 awk '
@@ -19,8 +24,6 @@ awk '
 
 Follow the selected pages to the relevant source and tests.
 Find evidence for every claim about the project and explicitly flag anything you cannot verify.
-Before editing, read the rules on the relevant page, starting with
-[Documentation](docs/covenants/02-documentation.md#rules) for docs or navigation changes.
 
 ## Additional Sources
 

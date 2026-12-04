@@ -4,29 +4,45 @@ from abc import ABC, abstractmethod
 
 from lychd.config.runes.base import RuneConfig
 from lychd.domain.animation.connectors import Connector
-from lychd.domain.animation.schemas.runes.animators import PortalConfig, SoulstoneConfig
+from lychd.domain.animation.schemas.runes import PortalConfig, SoulstoneConfig
 
 
 class Animator[C: Connector, R: RuneConfig](ABC):
     @property
     @abstractmethod
     def rune(self) -> R:
-        """Return the validated configuration this handle came from."""
+        """Expose the configuration for this runtime.
+
+        Returns:
+            The validated rune used to build the runtime handle.
+        """
 
     @property
     @abstractmethod
     def name(self) -> str:
-        """Return the runtime name."""
+        """Expose the runtime name.
+
+        Returns:
+            The name assigned to this runtime.
+        """
 
     @property
     def id(self) -> str:
-        """Use the runtime name as its default identifier."""
+        """Provide the default runtime identifier.
+
+        Returns:
+            The runtime name.
+        """
         return self.name
 
     @property
     @abstractmethod
     def connector(self) -> C:
-        """Return the connector for this runtime."""
+        """Expose access to this runtime.
+
+        Returns:
+            The connector used to interact with this runtime.
+        """
 
 
 class Soulstone[C: Connector, R: SoulstoneConfig](Animator[C, R]):

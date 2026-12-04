@@ -1,4 +1,4 @@
-"""Common configuration fields for local and remote animators."""
+"""TOML configuration schemas for local and remote animators."""
 
 from pydantic import AnyHttpUrl, Field
 

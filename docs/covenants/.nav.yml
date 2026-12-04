@@ -1,7 +1,7 @@
 nav:
   - index.md
   - 00-license.md
-  - 01-doctrine.md
+  - 01-philosophy.md
   - 02-documentation.md
   - 03-quality.md
   - 04-testing.md

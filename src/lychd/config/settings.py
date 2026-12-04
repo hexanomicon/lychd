@@ -1,3 +1,5 @@
+"""Load and validate LychD settings from user TOML and the environment."""
+
 from pathlib import Path
 from typing import override
 
@@ -14,6 +16,14 @@ from lychd.system.paths import get_config_path
 
 
 def _models_mount(values: dict[str, object]) -> list[str]:
+    """Build the default read-only models mount.
+
+    Args:
+        values: Already validated settings containing the local models directory.
+
+    Returns:
+        A mount specification mapping that directory to `/models`.
+    """
     return [f"{values['models_dir']}:/models:ro"]
 
 
@@ -49,6 +59,18 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Insert the user TOML file into the settings source order.
+
+        Args:
+            settings_cls: Settings class for which to read the TOML file.
+            init_settings: Explicit constructor values.
+            env_settings: Values from the process environment.
+            dotenv_settings: Values from the configured dotenv source.
+            file_secret_settings: Values from the configured secrets directory.
+
+        Returns:
+            Sources in descending precedence, with TOML above file secrets.
+        """
         return (
             init_settings,
             env_settings,
@@ -59,4 +81,14 @@ class Settings(BaseSettings):
 
 
 def get_settings() -> Settings:
+    """Load settings for the current process and user.
+
+    Returns:
+        Validated settings with defaults for missing values.
+
+    Raises:
+        OSError: The settings file cannot be read.
+        tomllib.TOMLDecodeError: The settings file has invalid TOML.
+        pydantic.ValidationError: A loaded setting fails validation.
+    """
     return Settings()
