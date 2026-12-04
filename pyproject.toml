@@ -1,0 +1,325 @@
+[project]
+name = "lychd"
+dynamic = ["version"]
+description = "Local agentic orchestration for Linux, macOS and Windows"
+readme = "README.md"
+authors = [
+    { name = "LychD contributors", email = "hexanomicon@proton.me" }
+]
+requires-python = ">=3.12, <3.16"
+license = "MPL-2.0"
+license-files = ["LICENSE"]
+keywords = ["systemd", "agentic", "llm", "daemon", "litestar", "pydantic-ai", "quadlet", "ai"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS :: MacOS X",
+    "Operating System :: Microsoft :: Windows",
+    "Environment :: No Input/Output (Daemon)",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: System :: Systems Administration",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Framework :: Pydantic",
+    "Typing :: Typed",
+]
+
+# The base install contains the CLI.
+dependencies = ["click>=8.1.0"]
+
+[project.optional-dependencies]
+# Install the daemon dependencies with lychd[server].
+server = [
+    "advanced-alchemy>=1.12.0",
+    "alembic>=1.20.1",
+    "asyncpg",
+    "http-message-signatures==3.0.0", # exact Intercom message-signature adapter contract
+    "http-sf==1.5.0", # exact Intercom structured-field parser contract
+    "httpx2>=2.16.0,<3",
+    "jinja2>=3.1.6",
+    "litestar[sqlalchemy,structlog,pydantic,opentelemetry]>=2.24.0,<3", # v3 migration not audited
+    "litestar-granian>=0.17.0",
+    "litestar-saq>=0.5.3",
+    "pgvector>=0.5.1",
+    "pydantic>=2.14.3",
+    "pydantic-ai-slim[logfire,openai]==2.77.0", # exact agent/message/Graph adapter contract
+    "pydantic-settings[toml]>=2.16.2",
+    "rich>=13.9.0",
+    "sqlalchemy>=2.1.8",
+    "structlog>=24.4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/hexanomicon/lychd"
+Issues = "https://github.com/hexanomicon/lychd/issues"
+
+[project.scripts]
+lychd = "lychd.__main__:main"
+
+# uv includes dev by default. Use `make deps GROUP=docs` for docs tooling alone.
+[dependency-groups]
+docs = [
+    "zensical"
+]
+test = [
+  "pytest",
+  "pytest-asyncio",
+  "pytest-xdist",
+  "pytest-mock",
+  "pytest-cov",
+  "pytest-sugar",
+  "selectolax",
+]
+container-test = [
+  "testcontainers[postgres]>=4.15.0,<5",
+]
+lint = [
+    "ruff>=0.17.4",
+    "codespell>=2.4.1",
+    "bump-my-version"
+]
+typing = [
+    "basedpyright>=1.40.2",
+]
+# Type checking opts into the typing group through make type-check.
+dev = [
+    { include-group = "docs" },
+    { include-group = "test" },
+    { include-group = "lint" },
+]
+# --- BUILD SYSTEM ---
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+# Read the package version from the same file Python imports.
+path = "src/lychd/__about__.py"
+
+[tool.hatch.build]
+# Exclude local configuration, logs and generated files from distributions.
+exclude = [
+    "/.agents",
+    "/.cache",
+    "/.coverage",
+    "/.jj",
+    "/clients/web/.svelte-kit",
+    "/clients/web/**/.vite",
+    "/clients/web/**/build",
+    "/clients/web/**/dist",
+    "/clients/web/**/dist-ssr",
+    "/clients/web/**/*.tsbuildinfo",
+    "*.log",
+    "*-debug.log*",
+    "*-error.log*",
+    ".env*",
+    "!.env.*.example",
+    "!.env.testing",
+    "node_modules",
+    "/site",
+]
+
+[tool.hatch.build.targets.sdist]
+# Skip excluded directories during traversal, such as node_modules.
+skip-excluded-dirs = true
+# The source archive includes build inputs alongside Python code.
+include = [
+    "/LICENSE",
+    "/Makefile",
+    "/README.md",
+    "/clients/web",
+    "/docs/references/index.md",
+    "/pyproject.toml",
+    "/src",
+    "/tests",
+    "/uv.lock",
+]
+
+[tool.hatch.build.targets.wheel]
+# The installed wheel takes the lychd package from the src layout.
+packages = ["src/lychd"]
+
+# --- TESTING (Pytest) ---
+[tool.pytest.ini_options]
+minversion = "6.0"
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+# Keep pytest defaults here. Use `make test N=4` to opt into parallel execution.
+addopts = [
+    "--strict-markers",        # Fail on typos in markers
+    "--strict-config",         # Fail on bad config
+    "--tb=short",              # Cleaner error tracebacks
+    "-ra",                     # Show summary of skips/fails
+    "-v",                      # Verbose
+]
+
+# Enable live debug logs for one run with `pytest -o log_cli=true`.
+log_cli = false
+log_cli_level = "DEBUG"
+log_cli_date_format = "%Y-%m-%d %H:%M:%S"
+log_cli_format = "%(asctime)s %(levelname)s %(message)s"
+
+markers = [
+    "unit: Pure logic tests. Fast. No database/network required.",
+    "integration: Tests that exercise components or adapters together.",
+    "container: Explicit disposable-container receipt excluded from the ordinary test/check gate.",
+    "slow: Tests that take a long time (e.g., heavy AI inference).",
+]
+
+# Silence noise from dependencies
+filterwarnings = [
+    "ignore::DeprecationWarning:pkg_resources",
+    "ignore::DeprecationWarning:google.*",
+    "ignore::DeprecationWarning:passlib.*",
+    "ignore::DeprecationWarning:litestar.constants.*",
+    "ignore::DeprecationWarning:httpx._client",
+]
+
+[tool.coverage.run]
+# Record branch coverage and keep separate result files for worker processes.
+branch = true
+parallel = true
+concurrency = ["multiprocessing"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+# Report uncovered lines and require at least 80% coverage when run.
+show_missing = true
+skip_covered = true
+fail_under = 80
+exclude_lines = [
+  'if TYPE_CHECKING:',
+  'pragma: no cover',
+  "if __name__ == .__main__.:",
+  'def __repr__',
+  'raise NotImplementedError',
+  'if 0:',
+  'class .*\bProtocol\):',
+  '@(abc\.)?abstractmethod',
+  'if settings\.debug:',
+]
+
+# --- LINTING (Ruff) ---
+[tool.ruff]
+line-length = 120
+# Keep Ruff's syntax suggestions compatible with the minimum supported Python.
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.codespell]
+ignore-words-list = "tread,wither,selectin,selectinload"
+
+[tool.ruff.lint]
+# Check all rule families. make ruff applies safe fixes.
+select = ["ALL"]
+fixable = ["ALL"]
+
+# Project exceptions to the enabled rules.
+ignore = [
+    "E501",    # Leave line wrapping to the formatter.
+    "ANN401",  # Dynamically typed expressions (Any)
+    "D106",    # Missing docstring in public nested class
+    "D101",    # pydocstyle - missing docstring in public class
+    "D203",    # One-blank-line-before-class (conflicts with D211)
+    "D213",    # Multi-line-summary-second-line (conflicts with D212)
+    "D413",    # Google-style sections need no blank line before the closing quotes.
+    "TD003",   # Missing issue link for TODO
+    "FIX002",  # Allow TODO comments.
+    "COM812",  # Trailing comma (Conflicts with formatter)
+    "ISC001",  # Implicit string concatenation (Conflicts with formatter)
+    "PLC0415", # Import outside toplevel (Useful for lazy loading)
+    "TC001",  # Move import to TYPE_CHECKING (Sometimes annoying with Pydantic)
+    "TC002",  # Move import to TYPE_CHECKING
+    "TC003",  # Move import to TYPE_CHECKING
+    "TD",      # flake8-todos - Ignores rules about TODO formatting
+    "PLR0913", # Too many arguments
+    "PLR0917", # Positional-argument count follows the same policy as PLR0913.
+    "CPY001",  # The root LICENSE owns project terms; per-file copyright headers are not required.
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lychd", "tests"]
+
+[tool.ruff.lint.pep8-naming]
+# Allow SQLAlchemy standard class methods
+classmethod-decorators = [
+    "classmethod",
+    "sqlalchemy.ext.declarative.declared_attr",
+    "sqlalchemy.orm.declared_attr.directive",
+    "sqlalchemy.orm.declared_attr",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+# --- TESTS ---
+"tests/**/*" = [
+    "S101",    # Use of `assert` detected. (Standard for pytest, though insecure in production code).
+    "PLR2004", # Magic value used in comparison. (Allowed for assertions like `status == 200`).
+    "SLF001",  # Private member accessed. (Allowed for white-box testing of internal state).
+    "ARG001",  # Unused function argument. (Allowed for pytest fixtures that handle setup/teardown).
+    "INP001",  # pytest collects tests without requiring packages.
+]
+
+# --- INIT FILES ---
+"__init__.py" = [
+    "F401",    # Module imported but unused. (Required for re-exporting symbols to the public API).
+    "TID252",  # Relative imports. (Idiomatic in __init__ to expose APIs via `from . import ...`).
+]
+
+# --- DB MIGRATIONS ---
+"src/lychd/db/migrations/versions/*" = [
+    "D",       # Docstring rules. (Migration files follow the semi-generated alembic template).
+    "E501",    # Line length. (Autogenerated column DDL can be long).
+    "INP001",  # Implicit namespace package. (Alembic version dirs carry no __init__.py).
+    "PGH003",  # Blanket type-ignore. (The alembic script template uses `# type: ignore`).
+]
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# --- TYPE CHECKING (BasedPyright) ---
+[tool.pyright]
+include = ["src", "tests"]
+# Resolve installed imports from the .venv at the project root.
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "strict"
+# Require imports to resolve while allowing dependencies without type stubs.
+reportMissingImports = true
+reportMissingTypeStubs = false
+# Treat bytes, bytearray and memoryview as distinct types.
+disableBytesTypePromotions = true
+reportUnnecessaryTypeIgnoreComment = true
+# Flag access to private members from outside their defining class or module.
+reportPrivateUsage = true
+
+# --- VERSIONING ---
+[tool.bumpversion]
+# Version bumps edit the version field. Git commits and tags are separate steps.
+current_version = "0.0.2"
+parse = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"
+serialize = ["{major}.{minor}.{patch}"]
+search = "{current_version}"
+replace = "{new_version}"
+regex = false
+ignore_missing_files = false
+tag = false
+sign_tags = false
+tag_name = "v{new_version}"
+tag_message = "Bump version: {current_version} → {new_version}"
+allow_dirty = false
+commit = false
+message = "Bump version: {current_version} → {new_version}"
+commit_args = ""
+
+[[tool.bumpversion.files]]
+filename = "src/lychd/__about__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'

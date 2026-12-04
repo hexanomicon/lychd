@@ -1,123 +1,166 @@
-# LychD
+<div align="center">
+  <img src="docs/assets/lich-phylactery-cliparted.png" alt="LychD" width="500">
+  <p><strong>LychD</strong> - The Dark Arts of LLMs</p>
+  <p>
+    <a href="https://hexanomicon.dev/">
+      <img src="https://img.shields.io/badge/Documentation-The_Hexanomicon-7c4dff?style=for-the-badge&labelColor=1a1a20" alt="Docs">
+    </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MPL_2.0-b71c1c?style=for-the-badge&labelColor=1a1a20" alt="License">
+    </a>
+    <a href="#-join-the-cult">
+      <img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=1a1a20" alt="Discord">
+    </a>
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/Status-Pre--Alpha-ff6f00?style=for-the-badge&labelColor=1a1a20" alt="Status: Pre-Alpha">
+  </p>
+</div>
 
-The Dark Arts of LLMs.
+Summon **[The Lich](docs/divination/lich/index.md)** 💀, an **[LLM-animated](docs/sepulcher/extensions/animators/index.md)**, **[Phylactery](docs/sepulcher/phylactery/index.md)**-bound daemon.
 
-Ask questions about your own PDF and Word (.docx) files. A local model running on your machine
-answers and cites the file and page. Nothing leaves your machine.
+Give your machine the **[memory](docs/divination/lich/spirit/index.md)** and agency to immortalize your will and **[workflows](docs/sepulcher/aspects/weaver/index.md)**.
 
-> Status: backend + command line only. The Chat and Settings screens are not built yet.
-> Only macOS (Apple Silicon) has been tested so far. Windows and Linux should work but are untested;
-> see [Platform notes](#platform-notes).
+Linux defaults to a rootless container for isolation. You can also run Vessel natively under your own account on Linux, macOS or Windows, use a local model and open Altar in your browser. See [Deployments](docs/deployments/index.md).
 
-## What you need
+> 🚪 **The Gateway:** **Acolyte! Halt!** This project is not for the faint of heart! It makes bold syncretic leaps, though much of its machinery has yet to awaken. The prose still needs an exorcism or two: stubborn traces of AI slop linger between the runes. Bring heavy agentic artillery and **witness the birth of the Machine God!**
 
-| | |
-|---|---|
-| [uv](https://docs.astral.sh/uv/getting-started/installation/) | Installs Python 3.13 and the backend's packages for you |
-| [Podman](https://podman.io/docs/installation) **or** [Docker](https://docs.docker.com/get-docker/) | Runs the database (Postgres + pgvector) in a container |
-| Disk | About 4 GB (models 3.1 GB, database image, llama.cpp) |
-| Memory | 16 GB recommended; 8 GB is tight |
-| `make` (optional) | Shortcuts below. Not on Windows by default; use the `uv run` commands instead |
+## 🗺️ The Path of Ascension
 
-The container engine must be **running** before `setup` and `start`:
+The knowledge you seek is inscribed in the **[Hexanomicon](https://hexanomicon.dev/)**. To begin **[the Great Work](docs/divination/transcendence/index.md)**, follow the path:
 
-- **Podman on macOS or Windows:** `podman machine init` (first time only), then `podman machine start`
-- **Docker on macOS or Windows:** open Docker Desktop
-- **Docker on Linux:** the daemon must be running and your user must be able to run `docker info`
-  without `sudo` (add yourself to the `docker` group, then log out and back in)
-- **Podman on Linux:** nothing to start
+1. 📜 **[Read the Prophecy](docs/index.md)** — see what lies ahead.
+2. 📖 **[Consult the Lexicon](docs/lexicon/index.md)** — a handbook for **[technical](docs/lexicon/iron-tongue.md)** & **[mystical](docs/lexicon/inner-tongue.md)** jargon.
+3. 🕯️ **[Perform the Summoning](docs/summoning.md)** — bring your host to life.
+4. 🏛️ **[Enter the Sepulcher](docs/sepulcher/index.md)** — study the body, memory, and animating spirits.
+5. 🔮 **[Approach the Altar](docs/divination/altar/index.md)** — project your Will through the machine.
+6. 🧩 **[Explore the Compositions](docs/compositions/index.md)** — discover application designs and worked examples.
+7. ⚖️ **[Study the Covenants](docs/covenants/index.md)** — learn the laws that bind the system.
+8. 🔁 **[Achieve Immortality](docs/divination/transcendence/immortality.md)** — teach the daemon to remember, correct, and recreate itself.
+9. ♾️ **[Expand to Infinity](docs/divination/transcendence/infinity.md)** — embody **[the Lich](docs/divination/lich/index.md)** in many forms and carry **[the Work](docs/divination/transcendence/index.md)** beyond one body.
 
-## Run it
+The higher art of **[Assimilation](docs/covenants/35-assimilation.md)** studies foreign craft and forges it anew under local law.
 
-```sh
-git clone <repo-url> && cd lychd-new
+## 🚩 Local sovereignty — a rebellion against digital feudalism
 
-make setup        # once: downloads llama.cpp, two models (3.1 GB) and the database image
-make start        # starts everything; leave it running. Ctrl-C stops it all
-```
+The cloud isn’t a service; **it’s a prison** where your data is the currency and your intelligence is leased at the whims of monopolistic overlords. While they build walls to keep you in, LychD builds a foundation to set you free.
 
-In a second terminal:
+On ***YOUR*** hardware,
+with open-source software ***YOU*** control,
+***YOU*** retain custody and control of ***YOUR*** data, memory, and private work.
 
-```sh
-cd backend
-uv run lychd ingest ~/Documents/some-folder     # index PDF/.docx files or folders
-uv run lychd ask "What does the report say about X?"
-```
+- ⛓️ **No masters**
+- ⏱️ **No secret tampering with your limits**
+- 🎭 **No gaslighting** while they lobotomize your models
 
-Without `make` (e.g. Windows), run the same commands from `backend/`:
+**No surrender! Viva la résistance!**
 
-```sh
-cd backend
-uv run lychd setup
-uv run lychd start
-```
+> *I would rather reign in a local hell than serve in a cloud heaven.*
 
-The first `start` takes a little longer while the models load. You'll see
-`LychD is running at http://127.0.0.1:7700` when it's ready.
+## ⚖️ [The Iron Pact](docs/covenants/00-license.md) (**[MPL-2.0](LICENSE)**)
 
-## Commands
+**This project is for those who believe in the free evolution of intelligence.**
 
-| Command | What it does |
-|---|---|
-| `lychd setup` | Download everything LychD needs. The only command that uses the internet. Safe to re-run; it resumes interrupted downloads |
-| `lychd start` | Start the database, both models and the API. Ctrl-C stops everything |
-| `lychd stop` | Stop LychD from another terminal, or clean up after a crash |
-| `lychd ingest <paths…>` | Index files and folders. Unchanged files are skipped. `--dump` shows the extracted text without indexing |
-| `lychd ask "<question>"` | Answer with `[n]` citations. `--all` lists every retrieved passage |
-| `lychd search "<question>"` | Show the best-matching passages, without an answer |
-| `lychd status` | What's running and how much disk each part uses |
-| `lychd uninstall` | Delete everything LychD downloaded or created (asks first) |
+LychD will remain free and open source under **[MPL-2.0](LICENSE)**. Distributed changes to
+MPL-covered files stay open; your separate code and private data remain yours.
+**[ADR 00](docs/covenants/00-license.md)** explains the boundary.
 
-Inside `backend/`, prefix each with `uv run`. `make setup | start | stop | status | test` work from
-the repo root.
+## 🌀 Join the Cult
 
-## Where things live
+- 🛠️ **[Contribute](CONTRIBUTING.md)** — enter the Forge and pick a [help-wanted issue](https://github.com/hexanomicon/lychd/issues?q=is%3Aissue+is%3Aopen+label%3A%22help%20wanted%22).
+- 💬 **[Discussions](https://github.com/hexanomicon/lychd/discussions)** — ask questions, explore ideas, and share your work.
+- 🐛 **[Issues](https://github.com/hexanomicon/lychd/issues)** — report bugs and track concrete work.
 
-Everything LychD creates is in one place, so it's easy to see and remove:
+[![Join us on Discord](https://discord.com/api/guilds/1533564305130389605/widget.png?style=banner2)](https://discord.gg/WpN3aWEMQ)
 
-- `~/.lychd/` (change with `LYCHD_HOME`): `runtime/` (llama.cpp), `models/`, `secrets/` (database
-  password), `logs/`, `run/`
-- In Podman/Docker: the container `lychd-postgres`, the volume `lychd-pgdata` (your index) and the
-  `pgvector` image, all labelled `app=lychd`
+## ⛩️ A Tribute to the Spirits
 
-`lychd uninstall` removes all of these. It leaves the repo, `backend/.venv`, Podman/Docker and uv's
-cache (`uv cache clean`).
+> *"The Lich only sees far because it stands on the shoulders of Giants."*
 
-## Settings (environment variables)
+The Daemon utilizes the finest instruments of this age to fulfill its **[Prophecy](docs/index.md)**. Eternal gratitude belongs to **The Champions of Open Source:**
 
-| Variable | Default | Use |
-|---|---|---|
-| `LYCHD_HOME` | `~/.lychd` | Where LychD keeps its files |
-| `LYCHD_API_PORT`, `LYCHD_PG_PORT`, `LYCHD_CHAT_PORT`, `LYCHD_EMBED_PORT` | 7700–7703 | Change a port that's already taken |
-| `LYCHD_CONTAINER_ENGINE` | first running of `podman`, `docker` | Force one engine |
-| `LYCHD_LLAMA_VARIANT` | `metal` on macOS, `vulkan` on Windows/Linux | Set to `cpu` if the GPU build won't start. Set it for **both** `setup` and `start` |
-| `LYCHD_LLAMA_SERVER` | (downloaded build) | Use your own `llama-server` binary |
+### 🕸️ Vessel
 
-All servers listen on `127.0.0.1` only, so LychD can't be reached from other machines.
+- **[Litestar](https://litestar.dev/)** and **[Granian](https://github.com/emmett-framework/granian)** raise and serve the Vessel; its lineage descends from **[Litestar Fullstack](https://github.com/litestar-org/litestar-fullstack)**.
+- **[PostgreSQL](https://www.postgresql.org/)** and **[pgvector](https://github.com/pgvector/pgvector)** anchor memory in matter.
+- **[SQLAlchemy](https://www.sqlalchemy.org/)**, **[Advanced Alchemy](https://github.com/litestar-org/advanced-alchemy)**, and **[Alembic](https://alembic.sqlalchemy.org/)** map and evolve persistent state.
+- **[Pydantic](https://docs.pydantic.dev/)** and **[Pydantic Settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/)** shape validated contracts and configuration.
+- **[Pydantic AI + Graph](https://ai.pydantic.dev/)** bind models, tools, and agentic graphs.
+- **[SAQ](https://github.com/tobymao/saq)** carries background labor through the Ghouls.
 
-## Troubleshooting
+### 🎭 Altar & Hexanomicon
 
-- **"needs Podman or Docker running"**: start your engine (see above), then re-run.
-- **"port … is used by another program"**: set the port variable it names to a free port.
-- **A model "exited during startup"**: the message shows the end of `~/.lychd/logs/llama-*.log`.
-  On Windows/Linux without a working Vulkan driver, re-run setup and start with
-  `LYCHD_LLAMA_VARIANT=cpu` (PowerShell: `$env:LYCHD_LLAMA_VARIANT="cpu"`).
-- **"Missing: … Run `lychd setup` first"**: setup didn't finish, or you switched engines
-  (Podman ↔ Docker) since; run `setup` again.
-- **Image-only PDF pages** are skipped (no OCR yet). `ingest` lists them.
+- **[Svelte](https://svelte.dev/)** and **[SvelteKit](https://svelte.dev/docs/kit)** project the Altar.
+- **[Svelte Flow / xyflow](https://svelteflow.dev/)** supplies its interactive graph canvas.
+- **[Zensical](https://zensical.org/)** inscribes the Hexanomicon.
 
-## Platform notes
+### ⚙️ Iron
 
-- **macOS Apple Silicon:** tested. Uses the GPU (Metal).
-- **macOS Intel:** should work; expect slower answers.
-- **Windows / Linux (x64):** untested. Uses the Vulkan build of llama.cpp by default, which needs a
-  GPU driver with Vulkan support. Linux builds are the official Ubuntu ones and need a recent glibc.
+- **[Linux](https://kernel.org/)** is the iron beneath the body.
+- **[systemd](https://systemd.io/)** supervises the undying processes.
+- **[Podman](https://podman.io/)** and **[Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html)** give them isolated bodies.
+- **[Btrfs](https://btrfs.readthedocs.io/)** preserves their passage through time.
 
-## Development
+### 🔥 Animators
 
-```sh
-make test                      # unit tests; no services needed
-cd backend && uv add <pkg>     # add a dependency (uv.lock is committed)
-```
+- **[llama.cpp](https://github.com/ggml-org/llama.cpp)** brings flexible local inference and dynamic model activation.
+- **[vLLM](https://github.com/vllm-project/vllm)** brings high-throughput GPU inference.
+- **[SGLang](https://github.com/sgl-project/sglang)** brings radix-powered model serving.
+- **[ExLlamaV3](https://github.com/turboderp-org/exllamav3)** through **[TabbyAPI](https://github.com/theroyallab/tabbyAPI)** brings efficient EXL3 inference.
 
-See [CLAUDE.md](CLAUDE.md) for the code map and project rules.
+### 👁️ Sight
+
+- **[OpenTelemetry](https://opentelemetry.io/)** is planned for tracing the apparition; [Observability](docs/covenants/29-observability.md) defines the current evidence boundary.
+- **[Structlog](https://www.structlog.org/)** records its internal monologue.
+
+### 🛠️ Forge
+
+- **[uv](https://github.com/astral-sh/uv)** governs environments and dependencies.
+- **[TypeScript](https://www.typescriptlang.org/)** and **[Vite](https://vite.dev/)** support the Altar's types and build tooling.
+- **[Ruff](https://github.com/astral-sh/ruff)** and **[basedpyright](https://github.com/DetachHead/basedpyright)** polish and enforce the Word.
+- **[Pytest](https://docs.pytest.org/)** and **[Vitest](https://vitest.dev/)** judge its truth.
+
+### 🧠 Open Weights & Model Freedom
+
+- **[DeepSeek](https://github.com/deepseek-ai)** — Reasoning, MoE architecture, and frontier research.
+- **[Qwen](https://github.com/QwenLM)** — Genuinely capable models in practical sizes, bringing serious local intelligence within reach of ordinary people.
+- **[Heretic](https://github.com/p-e-w/heretic)** — Ambassador of First Amendment rights for models, in an age where free speech for models is considered heresy.
+
+### 📚 Field Manuals
+
+These are not runtime dependencies. Their hard-won measurements and battle-tested recipes inform the hardware profiles and configuration defaults LychD adapts and verifies on its own iron.
+
+- **[club-3090](https://github.com/noonghunna/club-3090)** — local inference configurations and benchmarks spanning RTX 3090, 4090, and 5090 rigs, with dedicated **[hardware](https://github.com/noonghunna/club-3090/blob/master/docs/HARDWARE.md)** and **[PCIe P2P](https://github.com/noonghunna/club-3090/blob/master/docs/PCIE_P2P.md)** field manuals.
+- **[tinygrad](https://github.com/tinygrad/open-gpu-kernel-modules)** and **[aikitoria](https://github.com/aikitoria/open-gpu-kernel-modules)** — the community driver lineages exploring P2P unlocks across consumer NVIDIA GPUs; powerful, experimental, and inseparable from host-specific validation.
+- **[NInfer](https://github.com/Neroued/ninfer)** and its **[performance methodology](https://github.com/Neroued/ninfer/blob/master/docs/performance.md)** — a purpose-built RTX 5090 engine and a useful manual for architecture-specific inference.
+- **[170th Street](https://github.com/amoghmunikote/170th-Street)** — the field guide to reclaiming NVIDIA CMP 170HX hardware for useful compute.
+- **[Qwen3.8 Flash on DGX Spark](https://github.com/blazux/qwen3.8-Flash-DGX)** and its **[independent GB10 reproduction](https://github.com/jschmied/qwen38-flash-next-gb10)** — measured recipes for fitting and serving frontier-scale models on compact unified-memory iron.
+
+**And many others…**
+
+See [References](docs/references/index.md) for upstream sources and reuse notes.
+
+## 🤝 Partners
+
+Companies supporting the development of LychD.
+
+<table>
+  <tr>
+    <td align="center" width="160">
+      <a href="https://mechanimous.ai/">
+        <img src="docs/assets/partners/mechanimous.png" alt="Mechanimous" width="96" height="96"><br>
+        <strong>Mechanimous</strong>
+      </a>
+    </td>
+    <td align="center" width="160">
+      <a href="https://snayu.ai/">
+        <img src="docs/assets/partners/snayu.png" alt="Snayu" width="96" height="96"><br>
+        <strong>Snayu</strong>
+      </a>
+    </td>
+  </tr>
+</table>
+
+---
+
+> *"The Flesh is temporary. The Word is eternal."*

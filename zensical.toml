@@ -1,0 +1,62 @@
+[project]
+site_name = "Hexanomicon"
+site_author = "Hexanomicon contributors"
+site_description = "Systemd-native daemon for local agentic orchestration"
+site_url = "https://hexanomicon.dev/"
+repo_name = "hexanomicon/lychd"
+repo_url = "https://github.com/hexanomicon/lychd"
+edit_uri = "edit/main/docs/"
+copyright = "Copyright &copy; 2026 Hexanomicon contributors &ndash;"
+
+extra_css = ["overrides/stylesheets/hexanomicon.css"]
+
+[project.plugins.awesome-nav]
+
+[project.plugins.redirects.redirect_maps]
+"sepulcher/aspects/scout.md" = "sepulcher/aspects/webcrawler/index.md"
+"sepulcher/aspects/scout-implementation-study.md" = "sepulcher/aspects/webcrawler/index.md"
+
+[project.theme]
+logo = "assets/hexanomicon.png"
+favicon = "assets/hexanomicon.png"
+features = [
+    "navigation.instant",
+    "navigation.indexes",
+    "navigation.footer",
+    "navigation.tracking",
+    "navigation.top",
+    "content.code.copy",
+    "content.action.edit",
+    "content.action.view"
+]
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "black"
+accent = "cyan"
+
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.pymdownx.details]
+[project.markdown_extensions.pymdownx.snippets]
+check_paths = true
+[project.markdown_extensions.pymdownx.emoji]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+
+[project.extra]
+generator = false
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/hexanomicon"
+name = "hexanomicon on GitHub"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/lychd/"
+name = "lychd on PyPI"
+
+[[project.extra.social]]
+icon = "fontawesome/solid/envelope"
+link = "mailto:hexanomicon@proton.me"
+name = "Contact the Magus"

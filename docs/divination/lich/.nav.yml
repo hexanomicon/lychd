@@ -1,0 +1,10 @@
+nav:
+  - index.md
+  - call.md
+  - blade.md
+  - Spirit:
+      - spirit/index.md
+      - spirit/flux.md
+      - spirit/seed.md
+      - spirit/recall.md
+  - answer.md
