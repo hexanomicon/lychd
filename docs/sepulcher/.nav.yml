@@ -1,0 +1,66 @@
+nav:
+  - index.md
+  - Codex: codex.md
+  - Crypt: crypt.md
+  - Coffin: coffin.md
+  - Tomb: tomb.md
+  - Reactor: reactor.md
+  - Gateway: gateway.md
+  - Vessel:
+      - vessel/index.md
+      - vessel/ghouls.md
+  - Phylactery:
+      - phylactery/index.md
+      - phylactery/reanimation.md
+  - Extensions:
+      - extensions/index.md
+      - extensions/spells.md
+      - extensions/patterns.md
+      - extensions/agents.md
+      - extensions/tools.md
+      - extensions/runes.md
+      - Animators:
+          - extensions/animators/index.md
+          - Soulstone:
+              - extensions/animators/soulstone/index.md
+              - Engines:
+                  - extensions/animators/soulstone/engines/index.md
+                  - extensions/animators/soulstone/engines/vllm.md
+                  - extensions/animators/soulstone/engines/sglang.md
+                  - extensions/animators/soulstone/engines/llamacpp.md
+                  - extensions/animators/soulstone/engines/exllamav3.md
+                  - extensions/animators/soulstone/engines/comfyui.md
+                  - extensions/animators/soulstone/engines/audiocpp.md
+      - extensions/delegation.md
+      - extensions/routes.md
+      - extensions/models.md
+      - extensions/jobs.md
+      - extensions/permissions.md
+      - extensions/privileges.md
+      - extensions/ui.md
+      - extensions/commands.md
+      - extensions/services.md
+      - extensions/lifecycle.md
+  - Aspects:
+      - aspects/index.md
+      - Spellweaver:
+          - aspects/weaver/index.md
+          - Drift: aspects/weaver/drift
+          - aspects/weaver/anonymization.md
+          - aspects/weaver/adversarials.md
+          - aspects/weaver/sdlc.md
+      - aspects/oculus.md
+      - Soulforge: aspects/soulforge
+      - Webcrawler: aspects/webcrawler
+      - aspects/tether.md
+      - aspects/veil.md
+      - aspects/ward.md
+      - aspects/prism.md
+      - aspects/echo.md
+      - Shadow:
+          - aspects/shadow/index.md
+          - aspects/shadow/dancer.md
+          - aspects/shadow/hunter.md
+      - aspects/mirror.md
+      - aspects/toll.md
+      - aspects/legion.md

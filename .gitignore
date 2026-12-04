@@ -1,19 +1,37 @@
-# Python
+# Local environment
+/.aws/
+/.codex/
+/.cache/
+.jj/
 .venv/
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Keep shared agent guidance and ignore local agent work.
+/.agents/*
+!/.agents/scopes/
+!/.agents/scopes/**
+!/.agents/workflows/
+!/.agents/workflows/**
+
+# Python builds and caches
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
+dist/
 .pytest_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# Node (web app, later)
+# Generated documentation
+/site/
+
+# Client builds and dependencies
 node_modules/
 .svelte-kit/
-build/
-
-# OS / editor
-.DS_Store
-.vscode/
-.idea/
-
-# Secrets
-.env
+.gradle/
