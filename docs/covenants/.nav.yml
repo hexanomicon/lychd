@@ -8,7 +8,7 @@ nav:
   - 05-extensions.md
   - 06-persistence.md
   - 07-snapshots.md
-  - 08-containers.md
+  - 08-services.md
   - 09-security.md
   - 10-privilege.md
   - 11-backend.md

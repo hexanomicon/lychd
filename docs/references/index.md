@@ -1,5 +1,6 @@
 ---
 title: References
+description: Upstream code and documentation used for specific LychD implementation patterns.
 icon: material/bookshelf
 ---
 
@@ -8,6 +9,10 @@ icon: material/bookshelf
 Projects we consult for specific implementation patterns in LychD.
 
 <!-- Use `## [Project](URL) - short reason`, with up to three words for the reason. -->
+
+## [nono](https://github.com/nolabs-ai/nono) - Credential proxy
+
+The standalone `nono proxy` can serve callers that run in their own sandbox. Its Rust reverse proxy maps a route to a configured provider and adds the upstream credential after checking the request. The [Portal proxy target](assimilation-targets.md#nono-proxy-portal-credentials) tracks what LychD could reuse. [Standalone proxy](https://github.com/nolabs-ai/nono/blob/ab24e1f671924442217aa5c95511be3d1dc7bc7c/docs/cli/features/networking.mdx#standalone-proxy-nono-proxy) · [Reverse proxy](https://github.com/nolabs-ai/nono/blob/ab24e1f671924442217aa5c95511be3d1dc7bc7c/crates/nono-proxy/src/reverse.rs)
 
 ## [Litestar Fullstack](https://github.com/litestar-org/litestar-fullstack) - Makefile and SQLAlchemy
 

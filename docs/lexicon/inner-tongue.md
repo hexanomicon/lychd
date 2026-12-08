@@ -1,4 +1,27 @@
 ---
 title: Inner
+description: LychD terms for services, model connections, configuration, storage, and job isolation.
 icon: material/compass-rose
 ---
+
+# :material-compass-rose: Inner
+
+> _Call each thing by its name._
+
+!!! summary "Introduction"
+    LychD names used in configuration files and deployment guides.
+
+| Term | Meaning |
+| --- | --- |
+| Animator | A handle for running a model locally or calling a remote provider. |
+| [Codex](../covenants/13-layout.md#user-directories) | The configuration directory containing `lychd.toml` and the Runes. |
+| [Coffin](../sepulcher/coffin.md) | A launcher that applies an OS sandbox profile to Vessel or a job and its descendants. |
+| [Crypt](../covenants/13-layout.md#shared-layout) | The local data directory for workspaces, extensions, and managed database files. |
+| [Portal](../covenants/40-proxy.md) | An Animator backed by a remote provider. |
+| [Reactor](../sepulcher/reactor.md) | The host service that manages Vessel and switches local model runtimes. |
+| [ReactorUpdater](../covenants/13-layout.md#protected-installation) | The installer that promotes an operator-approved change to the protected release or active configuration. |
+| Rune | A TOML configuration file describing a component, such as a Portal or a Soulstone. |
+| [Soulstone](../sepulcher/reactor.md#switching-soulstones) | An Animator with a locally managed runtime. |
+| [Tether](../sepulcher/aspects/tether.md) | The native helper that connects approved WireGuard peers to LychD services. |
+| [Tomb](../sepulcher/tombs.md) | A specialized container for running jobs that need its tools or dependencies. |
+| [Vessel](../covenants/08-services.md) | The LychD application service. |

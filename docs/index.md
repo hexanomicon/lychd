@@ -62,7 +62,7 @@ To master **[LychD](https://github.com/hexanomicon/lychd)**, pass through the fo
 
 !!! tip "The Tongue of the Construct"
     Keep the **[Lexicon](./lexicon/index.md)** at hand to decipher terms like _Soulstone_,
-    _Quadlet_, and _Autopoiesis_.
+    _Coffin_, and _Tomb_.
 
 
 > _When you are ready to give the Work a body, draw the [Summoning Circle](./summoning.md)._

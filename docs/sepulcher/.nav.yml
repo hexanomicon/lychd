@@ -2,8 +2,9 @@ nav:
   - index.md
   - Codex: codex.md
   - Crypt: crypt.md
+  - Processes: processes.md
   - Coffin: coffin.md
-  - Tomb: tomb.md
+  - Tombs: tombs.md
   - Reactor: reactor.md
   - Gateway: gateway.md
   - Vessel:

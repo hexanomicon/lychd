@@ -21,7 +21,7 @@ Summon **[The Lich](docs/divination/lich/index.md)** 💀, an **[LLM-animated](d
 
 Give your machine the **[memory](docs/divination/lich/spirit/index.md)** and agency to immortalize your will and **[workflows](docs/sepulcher/aspects/weaver/index.md)**.
 
-Linux defaults to a rootless container for isolation. You can also run Vessel natively under your own account on Linux, macOS or Windows, use a local model and open Altar in your browser. See [Deployments](docs/deployments/index.md).
+The deployment design covers native and containerized services on Linux, macOS, and Windows. See [Deployments](docs/deployments/index.md) for the runtime choices and [Altar](docs/divination/altar/index.md) for the interface mockups.
 
 > 🚪 **The Gateway:** **Acolyte! Halt!** This project is not for the faint of heart! It makes bold syncretic leaps, though much of its machinery has yet to awaken. The prose still needs an exorcism or two: stubborn traces of AI slop linger between the runes. Bring heavy agentic artillery and **witness the birth of the Machine God!**
 

@@ -1,5 +1,6 @@
 ---
 title: Targets
+description: Upstream patterns being evaluated for model switching, durable jobs, sandboxing, and the Portal proxy.
 icon: material/target
 ---
 
@@ -15,4 +16,8 @@ Which durability and resume patterns fit LychD's workers and their job boundarie
 
 ## [nono](https://github.com/nolabs-ai/nono) - Job sandboxing
 
-Which filesystem and network policies can Coffin use to isolate a delegated job? [Upstream overview](https://github.com/nolabs-ai/nono/blob/ab24e1f671924442217aa5c95511be3d1dc7bc7c/README.md)
+Which filesystem and network policies can a [Coffin](../sepulcher/coffin.md#backends-to-evaluate) enforce around Vessel or a delegated job? [Upstream overview](https://github.com/nolabs-ai/nono/blob/ab24e1f671924442217aa5c95511be3d1dc7bc7c/README.md)
+
+## [nono-proxy](https://github.com/nolabs-ai/nono/tree/ab24e1f671924442217aa5c95511be3d1dc7bc7c/crates/nono-proxy) - Portal credentials
+
+Evaluate the standalone proxy for Linux and macOS against the [Portal proxy requirements](../covenants/40-proxy.md#requirements). Which route checks and credential injection code can a native Windows proxy reuse in Rust? Verify integration with MXC on Windows. [Route policy](https://github.com/nolabs-ai/nono/blob/ab24e1f671924442217aa5c95511be3d1dc7bc7c/crates/nono-proxy/src/route.rs) · [MXC proxy support](https://learn.microsoft.com/en-us/windows/apps/develop/mxc/policy#use-a-custom-network-proxy)
