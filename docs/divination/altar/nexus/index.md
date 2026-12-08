@@ -1,5 +1,6 @@
 ---
 title: Nexus
+description: Server settings for the Vessel instance.
 icon: material/lan
 ---
 
@@ -10,7 +11,3 @@ icon: material/lan
 ## Capabilities inspector
 
 ![Capabilities inspector](../../../assets/altar/nexus/capabilities-inspector.png)
-
-## Personal settings
-
-![Personal settings](../../../assets/altar/nexus/personal-settings.png)
