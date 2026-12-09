@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nexus test page</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; display: flex; min-height: 100vh; }
+  nav { width: 180px; padding: 16px; border-right: 1px solid #ccc; }
+  nav button { display: block; width: 100%; margin-bottom: 6px; text-align: left; }
+  nav button.active { font-weight: bold; }
+  main { flex: 1; padding: 16px 24px; max-width: 1100px; }
+  .cols { display: flex; gap: 24px; }
+  .cols > div { flex: 1; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #ddd; padding: 4px 6px; text-align: left; font-size: 13px; vertical-align: top; }
+  code, pre { font-family: ui-monospace, monospace; font-size: 12px; }
+  pre { background: #f4f4f4; padding: 8px; white-space: pre-wrap; max-height: 300px; overflow: auto; }
+  .chip { display: inline-block; border: 1px solid #999; padding: 2px 6px; margin: 2px; font-family: ui-monospace, monospace; }
+  .off { opacity: 0.4; text-decoration: line-through; }
+  .ok { color: #070; } .denied { color: #b00; font-weight: bold; } .error { color: #a60; }
+  input[type=text] { width: 420px; font-family: ui-monospace, monospace; }
+  textarea { width: 420px; height: 60px; }
+  fieldset { margin-bottom: 16px; }
+  .examples button { margin: 2px; font-family: ui-monospace, monospace; font-size: 12px; }
+  #browser { border: 1px solid #ccc; padding: 8px; margin-top: 8px; max-height: 360px; overflow: auto; }
+  .link { background: none; border: none; color: #0645ad; cursor: pointer; padding: 0; font: inherit; text-align: left; }
+</style>
+</head>
+<body>
+<nav>
+  <strong>Nexus</strong> <small>(dev)</small>
+  <p></p>
+  <button data-page="paths" class="active">Paths / Directories</button>
+  <button data-page="execution">Execution</button>
+  <button data-page="try">Try it</button>
+</nav>
+<main>
+  <section id="paths">
+    <h2>Paths / Directories</h2>
+    <p>Read from <code>GET /api/nexus/paths</code>. Changes are saved to <code>lychd.toml</code>. <button id="reload-paths">Reload</button></p>
+
+    <fieldset>
+      <legend>Allow access</legend>
+      <p>
+        Folder or file: <input type="text" id="grant-path" placeholder="~/Documents">
+        <select id="grant-mode"><option value="ro">Read</option><option value="rw">Read-write</option></select>
+        <button id="browse-toggle">Browse…</button>
+        <button id="grant">Allow</button>
+      </p>
+      <p id="grant-msg"></p>
+      <div id="browser" hidden>
+        <p>
+          <button id="browse-up">↑ Up</button>
+          <code id="browse-path"></code>
+          <label><input type="checkbox" id="browse-hidden"> show hidden</label>
+          <button id="browse-here">Select this folder</button>
+        </p>
+        <table id="browse-list"></table>
+      </div>
+    </fieldset>
+
+    <div class="cols">
+      <div><h3>RO — Read only</h3><div id="ro"></div></div>
+      <div><h3>RW — Read-write</h3><div id="rw"></div></div>
+    </div>
+    <h3>Closed to the agent</h3><div id="protected"></div>
+    <h3>Readable, never writable</h3><div id="write-protected"></div>
+    <p>Default working folder: <code id="workspace"></code></p>
+  </section>
+
+  <section id="execution" hidden>
+    <h2>Execution</h2>
+    <p>Read from <code>GET /api/nexus/execution</code>. <button id="reload-exec">Reload</button></p>
+    <table id="exec-summary"></table>
+    <h3>Command allowlist</h3>
+    <p><small>Struck-through commands are in the catalog but switched off in <code>lychd.toml</code>.</small></p>
+    <div id="chips"></div>
+    <h3>Catalog</h3>
+    <table id="catalog"></table>
+  </section>
+
+  <section id="try" hidden>
+    <h2>Try it</h2>
+    <p>Each request goes through the real guards. Dev-only endpoints under <code>/api/dev/sandbox</code>.</p>
+
+    <fieldset>
+      <legend>exec_shell</legend>
+      <div class="examples" id="examples"></div>
+      <p>Command: <input type="text" id="cmd" value="ls -la"></p>
+      <p>Working folder (blank = workspace): <input type="text" id="cwd"></p>
+      <button id="run">Run</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>read_file</legend>
+      <p>Path: <input type="text" id="read-path" list="allowed-paths" placeholder="~/Documents/References/notes.txt"></p>
+      <datalist id="allowed-paths"></datalist>
+      <button id="read">Read</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>write_file</legend>
+      <p>Path: <input type="text" id="write-path" value="hello.txt"></p>
+      <p>Content: <textarea id="write-content">written from the Nexus test page</textarea></p>
+      <button id="write">Write</button>
+    </fieldset>
+
+    <h3>Result</h3>
+    <div id="result"><em>nothing yet</em></div>
+    <h3>History</h3>
+    <table id="history"><tr><th>Request</th><th>Outcome</th><th>Message</th></tr></table>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function row(cells, header = false) {
+  const tr = document.createElement("tr");
+  for (const cell of cells) {
+    const td = el(header ? "th" : "td");
+    if (cell instanceof Node) td.append(cell); else td.textContent = String(cell);
+    tr.append(td);
+  }
+  return tr;
+}
+
+function csrfHeader() {
+  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+  return match ? { "x-csrftoken": decodeURIComponent(match[1]) } : {};
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST",
+    headers: { "content-type": "application/json", ...csrfHeader() },
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => null);
+  // Refusals (403) and bad input (400) still carry a result to show.
+  if (data && data.outcome) return data;
+  if (!response.ok) throw new Error(`${response.status} ${JSON.stringify(data)}`);
+  return data;
+}
+
+async function send(method, path, body) {
+  const headers = { ...csrfHeader() };
+  const options = { method, headers };
+  if (body !== undefined) {
+    headers["content-type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  return { ok: response.ok, status: response.status, data };
+}
+
+function messageOf(result) {
+  return result.data?.message ?? result.data?.detail ?? `HTTP ${result.status}`;
+}
+
+function say(text, cls) {
+  $("grant-msg").replaceChildren(el("span", text, cls));
+}
+
+function rootsTable(roots) {
+  const table = el("table");
+  table.append(row(["Path", "Kind", "Source", ""], true));
+  for (const root of roots) {
+    const path = el("code", root.resolved);
+    path.title = `configured as ${root.path}`;
+    const kind = root.kind === "missing" ? "missing (not created yet)" : root.kind;
+    let action = "—";
+    if (root.removable) {
+      action = el("button", "Remove");
+      action.onclick = () => unshare(root.path);
+    }
+    table.append(row([path, kind, root.label, action]));
+  }
+  return table;
+}
+
+async function grant() {
+  const result = await send("POST", "/api/nexus/paths", { path: $("grant-path").value, mode: $("grant-mode").value });
+  say(result.ok ? result.data.message : messageOf(result), result.ok ? "ok" : "denied");
+  if (result.ok) await loadPaths();
+}
+
+async function unshare(path) {
+  const result = await send("DELETE", `/api/nexus/paths?path=${encodeURIComponent(path)}`);
+  say(result.ok ? `Removed: ${path}` : messageOf(result), result.ok ? "ok" : "denied");
+  await loadPaths();
+}
+
+let browsing = null;
+
+async function browse(path) {
+  const query = new URLSearchParams({ path, hidden: $("browse-hidden").checked });
+  const result = await send("GET", `/api/nexus/browse?${query}`);
+  if (!result.ok) { say(messageOf(result), "denied"); return; }
+  browsing = result.data;
+  $("browser").hidden = false;
+  $("browse-path").textContent = browsing.path;
+  $("browse-up").disabled = !browsing.parent;
+  const rows = [];
+  for (const entry of browsing.entries) {
+    let name;
+    if (entry.kind === "folder") {
+      name = el("button", `📁 ${entry.name}`, "link");
+      name.onclick = () => browse(entry.path);
+    } else {
+      name = el("span", `📄 ${entry.name}`);
+    }
+    const select = el("button", "Select");
+    select.onclick = () => { $("grant-path").value = entry.path; };
+    rows.push(row([name, entry.kind, select]));
+  }
+  if (browsing.truncated) rows.push(row(["…more entries not shown", "", ""]));
+  if (!rows.length) rows.push(row(["(empty)", "", ""]));
+  $("browse-list").replaceChildren(...rows);
+}
+
+function pathList(paths) {
+  const list = el("ul");
+  for (const path of paths) { const li = el("li"); li.append(el("code", path)); list.append(li); }
+  return list;
+}
+
+async function loadPaths() {
+  const data = await api("/api/nexus/paths");
+  $("ro").replaceChildren(rootsTable(data.read_only));
+  $("rw").replaceChildren(rootsTable(data.read_write));
+  $("protected").replaceChildren(pathList(data.protected));
+  $("write-protected").replaceChildren(pathList(data.write_protected));
+  $("workspace").textContent = data.workspace;
+  const allowed = [...data.read_only, ...data.read_write].map((root) => {
+    const option = document.createElement("option");
+    option.value = root.resolved;
+    return option;
+  });
+  $("allowed-paths").replaceChildren(...allowed);
+}
+
+async function loadExecution() {
+  const data = await api("/api/nexus/execution");
+  $("exec-summary").replaceChildren(
+    row(["Mode", data.mode]),
+    row(["Sandbox", `${data.sandbox.backend} — ${data.sandbox.enforcement}`]),
+    row(["Programs from", data.sandbox.executable_path]),
+    row(["Time limit", `${data.timeout_seconds}s`]),
+    row(["Output cap", `${data.max_output_bytes} bytes`]),
+  );
+  $("chips").replaceChildren(...data.commands.map((c) => el("span", c.name, c.enabled ? "chip" : "chip off")));
+  const catalog = [row(["Command", "Access", "Enabled", "Description"], true)];
+  for (const c of data.commands) {
+    const access = c.writes_last_operand ? `${c.access}, writes last` : c.access;
+    catalog.push(row([el("code", c.name), access, c.enabled ? "on" : "off", c.description]));
+  }
+  $("catalog").replaceChildren(...catalog);
+}
+
+function showResult(request, result) {
+  const cls = result.outcome === "denied" ? "denied" : result.outcome === "error" ? "error" : "ok";
+  const box = [el("p", `${result.outcome.toUpperCase()}: ${result.message}`, cls)];
+  if (result.path) { const p = el("p", "Path: "); p.append(el("code", result.path)); box.push(p); }
+  if (result.stdout) box.push(el("strong", "stdout"), el("pre", result.stdout));
+  if (result.stderr) box.push(el("strong", "stderr"), el("pre", result.stderr));
+  if (result.truncated) box.push(el("p", "Output was cut at the cap.", "error"));
+  $("result").replaceChildren(...box);
+  $("history").firstChild.after(row([el("code", request), el("span", result.outcome, cls), result.message]));
+}
+
+async function tryIt(request, path, body) {
+  try {
+    showResult(request, await api(path, body));
+  } catch (error) {
+    showResult(request, { outcome: "error", message: String(error) });
+  }
+}
+
+const EXAMPLES = [
+  "ls -la", "pwd", "mkdir -p notes/today", "touch notes/today/a.txt", "echo hello",
+  "cat /etc/passwd", "ls ../../", "touch ~/escape.txt", "rm -rf notes", "python3 -c 'print(1)'",
+  "sort -o /tmp/out notes", "grep -R root /", "cp -t /tmp notes", "mkdir ../outside",
+];
+for (const command of EXAMPLES) {
+  const button = el("button", command);
+  button.onclick = () => { $("cmd").value = command; $("run").click(); };
+  $("examples").append(button);
+}
+
+$("run").onclick = () => tryIt(`$ ${$("cmd").value}`, "/api/dev/sandbox/run", { command: $("cmd").value, cwd: $("cwd").value || null });
+$("read").onclick = () => tryIt(`read ${$("read-path").value}`, "/api/dev/sandbox/read", { path: $("read-path").value });
+$("write").onclick = () => tryIt(`write ${$("write-path").value}`, "/api/dev/sandbox/write", { path: $("write-path").value, content: $("write-content").value });
+$("reload-paths").onclick = loadPaths;
+$("grant").onclick = grant;
+$("browse-toggle").onclick = () => {
+  if ($("browser").hidden) browse(browsing?.path ?? ($("grant-path").value || "~"));
+  else $("browser").hidden = true;
+};
+$("browse-up").onclick = () => browsing?.parent && browse(browsing.parent);
+$("browse-here").onclick = () => { if (browsing) $("grant-path").value = browsing.path; };
+$("browse-hidden").onchange = () => browsing && browse(browsing.path);
+$("reload-exec").onclick = loadExecution;
+
+for (const button of document.querySelectorAll("nav button")) {
+  button.onclick = () => {
+    for (const b of document.querySelectorAll("nav button")) b.classList.toggle("active", b === button);
+    for (const section of document.querySelectorAll("main section")) section.hidden = section.id !== button.dataset.page;
+  };
+}
+
+loadPaths().catch((error) => $("ro").replaceChildren(el("p", String(error), "error")));
+loadExecution().catch((error) => $("chips").replaceChildren(el("p", String(error), "error")));
+</script>
+</body>
+</html>

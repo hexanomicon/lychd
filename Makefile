@@ -101,6 +101,13 @@ test: ## Run all tests or select them with TARGET, K and N
 ## make test K=animation
 ## make test TARGET=tests/e2e N=4
 
+# Debug mode registers the development-only Nexus test page and its Try it endpoints.
+.PHONY: dev
+dev: ## Serve in debug mode with the Nexus test page at 127.0.0.1:7134/dev/nexus
+	@SERVER__WEB__DEBUG=true uv run --locked --extra server litestar --app lychd.app:create_app run --host 127.0.0.1 --port "$${DEV_PORT:-7134}"
+## DEV_PORT changes the port (default 7134).
+## make dev DEV_PORT=7200
+
 # =============================================================================
 ##@ Docs
 # =============================================================================

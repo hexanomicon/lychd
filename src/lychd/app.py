@@ -6,6 +6,7 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyPlugin
 from click import Group
 from litestar import Litestar, get
 from litestar.config.app import AppConfig
+from litestar.di import Provide
 from litestar.openapi.config import OpenAPIConfig
 from litestar.plugins import CLIPluginProtocol, InitPluginProtocol
 from litestar.plugins.problem_details import ProblemDetailsConfig, ProblemDetailsPlugin
@@ -15,6 +16,9 @@ from litestar.stores.registry import StoreRegistry
 from litestar_granian import GranianPlugin
 
 from lychd.__about__ import __version__
+from lychd.api.dependencies import provide_config_file, provide_sandbox
+from lychd.api.dev import SandboxPlaygroundController, nexus_dev_page
+from lychd.api.nexus import NexusController
 from lychd.cli.commands import config_path, show_help
 from lychd.config.components import build_cors_config, build_csrf_config, build_structlog_config
 from lychd.config.db import build_database_config
@@ -79,7 +83,12 @@ class AppInit(InitPluginProtocol, CLIPluginProtocol):
         app_config.csrf_config = build_csrf_config(settings.web)
         app_config.stores = StoreRegistry(default_factory=lambda _: MemoryStore())
 
-        app_config.route_handlers.append(health)
+        app_config.dependencies["sandbox"] = Provide(provide_sandbox, sync_to_thread=False)
+        app_config.dependencies["config_file"] = Provide(provide_config_file, sync_to_thread=False)
+        app_config.route_handlers.extend([health, NexusController])
+
+        if settings.web.debug:  # Development only: a test page and endpoints that run the sandbox guards over HTTP.
+            app_config.route_handlers.extend([nexus_dev_page, SandboxPlaygroundController])
         return app_config
 
     @override

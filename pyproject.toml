@@ -52,6 +52,7 @@ server = [
     "rich>=13.9.0",
     "sqlalchemy>=2.1.8",
     "structlog>=24.4.0",
+    "tomlkit>=0.15.3",
 ]
 
 [project.urls]
@@ -148,6 +149,8 @@ packages = ["src/lychd"]
 [tool.pytest.ini_options]
 minversion = "6.0"
 testpaths = ["tests"]
+# Let tests import shared helpers as `tests.conftest`.
+pythonpath = ["."]
 asyncio_default_fixture_loop_scope = "function"
 # Keep pytest defaults here. Use `make test N=4` to opt into parallel execution.
 addopts = [

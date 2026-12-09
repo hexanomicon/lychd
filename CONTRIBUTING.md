@@ -17,6 +17,13 @@ Set the listener host, port, workers, and reload on the Litestar command line. U
 Server logs use JSON outside a terminal by default.
 Use `[server.logging].json_format` to choose the format explicitly.
 
+To try the agent sandbox by hand, run `make dev` and open <http://127.0.0.1:7134/dev/nexus>.
+It serves in debug mode (`SERVER__WEB__DEBUG=true`), which registers a test page for the Nexus
+Paths and Execution views and its Try it endpoints. Those endpoints run commands and read and write
+files through the sandbox guards, so they exist only in debug mode. Folders and files allowed on the
+Paths tab are saved to `library_sources` and `work_sources` in `lychd.toml`. See
+[Paths](docs/divination/altar/nexus/paths.md).
+
 ## Pull Requests
 
 Branch from `dev` and open PRs against `dev`. Update affected docs, navigation, and rules in the same PR.
