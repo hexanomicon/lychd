@@ -1,0 +1,80 @@
+[project]
+site_name = "Hexanomicon"
+site_author = "Hexanomicon contributors"
+site_description = "Systemd-native daemon for local agentic orchestration"
+site_url = "https://hexanomicon.dev/"
+repo_name = "hexanomicon/lychd"
+repo_url = "https://github.com/hexanomicon/lychd"
+edit_uri = "edit/main/docs/"
+copyright = "Copyright &copy; 2026 Hexanomicon contributors &ndash;"
+
+extra_css = ["overrides/stylesheets/hexanomicon.css"]
+
+[project.plugins.awesome-nav]
+
+[project.plugins.redirects.redirect_maps]
+"altar/nexus/execution.md" = "altar/nexus/sandbox/execution.md"
+"altar/nexus/paths.md" = "altar/nexus/sandbox/paths.md"
+"divination/altar/index.md" = "altar/index.md"
+"divination/altar/applications/index.md" = "altar/applications/index.md"
+"divination/altar/atlas/index.md" = "altar/atlas/index.md"
+"divination/altar/bridge/index.md" = "altar/bridge/index.md"
+"divination/altar/loom/index.md" = "altar/loom/index.md"
+"divination/altar/loom/inspector/agent.md" = "altar/loom/inspector/agent.md"
+"divination/altar/loom/inspector/artifact.md" = "altar/loom/inspector/artifact.md"
+"divination/altar/loom/inspector/index.md" = "altar/loom/inspector/index.md"
+"divination/altar/loom/inspector/subgraph.md" = "altar/loom/inspector/subgraph.md"
+"divination/altar/nexus/Sigils.md" = "altar/nexus/Sigils.md"
+"divination/altar/nexus/execution.md" = "altar/nexus/sandbox/execution.md"
+"divination/altar/nexus/index.md" = "altar/nexus/index.md"
+"divination/altar/nexus/paths.md" = "altar/nexus/sandbox/paths.md"
+"divination/altar/orb/index.md" = "altar/orb/index.md"
+"divination/altar/orb/viewer.md" = "altar/orb/viewer.md"
+"divination/altar/settings.md" = "altar/settings.md"
+"sepulcher/aspects/scout.md" = "sepulcher/aspects/webcrawler/index.md"
+"sepulcher/aspects/scout-implementation-study.md" = "sepulcher/aspects/webcrawler/index.md"
+
+[project.theme]
+logo = "assets/hexanomicon.png"
+favicon = "assets/hexanomicon.png"
+features = [
+    "navigation.instant",
+    "navigation.indexes",
+    "navigation.footer",
+    "navigation.tracking",
+    "navigation.top",
+    "content.code.copy",
+    "content.action.edit",
+    "content.action.view"
+]
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "black"
+accent = "cyan"
+
+[project.markdown_extensions.admonition]
+[project.markdown_extensions.pymdownx.details]
+[project.markdown_extensions.pymdownx.snippets]
+check_paths = true
+[project.markdown_extensions.pymdownx.emoji]
+emoji_index = "zensical.extensions.emoji.twemoji"
+emoji_generator = "zensical.extensions.emoji.to_svg"
+
+[project.extra]
+generator = false
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/hexanomicon"
+name = "hexanomicon on GitHub"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/lychd/"
+name = "lychd on PyPI"
+
+[[project.extra.social]]
+icon = "fontawesome/solid/envelope"
+link = "mailto:hexanomicon@proton.me"
+name = "Contact the Magus"

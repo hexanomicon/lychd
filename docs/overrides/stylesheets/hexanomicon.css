@@ -1,0 +1,232 @@
+:root {
+  --md-hue: 260;
+  --md-default-bg-color: #08080b;
+  --md-default-bg-color--light: #12121a;
+
+  --arcane-purple: #7c4dff;
+  --frost-blue: #00e5ff;
+  --necro-green: #00ff9d;
+
+  --md-primary-fg-color: #000000;
+  --md-accent-fg-color: var(--frost-blue);
+
+  --md-code-bg-color: #1a1a20;
+  --md-code-fg-color: var(--necro-green);
+}
+
+/* Header */
+.md-header {
+  background-color: rgba(8, 8, 11, 0.9) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--arcane-purple);
+  box-shadow: 0 4px 20px rgba(124, 77, 255, 0.2);
+}
+
+.md-header__title, .md-header__button.md-logo {
+  font-weight: bold;
+}
+
+.md-header__button.md-logo img {
+  border-radius: 5px;
+  box-shadow: 0 0 15px var(--frost-blue);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.md-header__button.md-logo img:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 25px var(--necro-green);
+}
+
+/* Navigation */
+@media screen and (max-width: 76.234375em) {
+  .md-sidebar--primary {
+    background-color: var(--md-default-bg-color);
+  }
+
+  .md-sidebar--primary .md-sidebar__scrollwrap {
+    scrollbar-color: var(--md-default-fg-color--light) transparent;
+  }
+}
+
+.md-nav__link {
+  color: #a0a0a0;
+  transition: all 0.2s ease;
+}
+
+.md-nav__link:hover {
+  color: var(--frost-blue) !important;
+  text-shadow: 0 0 5px rgba(0, 229, 255, 0.3);
+}
+
+.md-nav__item--active > .md-nav__link {
+  color: var(--necro-green) !important;
+  font-weight: 700;
+  text-shadow: 0 0 8px rgba(0, 255, 157, 0.2);
+}
+
+.md-nav__item .md-nav__link--active {
+   color: #fff;
+}
+
+/* Typography */
+a {
+  color: var(--frost-blue);
+  transition: color 0.2s;
+}
+a:hover {
+  color: var(--necro-green);
+  text-decoration: none;
+}
+
+h1, h2, h3 {
+  color: #fff;
+  text-shadow: 0 0 20px rgba(124, 77, 255, 0.3);
+}
+
+.md-typeset pre > code {
+  background-color: var(--md-code-bg-color);
+  color: var(--necro-green);
+  border: 1px solid #333;
+  box-shadow: 0 0 10px rgba(0,0,0,0.5);
+}
+
+.md-typeset code {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--necro-green);
+}
+
+/* Page actions */
+.md-content__button[title*="Edit"]:hover {
+  color: var(--necro-green);
+  transform: scale(1.1);
+  text-shadow: 0 0 10px var(--necro-green);
+}
+
+.md-content__button[title*="View"]:hover {
+  color: var(--frost-blue);
+  transform: scale(1.1);
+  text-shadow: 0 0 10px var(--frost-blue);
+}
+
+/* Footer and back-to-top button */
+.md-footer {
+  background-color: #000000 !important;
+  border-top: 1px solid #1a1a20;
+}
+
+.md-footer__link {
+  transition: opacity 0.2s;
+}
+
+.md-footer__link:hover .md-footer__title {
+  color: var(--frost-blue);
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+}
+
+.md-footer-meta a:hover {
+  color: var(--necro-green) !important;
+}
+
+.md-top {
+    color: var(--frost-blue);
+    background-color: rgba(8, 8, 11, 0.8);
+}
+.md-top:hover {
+    color: var(--necro-green);
+}
+
+/* Prophecy hero */
+.md-typeset .prophecy-hero {
+  margin: 0 auto 2rem;
+  text-align: center;
+}
+
+.md-typeset .prophecy-hero__sigil {
+  display: block;
+  width: min(17.5rem, 72vw);
+  height: auto;
+  margin: 0 auto 0.75rem;
+  border: 1px solid #3b0a6e;
+  border-radius: 15px;
+  box-shadow: 0 0 40px rgba(124, 77, 255, 0.25);
+}
+
+.md-typeset .prophecy-hero__title {
+  margin: 0;
+  color: #f7f5ff;
+  filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.2));
+  font-size: clamp(2.25rem, 7vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .md-typeset .prophecy-hero__title {
+    background: linear-gradient(
+      90deg,
+      var(--arcane-purple),
+      var(--frost-blue),
+      var(--necro-green)
+    );
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.md-typeset .prophecy-hero__kicker {
+  margin: 0.5rem 0 0;
+  color: #a0a0b0;
+  font-family: "JetBrains Mono", monospace;
+  font-size: clamp(0.8rem, 2.5vw, 1.1rem);
+  letter-spacing: 0.06em;
+}
+
+.md-typeset .prophecy-hero__motto {
+  margin: 0.8rem 0 0;
+}
+
+.md-typeset .prophecy-hero__badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 1rem 0 0;
+}
+
+.md-typeset .prophecy-hero__badges a {
+  line-height: 0;
+}
+
+.md-typeset .prophecy-hero__badges img {
+  width: auto;
+  max-width: 100%;
+  height: 1.75rem;
+}
+
+@media (max-width: 30rem) {
+  .md-typeset .prophecy-hero {
+    margin-bottom: 1.5rem;
+  }
+
+  .md-typeset .prophecy-hero__sigil {
+    width: min(15rem, 72vw);
+  }
+}
+
+@media (forced-colors: active) {
+  .md-typeset .prophecy-hero__sigil {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  .md-typeset .prophecy-hero__title {
+    background: none;
+    color: CanvasText;
+    filter: none;
+    -webkit-text-fill-color: CanvasText;
+    text-shadow: none;
+  }
+}

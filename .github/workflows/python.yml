@@ -1,0 +1,95 @@
+name: Python
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.13"}
+          - {os: macos-latest, python: "3.14"}
+          - {os: windows-latest, python: "3.15"}
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.7"
+
+      - name: Run tests with branch coverage
+        if: runner.os == 'Linux'
+        run: make coverage
+      - name: Run tests
+        if: runner.os != 'Linux'
+        run: uv run --locked --no-dev --group test --extra server pytest
+
+      - name: Migrate a clean PostgreSQL database and run the external worker
+        if: runner.os == 'Linux'
+        run: make test-worker
+
+      - name: Check code quality
+        if: runner.os == 'Linux'
+        run: |
+          uv run --locked ruff check src/backend e2e
+          uv run --locked ruff format --check src/backend e2e
+          make type-check codespell
+
+      - name: Check documentation
+        if: runner.os == 'Linux'
+        run: make docs-build
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: runner.os == 'Linux'
+        with:
+          node-version: "24"
+      - name: Check the Altar API client against the backend
+        if: runner.os == 'Linux'
+        run: |
+          npm ci --prefix src/clients/web
+          make types
+          git diff --exit-code -- src/clients/web/src/lib/api/openapi.d.ts
+          npm --prefix src/clients/web run check
+
+      - name: Build and test the installed wheel
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          # By default uv builds the sdist first, then builds the wheel from that archive.
+          uv build --out-dir "$RUNNER_TEMP/dist"
+          uv export --locked --no-dev --extra server --no-emit-project --no-hashes --output-file "$RUNNER_TEMP/constraints.txt" --quiet
+          cd "$RUNNER_TEMP"
+          wheel=(dist/*.whl)
+          uv venv smoke
+          uv pip install --python smoke --constraints constraints.txt "${wheel[0]}"
+          smoke/bin/lychd --help
+          smoke/bin/python -I -c "from importlib.util import find_spec; assert find_spec('litestar') is None"
+
+          uv pip install --python smoke --constraints constraints.txt "${wheel[0]}[server]"
+          SERVER__DATABASE__PROFILE=postgres smoke/bin/litestar --app lychd.app:create_app database upgrade --sql --no-prompt > queue-schema.sql
+          grep -Fq 'CREATE TABLE queue_task (' queue-schema.sql
+          smoke/bin/python -I - <<'PY'
+          import asyncio
+
+          from httpx import ASGITransport, AsyncClient
+          from lychd.app import create_app
+
+          async def check_health() -> None:
+              """Start the installed server and request its health endpoint."""
+              app = create_app()
+              transport = ASGITransport(app=app)
+              async with app.lifespan(), AsyncClient(transport=transport, base_url="http://testserver") as client:
+                  response = await client.get("/health")
+                  assert response.status_code == 200 and response.json() == {"status": "ok"}
+
+          asyncio.run(check_health())
+          PY

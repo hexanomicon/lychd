@@ -1,0 +1,39 @@
+# Local environment
+/.aws/
+/.codex/
+/.cache/
+/memtest_vulkan.log
+.jj/
+.venv/
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Keep shared agent guidance and ignore local agent work.
+/.agents/*
+!/.agents/scopes/
+!/.agents/scopes/**
+!/.agents/workflows/
+!/.agents/workflows/**
+
+# Python builds and caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Generated documentation
+/site/
+
+# Client builds and dependencies
+/src/clients/web/openapi.json
+node_modules/
+.svelte-kit/
+.gradle/

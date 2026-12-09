@@ -1,0 +1,23 @@
+nav:
+  - index.md
+  - Bridge: bridge
+  - Atlas: atlas
+  - Orb:
+      - orb/index.md
+      - orb/viewer.md
+  - Loom:
+      - loom/index.md
+      - Inspector:
+          - loom/inspector/index.md
+          - loom/inspector/subgraph.md
+          - loom/inspector/agent.md
+          - loom/inspector/artifact.md
+  - Nexus:
+      - nexus/index.md
+      - Sandbox:
+          - nexus/sandbox/index.md
+          - nexus/sandbox/paths.md
+          - nexus/sandbox/execution.md
+      - nexus/Sigils.md
+  - settings.md
+  - Applications: applications

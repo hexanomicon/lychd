@@ -1,0 +1,41 @@
+---
+title: Nexus
+description: Vessel instance settings, deployment security status, and file previews.
+icon: material/lan
+---
+
+# :material-lan: Nexus
+
+> _Know what the host permits._
+
+!!! summary "Introduction"
+    Nexus is the operator’s view of a Vessel instance. It shows the active settings and which protections the host has verified.
+
+## Instance overview
+
+![Instance overview](../../assets/altar/nexus/instance-overview.png)
+
+### Security status
+
+The planned overview shows a compact count of warnings and links to the affected sections. Each section shows an indicator beside its title. The detail belongs next to the affected setting and gives the observed state, its consequence, and the next step. Hover or keyboard focus shows a short explanation. The indicator can also be opened with a click, a tap, or the keyboard. Text identifies the state alongside the icon.
+
+The host reports effective permissions and process isolation. Nexus labels settings that describe intended behavior as **Configured** and marks evidence that is missing or stale as **Unverified**. The report helps the operator inspect an instance. The host enforces the boundary.
+
+| Area | What Nexus shows |
+| --- | --- |
+| Configuration | The active Codex is read-only to Vessel by default. **Writable** warns that code running in Vessel can change the active Codex. The operator changes the mode through the host CLI and Nexus shows the effective mode after Vessel starts with those permissions. For locked deployments, the planned host CLI reviews and applies staged edits. [Configuration modes](../../covenants/12-configuration.md#configuration-modes) · [Applying a staged edit](../../covenants/12-configuration.md#applying-a-staged-edit) |
+| Execution | Show the runtime, effective sandbox, and OS identity. Warn when native Vessel runs without a sandbox and explain the reach of its account, especially when it runs as the operator. [Execution](sandbox/execution.md) · [Isolation](../../covenants/09-security.md#decision) |
+| Credentials | Show all known managed credential types, the services that can access them, and where that access is granted, such as a runtime environment, a credential mount, or a proxy. Show metadata only. Warn when required isolation is absent. Mark access that the host cannot verify as **Unverified**. [Credential access](../../covenants/09-security.md#credential-access) |
+| Host installation | Flag a Reactor or administrative CLI installation that Vessel can modify as a serious failure. Keep the distinction visible between an editable source mirror and the protected code that runs on the host. A proposed update goes through host confirmation before activation. [Protected installation](../../covenants/13-layout.md#protected-installation) · [Approval](../../covenants/25-hitl.md#decision) |
+
+## Capabilities inspector
+
+![Capabilities inspector](../../assets/altar/nexus/capabilities-inspector.png)
+
+## File preview
+
+`GET /nexus/files` reads a UTF-8 file of up to 64 KiB from an absolute `path`. The operator lists existing directories by absolute path in `[lychd].library_sources` or `[lychd].work_sources` and supplies a dedicated bearer token through `SERVER__WEB__NEXUS_READ_TOKEN`. Restarting Vessel loads changed grants. A missing or incorrect token returns 401. A path outside the configured directories returns 403.
+
+## Sandbox API
+
+`SERVER__WEB__NEXUS_OPERATOR_TOKEN` enables the read-only [Paths](sandbox/paths.md) and [Execution](sandbox/execution.md) endpoints. The directory picker can reveal directory names anywhere Vessel can list them. Give this token only to operators who may inspect that metadata. The file preview uses its own credential.
