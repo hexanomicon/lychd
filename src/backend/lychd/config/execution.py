@@ -15,11 +15,17 @@ class ExecutionSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True, frozen=True)
 
-    mode: ExecutionMode = "native"
-    sandbox: Confinement = "coffin"
-    timeout_seconds: int = Field(default=60, ge=1, le=3600)
-    max_output_bytes: int = Field(default=64 * 1024, ge=1024, le=16 * 1024 * 1024)
-    allowed_commands: tuple[str, ...] = ()
+    mode: ExecutionMode = Field(
+        default="native", description="Where approved commands run: natively, inside Vessel, or in a Tomb."
+    )
+    sandbox: Confinement = Field(default="coffin", description="Confinement applied to each command.")
+    timeout_seconds: int = Field(default=60, ge=1, le=3600, description="Seconds before a running command is stopped.")
+    max_output_bytes: int = Field(
+        default=64 * 1024, ge=1024, le=16 * 1024 * 1024, description="Maximum output kept from one command."
+    )
+    allowed_commands: tuple[str, ...] = Field(
+        default=(), description="Commands from the trusted catalog that jobs may run."
+    )
 
     @field_validator("allowed_commands")
     @classmethod

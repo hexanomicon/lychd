@@ -1,0 +1,146 @@
+"""Engine-neutral definitions of the containers LychD manages, and the interface writers implement."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from lychd.config.constants import APP_NAME, DEFAULT_SERVER_HOST
+
+MANAGED_LABEL = ("app", APP_NAME)
+"""Label on every generated resource, so status and uninstall can find them."""
+
+
+class DeploymentError(ValueError):
+    """The configuration cannot be turned into a working deployment.
+
+    Attributes:
+        problems (list[str]): One message per problem, naming the setting at fault.
+    """
+
+    def __init__(self, problems: list[str]) -> None:
+        """Collect the problems found.
+
+        Args:
+            problems (list[str]): Messages naming the setting at fault.
+        """
+        super().__init__("\n".join(problems))
+        self.problems = problems
+
+
+@dataclass(frozen=True)
+class PublishedPort:
+    """A container port reachable from the host.
+
+    Attributes:
+        host_port (int): Port on the host.
+        container_port (int): Port inside the container.
+        host_ip (str): Host address to listen on. Loopback keeps the service off the network.
+    """
+
+    host_port: int
+    container_port: int
+    host_ip: str = DEFAULT_SERVER_HOST
+
+
+@dataclass(frozen=True)
+class Mount:
+    """A host path or named volume mounted into the container.
+
+    Attributes:
+        source (str): Absolute host path, or the name of a volume in Deployment.volumes.
+        target (str): Absolute path inside the container.
+        options (tuple[str, ...]): Mount options such as ro or z.
+    """
+
+    source: str
+    target: str
+    options: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SecretEnv:
+    """A secret from the engine's secret store, delivered as an environment variable.
+
+    Attributes:
+        name (str): Name of the stored secret.
+        variable (str): Environment variable that receives its value.
+    """
+
+    name: str
+    variable: str
+
+
+@dataclass(frozen=True)
+class ContainerService:
+    """One managed container and everything needed to start it.
+
+    Attributes:
+        id (str): Stable service ID, also the container name.
+        description (str): What the service is, for the operator.
+        image (str): Image reference, preferably pinned by digest.
+        args (tuple[str, ...]): Arguments passed to the image's entry point.
+        ports (tuple[PublishedPort, ...]): Ports published on the host.
+        mounts (tuple[Mount, ...]): Host paths and volumes mounted into the container.
+        secrets (tuple[SecretEnv, ...]): Secrets passed in as environment variables.
+        environment (Mapping[str, str]): Plain environment variables.
+        devices (tuple[str, ...]): Host devices or CDI device names.
+        aliases (tuple[str, ...]): Names other containers on the network use to reach it.
+        keep_user (bool): Map the invoking user to the same IDs inside the container, so files in
+            mounted host directories keep their owner.
+    """
+
+    id: str
+    description: str
+    image: str
+    args: tuple[str, ...] = ()
+    ports: tuple[PublishedPort, ...] = ()
+    mounts: tuple[Mount, ...] = ()
+    secrets: tuple[SecretEnv, ...] = ()
+    environment: Mapping[str, str] = field(default_factory=dict[str, str])
+    devices: tuple[str, ...] = ()
+    aliases: tuple[str, ...] = ()
+    keep_user: bool = False
+
+
+@dataclass(frozen=True)
+class Deployment:
+    """All managed containers, the network they share, and the volumes they own.
+
+    Attributes:
+        network (str): Name of the network every service joins.
+        volumes (tuple[str, ...]): Named volumes that services mount.
+        services (tuple[ContainerService, ...]): Services in a stable order.
+        notes (tuple[str, ...]): Warnings for the operator that do not stop the deployment.
+    """
+
+    network: str
+    volumes: tuple[str, ...]
+    services: tuple[ContainerService, ...]
+    notes: tuple[str, ...] = ()
+
+
+class DeploymentWriter(Protocol):
+    """Render a deployment as the files one container engine or service manager reads."""
+
+    @property
+    def name(self) -> str:
+        """Identify the output format.
+
+        Returns:
+            str: Short name used on the command line, such as quadlet.
+        """
+        ...
+
+    def render(self, deployment: Deployment) -> dict[str, str]:
+        """Render every file for the deployment.
+
+        Args:
+            deployment (Deployment): Services, network and volumes to write.
+
+        Returns:
+            dict[str, str]: File contents keyed by file name.
+
+        Raises:
+            DeploymentError: A setting cannot be expressed or enforced in this format.
+        """
+        ...

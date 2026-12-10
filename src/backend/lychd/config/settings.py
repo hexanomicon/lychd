@@ -37,7 +37,9 @@ class LychdSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    models_dir: Path = Field(default_factory=lambda: Path.home() / "models")
+    models_dir: Path = Field(
+        default_factory=lambda: Path.home() / "models", description="Host directory containing local model files."
+    )
     default_soulstone_mounts: list[str] = Field(
         default_factory=_models_mount,
         description="Mount specifications for Soulstones. Defaults to mounting models_dir read-only at /models.",
@@ -59,14 +61,18 @@ class ViteSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    dev_mode: bool = False
+    dev_mode: bool = Field(default=False, description="Serve the frontend through the Vite development server.")
     use_server_lifespan: bool = Field(
         default=True,
         description="Whether application startup and shutdown also manage the Vite development server.",
     )
-    host: str = Field(default=DEFAULT_SERVER_HOST, min_length=1)
-    port: Annotated[int, HOST_PORT] = Field(default=5173, ge=1, le=65535)
-    hot_reload: bool = True
+    host: str = Field(
+        default=DEFAULT_SERVER_HOST, min_length=1, description="Address the Vite development server listens on."
+    )
+    port: Annotated[int, HOST_PORT] = Field(
+        default=5173, ge=1, le=65535, description="TCP port of the Vite development server."
+    )
+    hot_reload: bool = Field(default=True, description="Replace changed frontend modules without a full page reload.")
     asset_url: str = Field(
         default="/static/",
         min_length=1,
@@ -83,8 +89,8 @@ class ViteSettings(BaseModel):
         return self.asset_url.startswith("/") and not self.asset_url.startswith("//")
 
 
-class _SettingsValues(BaseModel):
-    """Validate the root TOML tables without consulting the filesystem or environment."""
+class SettingsDocument(BaseModel):
+    """Validate the root TOML tables of lychd.toml without consulting the filesystem or environment."""
 
     model_config = ConfigDict(hide_input_in_errors=True)
 
@@ -107,7 +113,7 @@ class _SettingsValues(BaseModel):
         return self
 
 
-class Settings(_SettingsValues, BaseSettings):
+class Settings(SettingsDocument, BaseSettings):
     """Load defaults, lychd.toml and nested environment overrides such as SERVER__PORT."""
 
     model_config = SettingsConfigDict(env_nested_delimiter="__", extra="ignore", hide_input_in_errors=True)
@@ -143,7 +149,7 @@ class Settings(_SettingsValues, BaseSettings):
         )
         # A process-local override must not hide a conflict in the shared file.
         if toml_source.toml_data:
-            _SettingsValues.model_validate(toml_source.toml_data)
+            SettingsDocument.model_validate(toml_source.toml_data)
         return (
             init_settings,
             env_settings,
