@@ -5,6 +5,8 @@
 LychD supports Python 3.13 through 3.15. Install `uv` and run `uv sync --locked` from the repo root to create the development environment with Python 3.15. Verify with `uv run --locked lychd --help`.
 Use `make help` for repo commands and `make docs-build` for the strict documentation check.
 
+The Publish documentation workflow deploys the static `site/` output to [hexanomicon.dev](https://hexanomicon.dev/) when `main` advances. Maintainers can also run the workflow manually from `main`.
+
 For backend work, start the application with Litestar.
 
 ```sh
