@@ -47,6 +47,7 @@ server = [
     "pydantic-settings[toml]>=2.16.2",
     "rich>=13.9.0",
     "sqlalchemy>=2.1.8",
+    "tomlkit>=0.15.3",
 ]
 
 [project.urls]
