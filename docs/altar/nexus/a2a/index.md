@@ -1,6 +1,6 @@
 ---
 title: A2A
-description: How Nexus shows the other LychD instances this one works with. Covers when a request is A2A rather than a model call, what crosses between instances, the checks every request passes, the peer task lifecycle, and links to the Peers and Capabilities views.
+description: How Nexus shows the other LychD instances this one works with over A2A. Covers when a request is A2A rather than a model call, what crosses between instances, how a Rune sets up a link with Sigils, the admission checks, the deadline-based task lifecycle, optional x402 payment, and links to the Peers and Scrolls views.
 icon: material/handshake-outline
 ---
 
@@ -9,56 +9,75 @@ icon: material/handshake-outline
 > _Know who answers before asking._
 
 !!! summary "Introduction"
-    A2A (agent to agent) lets one LychD instance ask another, run by a different owner, to carry out a bounded task. The receiving instance decides whether and how to do the work on its own hardware, with its own models and tools. In Nexus, the operator sees which peers this instance knows, decides what it publishes to them, and chooses which peer tasks graphs may call.
+    A2A (agent to agent) lets one LychD instance send a Scroll, with a deadline, to another instance run by a different owner, and get the result back. The receiving instance decides whether it can meet the deadline and runs the Scroll on its own hardware, with its own Animators. In Nexus, the Magus sees the peers this instance is linked with, decides which Scrolls it offers or learns, and sets when it is available.
 
 !!! note "Design draft"
-    No A2A runtime exists yet, and the [A2A decision](../../../covenants/26-a2a.md) is still empty. These pages describe the planned views. The design draws on the A2A, VPN and Nexus documents of the [previous LychD project](https://github.com/hexanomicon/lychd-old/blob/main/docs/adr/26-a2a.md) and records open questions.
+    No A2A runtime exists yet, and the [A2A decision](../../../covenants/26-a2a.md) is still empty. These pages describe the planned views, revised after the first review. The [A2A PRD](https://prd.snayu.ai/lychd-nexus-a2a/) shows every screen as a wireframe with numbered requirements.
 
 ## Pages
 
 | Question | Page |
 | --- | --- |
-| Which peers can this instance reach, and what does each one offer? | [Peers](peers.md) |
-| Is a paired operator ready to receive a request? | [Peers](peers.md#colleague-availability) |
-| What does this instance publish to peers? | [Capabilities](capabilities.md#what-this-instance-shares) |
-| Which peer tasks may a graph call? | [Capabilities](capabilities.md#what-graphs-can-use) |
+| Which peers is this instance linked with, in which direction, and are they available? | [Peers](peers.md) |
+| How is a peer enrolled or invited? | [Peers](peers.md#enrolling-a-peer) |
+| When does this instance take work from peers? | [Peers](peers.md#availability) |
+| Which Scrolls does this instance offer, to whom and at what price? | [Scrolls](scrolls.md#offered-scrolls) |
+| Will this instance learn Scrolls from peers? | [Scrolls](scrolls.md#learning) |
+| What do peers see about this instance? | [Scrolls](scrolls.md#as-peers-see-you) |
 
 ## When a request is A2A
 
 | Need | Route |
 | --- | --- |
 | One model answer, with this instance choosing the provider and model | A [Portal](../../../covenants/40-proxy.md) |
-| A finished task from another owner, who chooses how to do it | A2A |
+| A finished Scroll from another owner, who chooses how to run it | A2A |
 
 A2A never forwards a provider account, a human subscription or this instance's tools to a peer.
 
 ## What crosses between instances
 
-A request carries a task name from the peer's public list and bounded input. The reply carries typed results or an explicit refusal. Models, tools, private files, Sigils, grants, workflow definitions and graph state never cross. A reply is foreign data: it cannot authorize a tool, a payment or another task on this instance.
+A request carries a Scroll name the peer offers, its inputs and a deadline. The reply is one answer, **Admitted** or **Declined**, and later the result. Models, Animators, tools, private files, Sigils and graph state never cross. A Scroll's Spells cross only when its owner chooses to teach it. A reply is foreign data: it cannot authorize a tool, a payment or another task on this instance.
 
-A peer's card is a claim. It shows what the peer says it accepts, not that the peer is available, trusted or allowed to receive a given request. Nexus labels card details as **Advertised** and keeps them apart from what this instance has verified.
+## Links and rights
 
-## Checks on every request
+A link between two instances starts from a Rune. The Magus of one instance gives the other a Rune holding the address, the keys and, for a peer on a private network, the [Tether](../../../sepulcher/aspects/tether.md) settings. A peer with a public address needs no Tether settings.
 
-A request runs only when each check passes, and each is rechecked when the task resumes or returns a result:
+A Rune can also carry a Sigil preset. The peer's rights then apply the moment it connects. Without a preset, a new link has the lowest rights.
+
+A link is one way at first: the instance that used the Rune can send Scrolls to the other. The other side sends its own Rune to make the link work both ways.
+
+## Admission
+
+The receiver answers each request once, after these checks:
 
 | Check | Question |
 | --- | --- |
-| Identity | Is the peer enrolled, with a current key that has not been revoked? |
-| Task | Is this task, with this kind of content, allowed for this peer? |
-| Resources | Does this instance have capacity before the deadline? |
-| Tools | Is the task limited to its own exact tool set? |
-| Data | May each file or result be read, kept and returned? |
-| Egress | May this result leave the instance, to this peer, now? |
+| Identity | Is the sender an enrolled peer with its current key? |
+| Sigils | Does the sender hold the Sigil for this Scroll? |
+| Scroll | Is the Scroll offered and visible to this peer? |
+| Deadline | Given the queue and the availability rules, will it finish in time? |
+| Animators | Are the Animators its Spells need available? |
+| Data and egress | May the inputs be read, and the result returned to this peer? |
+| Payment | If the Scroll has a price, is the x402 payment made? |
 
 ## Task lifecycle
 
 Nexus and [Orb](../../orb/index.md) show each peer task in one of these states:
 
-`Received → Admitted → Queued → Running →` **Succeeded**, **Refused**, **Failed**, **Expired**, **Revoked**, **Cancelled** or **Lost**
+`Offered →` **Declined**, or `Admitted → Running →` **Delivered**, **Failed** or **Expired**
 
-**Lost** means the outcome on the peer is unknown, for example after a send whose reply never arrived. LychD never resends such a request automatically, because the peer may already be doing the work.
+The receiver admits a task as **Committed**, meaning it prioritises the task to meet the deadline, or as **Best effort**, meaning the task may still slip. There is no separate acknowledgement and no cancellation. The deadline ends the wait: once it passes, the task is **Expired** and the sender stops waiting.
+
+## Paid Scrolls
+
+x402 is an open way to ask for payment over HTTP. An offered Scroll is free or has a price per task, and payment is part of admission. When sending, the Magus sets a spending limit that this instance never exceeds without asking. The x402 middleware arrives with the A2A runtime.
 
 ## Moving on
 
-From A2A, the operator goes to [Loom](../../loom/index.md) to place a peer task in a graph, to Orb to follow a run that called a peer, to [Bridge](../../bridge/index.md) to review an incoming request, or to [Sigils](../Sigils.md) to see who on this instance may change A2A settings.
+From A2A, the Magus goes to [Loom](../../loom/index.md) to place a step that may run on a peer, to Orb to follow a peer task, or to [Sigils](../Sigils.md) to see which rights exist.
+
+## Open questions
+
+- After admitting a task as **Committed**, what does a receiver owe if the Magus starts using the instance and the task would slip?
+- What exactly does a Rune contain, and how long does it stay valid?
+- How are prices, currency and refunds handled for x402 when a task fails or expires?
