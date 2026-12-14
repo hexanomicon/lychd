@@ -18,6 +18,10 @@ nav:
           - nexus/sandbox/index.md
           - nexus/sandbox/paths.md
           - nexus/sandbox/execution.md
+      - A2A:
+          - nexus/a2a/index.md
+          - nexus/a2a/peers.md
+          - nexus/a2a/capabilities.md
       - nexus/Sigils.md
   - settings.md
   - Applications: applications
