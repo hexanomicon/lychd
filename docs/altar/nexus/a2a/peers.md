@@ -1,6 +1,6 @@
 ---
 title: Peers
-description: Nexus view of the LychD instances this one has enrolled. Covers the peer list and connection types, the inspector with a peer's card and recent tasks, enrolling a peer, accepting requests from a peer, refused or untrusted peers, removing a peer, colleague availability, who sees a change, mockups still needed, and open questions.
+description: Nexus view of the LychD instances this one is linked with over A2A. Covers the peer list with connection, link direction and status, how this instance appears as a peer, the peer side panel, searching a peer's Scrolls, enrolling a peer with a Rune, inviting a peer, invitation notifications, availability rules, removing a peer, mockups still needed, and open questions.
 icon: material/account-network-outline
 ---
 
@@ -9,111 +9,119 @@ icon: material/account-network-outline
 > _A name is not a key._
 
 !!! summary "Introduction"
-    Peers lists the other LychD instances this one has enrolled, how each is reached, and what each one advertises. The operator enrolls a peer by confirming its key, inspects its card, chooses whether the peer may also send requests, and removes a peer that should no longer be reachable.
+    Peers lists the other LychD instances this one is linked with, how each is reached, which way the link works and whether each is available. The Magus enrols a peer with the Rune it sent, invites a peer with a Rune of this instance, inspects the Scrolls a peer offers, and sets when this instance takes work.
 
 !!! note "Design draft"
     No peer API exists yet. Every section below is a proposal for discussion.
 
 ## Purpose
 
-The operator opens Peers to:
+The Magus opens Peers to:
 
-- check that a peer is enrolled and reachable before a graph depends on it
-- see which public tasks a peer accepts and with what limits
-- enroll a new peer after confirming its key with its operator
-- let a peer send requests to this instance for a limited time
-- see whether a paired colleague is ready to receive a request
-- remove a peer whose operator is no longer trusted, or whose key changed
+- see every peer, how it is reached and whether it is available before a graph depends on it
+- answer an invitation, or see one this instance sent
+- enrol a peer with its Rune, or invite one with a Rune of this instance
+- find a Scroll a peer offers, and ask to send it or be taught it
+- set when this instance is available to peers
+- remove a peer that should no longer be linked
 
-From Peers, the operator goes to [Capabilities](capabilities.md) to allow a peer task in graphs, to [Loom](../../loom/index.md) to use one, or to [Orb](../../orb/index.md) to follow a task.
+From Peers, the Magus goes to [Scrolls](scrolls.md) to change what this instance offers, to [Loom](../../loom/index.md) to use a peer in a graph, or to [Orb](../../orb/index.md) to follow a task.
 
 ## Peer list
 
-Each row shows one enrolled peer:
+Above the list, a bar shows this instance as a peer: its name, its availability and how many Scrolls it offers, with a link to [how peers see it](scrolls.md#as-peers-see-you).
+
+Each row shows one peer:
 
 | Column | Shows |
 | --- | --- |
-| Name | The label the operator gave the peer, with the start of its key fingerprint |
-| Connection | **Direct** over HTTPS, or **Tether** with the private network used, and **Reachable**, **Unreachable** or **Unknown** from the last observation |
-| Direction | **Calls** when this instance may send tasks, **Receives** when the peer may send tasks here, or both |
-| Trust | **Enrolled**, **Pending approval** or **Removed** |
-| Tasks | How many public tasks the peer advertises, how many graphs may call, and tasks in progress |
-| Colleague | **Ready**, **Busy** or **Unknown** when the two operators have paired |
+| Peer | The label the Magus gave the peer, and its ID |
+| Connection | **Tether** with the private network and address, or **Direct** with the public address |
+| Link | **You to them** when this instance may send Scrolls, **Them to you** when the peer may, or **Both ways** |
+| Status | **Offline**, **Online · Busy**, **Online · Ready** or **Emergency only**, which shares resources only for tasks the peer marks as urgent |
 
-A peer with a public HTTPS address needs no [Tether](../../../sepulcher/aspects/tether.md) connection. Tether is for peers reached over a private network. This instance may offer its own private network to several peers and also join networks offered by others. Joining a network gives access only to the services admitted on it.
+Rows with **Invitation pending** stay at the top, whether the peer invited this instance or this instance invited the peer, with the time left before the invitation expires.
 
 !!! note "Mockup needed"
-    Peer list with three peers: one reachable over Tether that calls and receives, one direct peer that is unreachable, one pending approval. Use the Nexus layout of the existing mockups, with the inspector closed.
+    Peer list with two pending invitations, one received and one sent, and four peers covering each link direction and status. Use the Altar shell with the Nexus menu and no breadcrumb above the title.
 
-## Peer inspector
+## Peer side panel
 
-Selecting a row opens the inspector on the right:
+Selecting a peer opens the A2A tab in the right sidebar, next to the existing tabs:
 
-- **Identity**: full key fingerprint, who enrolled the peer and when
-- **Connection**: the address or Tether network used, and the last observed state with its time
-- **Card**: protocol version, public tasks with their input and output types, size limits and coarse availability, each labelled **Advertised**, with the time the card was fetched
-- **Recent tasks**: tasks sent to or received from this peer, with their [state](index.md#task-lifecycle) and a link to Orb
-- **Colleague**: availability with the time of the last report and when it expires
-- **Actions**: refresh the card, allow tasks in [Capabilities](capabilities.md#what-graphs-can-use), accept requests, remove the peer
+- **Status and connection**: availability, route, address and key, which the Magus can edit
+- **Link**: the Sigils each side holds on the other. When the peer has no access to this instance, **Send them my Rune** makes the link work both ways
+- **Scrolls they offer**: the first few, with a link to search all of them
+- **About them**: whether they are open to learn Scrolls or locked, and which kinds of Animators they use
+- **Their schedule**: hidden unless the peer shares it. The Magus can request it, and the peer decides each time
+- **Actions**: change rights, remove the peer
+
+Nothing streams from a peer by default. What a peer is working on stays private to that peer.
 
 !!! note "Mockup needed"
-    Inspector open on a reachable peer: its card with two public tasks, one running task and one **Lost** task, and a **Ready** colleague report.
+    Side panel open on a peer linked one way, with **Send them my Rune** shown, three of its Scrolls, and a **Request** button for its schedule.
+
+## A peer's Scrolls
+
+A peer may offer many Scrolls, so they open in their own searchable panel. Filters show Scrolls this instance may send, Scrolls that need an Animator this instance lacks, and Scrolls the peer is willing to teach.
+
+Each Scroll shows its input and output types, price, typical time and the Spells it contains, with deterministic Spells marked. From a Scroll, the Magus sends a task or asks to be taught it.
+
+!!! note "Mockup needed"
+    The Scroll panel with search, filters and one Scroll expanded to show its Spells, the Animator it needs and the two actions.
 
 ## Enrolling a peer
 
-1. The operator enters the peer's address, or chooses a Tether network, and a label.
-2. Nexus fetches the peer's public card and shows its key fingerprint.
-3. The operator compares the fingerprint with the peer's operator through another channel, such as a call, and confirms it.
-4. Nexus saves the enrollment or stages it for host approval, depending on the [configuration mode](../../../covenants/12-configuration.md#configuration-modes). The row shows **Pending approval** until the host applies it.
+Enrolling connects this instance to a peer, using a Rune the peer's Magus prepared:
 
-A key printed inside a card never enrolls itself. Only the operator's confirmation does. Enrolling lets this instance call the peer. It does not let the peer send requests here.
+1. The Magus opens **Enrol peer**, a dialog over the whole page, and chooses **Through Tether** for a peer on a private network or **Directly** for a peer with a public address, for example behind Caddy.
+2. The Magus adds the Rune: a file for Tether, or an address and code for a direct link.
+3. The dialog shows what the Rune holds: the peer, its network, its key and the Sigils the peer granted. The Magus may also compare the key with the peer's Magus on another channel.
+4. The Magus connects. The peer applies the Sigils at once, or the lowest rights if the Rune carried none.
+5. The peer appears with **You to them**, and the side panel opens with what it offers.
 
-!!! note "Mockup needed"
-    The enrollment form at step 3, with the fingerprint shown large and a confirm button that stays disabled until the operator ticks that they compared it.
-
-## Accepting requests from a peer
-
-Receiving is off by default. To accept requests, the operator opens an invitation for one enrolled peer with a time window and the public tasks it may send. When the window closes, new requests are refused and tasks already admitted continue. Each incoming request waits in [Bridge](../../bridge/index.md), where an operator starts it, rejects it or returns a result. The first decision wins.
+Who may enrol a peer follows the `peer:enrol` Sigil. The admin holds every Sigil.
 
 !!! note "Mockup needed"
-    The invitation dialog: peer, allowed tasks, window start and end, and a summary of what the peer will be able to send.
+    The enrol dialog over the peer list, with **Through Tether** chosen, a Rune file added and the rights it grants listed.
 
-## Refused and untrusted peers
+## Inviting a peer
 
-Nexus refuses to enroll, or marks an enrolled peer, when:
+Inviting lets another instance connect to this one. The Magus opens **Invite peer**, gives a label, chooses the route, picks the Sigils for the peer and sets how long the Rune stays valid. The defaults are the lowest rights and a single use. The Magus downloads the Rune file, or copies a code for a direct link, and sends it by any channel.
 
-- the card's key does not match the enrolled key, which can mean a replaced instance or an impostor
-- the card uses a protocol version this instance does not support
-- the peer cannot be reached
-- a reply arrives that does not match a request this instance sent
-
-Each refusal names the reason and the next step, such as asking the peer's operator for the new fingerprint.
+The peer shows as **Invitation pending** until it uses the Rune or the Rune expires.
 
 !!! note "Mockup needed"
-    An enrolled peer whose key changed: the row in warning colour and the inspector explaining that requests to it are blocked until the operator re-enrolls it.
+    The invite dialog with a Sigil preset, validity of 48 hours, and buttons to download the Rune or copy a code.
+
+## Invitations
+
+When another instance invites this one, a notification appears above the Magus name at the bottom of the Altar menu, and the invitation sits at the top of the peer list. **Review** opens the enrol dialog filled from the peer's Rune. **Decline** removes it.
+
+!!! note "Mockup needed"
+    The notification above the Magus name, with the matching **Invitation pending** row at the top of the list.
+
+## Availability
+
+Availability is an option of Peers, opened from the toolbar. The Magus chooses a state by hand, or lets rules decide:
+
+- **Ready** after a set time idle with no Scrolls scheduled, for example one hour
+- **Ready** only inside time windows, for example at night and at weekends
+- **Emergency only** outside those windows, for tasks a peer marks as urgent
+- **Busy** while the Magus is active in Altar
+
+The same dialog sets who may see this instance's schedule: nobody, peers who request it, or peers holding the `schedule:view` Sigil. Peers use the schedule to send work when this instance is idle.
+
+!!! note "Mockup needed"
+    The availability dialog with automatic rules switched on and schedule visibility set to on request.
 
 ## Removing a peer
 
-Removing a peer stops new requests to it and from it. Tasks in progress end as **Revoked** on this instance. The peer may still finish its side, and its late reply is not accepted. The row stays as **Removed** until the change applies, then leaves the list. Graphs that call the peer show the missing peer in Loom.
-
-## Colleague availability
-
-Two operators can pair their instances to share a simple availability signal. **Ready** means the other operator welcomes a request. **Busy** means they asked others to hold off. **Unknown** means there is no current report, because the other instance stopped, the report expired, or a copy is delayed.
-
-Each operator starts a time-limited sharing session in Nexus to publish their own state. Stopping the session, letting it expire or restarting ends sharing. Pairing uses its own shared key, separate from peer enrollment. **Ready** is never permission: each task still needs enrollment, an allowed task and admission by the receiver.
-
-!!! note "Mockup needed"
-    The colleague panel: this operator's own sharing session with Ready selected and its end time, and one colleague shown as **Unknown** with the time of their last Busy report and its expiry.
-
-## Who sees a change
-
-Every operator of this instance sees enrollments, invitations and removals once they apply. The peer's operator is not notified by this instance.
+Removing a peer ends the link in both directions. Tasks that are not finished end as **Expired** for the sender. Graphs that use the peer show it as missing in Loom.
 
 ## Open questions
 
-- Does the first release call tasks on peers, receive tasks from peers, or both? This follows the first open question in [Tether](../../../sepulcher/aspects/tether.md#open-questions).
-- How does an operator see and resolve a **Lost** task, and who decides whether to try again?
-- Do colleague pairs belong in Peers, or in an Access section with Users and Sigils?
-- How often does Nexus refresh a card, and does a changed card need the operator's review?
-- Which role may enroll a peer, open an invitation or remove a peer?
-- Does Nexus also list instances the same operator owns on other machines, or only peers run by other owners?
+- Are a peer's rights edited in the side panel or in an Access section of Nexus with Users, Sigils and Privileges?
+- Should one person's Sigils stay the same when they use this instance directly, for example from a phone, and through their own instance over A2A?
+- Who decides that a task is urgent enough for **Emergency only**, and how is that limited?
+- Does Nexus also list instances the same owner runs on other machines, or only peers run by other owners?

@@ -21,7 +21,7 @@ nav:
       - A2A:
           - nexus/a2a/index.md
           - nexus/a2a/peers.md
-          - nexus/a2a/capabilities.md
+          - nexus/a2a/scrolls.md
       - nexus/Sigils.md
   - settings.md
   - Applications: applications
