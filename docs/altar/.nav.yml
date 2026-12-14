@@ -26,6 +26,10 @@ nav:
           - nexus/access/index.md
           - nexus/access/users.md
           - nexus/access/sigils.md
+      - A2A:
+          - nexus/a2a/index.md
+          - nexus/a2a/peers.md
+          - nexus/a2a/capabilities.md
   - settings.md
   - Applications: applications
   - Implementation:
