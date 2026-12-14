@@ -35,5 +35,6 @@
     "**/*.egg-info": true
   },
   "markdown.extension.completion.enabled": false,
-  "markdown.extension.tableFormatter.enabled": false
+  "markdown.extension.tableFormatter.enabled": false,
+  "python-envs.defaultEnvManager": "ms-python.python:system"
 }
