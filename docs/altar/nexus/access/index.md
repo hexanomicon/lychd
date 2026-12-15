@@ -1,0 +1,146 @@
+---
+title: Access
+description: Nexus design for who can use a LychD instance and what each person may do. Covers how Users and Sigils relate, the built-in Sigils, the single-owner case, the rule that the Codex sets the most access while Nexus can reduce it at once, what saving does in locked and writable Codex modes, who sees a change and when, what happens to running work when access ends, what Access adds to the Nexus Overview, open questions, and the bearer tokens that protect Nexus today.
+icon: material/account-key-outline
+---
+
+# :material-account-key-outline: Access
+
+> _Each hand that crosses the circle bears its mark._
+
+!!! summary "Introduction"
+    A [User](users.md) is a person who can sign in to this instance. A [Sigil](sigils.md) is a named set of permissions. Each user holds one or more Sigils and may do whatever any of them allows. Access shows both views and changes them through the Codex, but any reduction of access takes effect at once.
+
+!!! note "Design draft"
+    The mockups show the planned views. Today LychD has no user accounts. See [Current API](#current-api) for what protects Nexus now.
+
+## Purpose
+
+People open Access to:
+
+- see who can sign in, on which devices, and from where Altar can be reached
+- add a person and choose what that person may do
+- end someone's access at once, or sign out a lost device
+- check what a Sigil allows before giving it
+- find out why a request was refused
+
+Access opens from the **Access** row of the [Overview](../index.md) or from the Nexus sidebar. From a user, the reader goes to that user's Sigils, and from a Sigil, to the users who hold it. Each user sees their own access under **My access** in [Settings](../../settings.md). [Orb](../../orb/index.md) shows the runs that stopped when access ended. [Paths](../sandbox/paths.md) and the [Animators](../animators/index.md) views check the permissions that [Sigils](sigils.md#where-nexus-checks-them) lists.
+
+## Users and Sigils
+
+| | User | Sigil |
+| --- | --- | --- |
+| What it is | A person who can sign in | A named set of permissions |
+| Where it is kept | One Rune per user in `runes/access/users/` | One Rune per custom Sigil in `runes/access/sigils/`. Built-in Sigils ship with LychD. [Shared layout](../../../covenants/13-layout.md#shared-layout) |
+| What it holds | A name, a sign-in name, and Sigils, each with an optional end date | Permissions, each on a whole Altar area or on named items |
+| Kept outside the Codex | Sign-in credentials and signed-in devices | Nothing |
+
+- A user's access is the sum of that user's Sigils. A Sigil only allows. Nothing in a Sigil forbids, and suspension is the only way to block a user who holds Sigils.
+- A user without a Sigil can sign in and see only Settings.
+- A Sigil that nobody holds allows nothing.
+- An A2A peer, a Tether device, and a LychD service are not users. A device admitted through [Tether](../../../sepulcher/aspects/tether.md) can reach Altar, and the person using it still signs in.
+
+LychD ships four built-in Sigils: **Owner** for the person who installed LychD and anyone trusted equally, **Operator** for running the instance, **Member** for using it, and **Viewer** for looking without changing anything. [Sigils](sigils.md#permissions) lists what each allows.
+
+## One owner
+
+Installation creates the first user and gives that user the **Owner** Sigil. Most instances start with this one person, so Access must be useful before anyone else joins. For a single owner, Access is a security check rather than a list of people: it shows which devices are signed in, where Altar can be reached, and what sharing would allow. [Users](users.md#one-owner) shows this view.
+
+The last user with **Owner** cannot be suspended, removed, or lose the Sigil. If the owner is locked out, the host issues a new Owner sign-in link through the host CLI, which Vessel cannot do on its own.
+
+## Changing access
+
+The Codex sets the most access anyone can have, and Nexus can reduce it at once.
+
+| Change | Takes effect |
+| --- | --- |
+| Sign out a device | At once |
+| Suspend a user | At once. It ends the user's sessions and refuses sign-in. |
+| Remove a Sigil from a user, or a permission from a Sigil | At once. The matching Codex edit is staged to make the change permanent. |
+| Remove a user | At once, as a suspension. The removal from the Codex is staged. |
+| Lift a suspension with **Restore access** | At once, up to what the Codex allows |
+| End date of a Sigil reached | At once, without any action |
+| Add a user, give a Sigil, or add a permission | When the Codex change takes effect, as described in [Saving](#saving) |
+
+A reduction cannot raise anyone's access, so it needs no host approval even if code running in Vessel is compromised. An addition is how a compromised Vessel could grant itself power, so additions follow the [configuration modes](../../../covenants/12-configuration.md#configuration-modes) and need [human approval](../../../covenants/09-security.md#requirements) in the default locked mode.
+
+Vessel stores each immediate reduction in its database. The reduction stays in force across restarts until the Codex matches it or someone with **Manage access** lifts it. Lifting is safe for the same reason as reducing: it never exceeds what the Codex allows. One save can do both. [Editing a custom Sigil](sigils.md#creating-and-editing) removes one permission at once and stages an added one.
+
+## Saving
+
+| Codex mode | Additions | Reductions |
+| --- | --- | --- |
+| **Locked** (default) | Vessel adds the change to the deployment's draft under `shared/`. The row shows **Staged**, and a banner counts the staged changes. | Take effect at once. Vessel also stages the Codex edit, and the row shows **Suspended**, or **Removed** with **Staged**, until the host applies the draft. |
+| **Writable** | Vessel validates the change and writes it to the Codex. The row shows **Restart required** until Vessel loads it. | Take effect at once, and Vessel writes the Codex edit at the same time. |
+
+In locked mode, the host operator applies the draft with the [Updater](../../../covenants/12-configuration.md#applying-a-staged-edit), which installs every staged change together, including staged changes from Paths and the Animators views. If the host operator discards a staged removal, the immediate reduction stays in force until someone lifts it, so discarding a draft never restores access by itself.
+
+Nexus checks a form as it is filled in, and Vessel checks the request again when it saves, including whether the acting user may give what the change adds.
+
+### Who sees a change
+
+| Who | After an addition | After a reduction |
+| --- | --- | --- |
+| The user who acted | Immediately, as **Staged** or **Restart required** | Immediately, as **Suspended**, **Removed**, or a shorter **Can do** list |
+| Other users with **Manage access** | At their next refresh. All of them share one draft per deployment. | At their next refresh |
+| The affected user | After Vessel loads the applied Codex. New areas appear at the next page load. | At the next request. A signed-out device returns to sign-in, and open pages hide what is no longer allowed. |
+| Vessel | At its next start with the applied Codex | At once |
+| Running work | At the run's next action, which checks current access | As described in [Running work when access ends](#running-work-when-access-ends) |
+
+## Running work when access ends
+
+A run acts for the user who started it. Before each action, such as a tool call, a file write, or a request to switch a Soulstone, Vessel checks that user's current access. A run never keeps the access its user had when it started.
+
+| Run state | When its user is suspended or removed |
+| --- | --- |
+| Queued | Cancelled |
+| Running | Stops at its next action. A model reply in progress may finish, but Vessel carries out none of the actions it requests. |
+| Waiting for a person to approve a step | Cancelled |
+| Waiting for a Soulstone switch | Cancelled |
+
+[Orb](../../orb/index.md) shows each of these runs as **Stopped · Access removed**, with who ended the access and when. Nothing restarts when access returns, so the user starts the work again.
+
+When a user loses only some access, a run continues while the remaining Sigils allow each action. The first refused action stops the run and names the missing permission. The user's conversations and results are kept.
+
+## Overview summary
+
+The **Access** row in the Overview Inspector shows the number of users and Owners, any suspended users, any staged access changes, and where Altar can be reached. With only the owner, it reads **1 user · only you**.
+
+| Area | What Access adds to the [security status](../index.md#security-status) |
+| --- | --- |
+| Network | Where Altar accepts connections: this computer, Tether peers, or the local network. A warning when Altar accepts connections from the local network. [Network access](../../../covenants/09-security.md#network-access) |
+| Configuration | A notice for each reduction that is in force but not yet in the Codex, because the Codex and the active access differ until the host applies the draft. |
+
+A dot beside Users in the sidebar marks a staged reduction or an expired sign-in link.
+
+## Additions to the earlier mockups
+
+The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under People and access. IAM listed each grant with its action, object, and role. These changes follow from making a Sigil the thing an owner gives:
+
+- **Sigils replace roles and grants** — a reader compares a few named Sigils instead of following a grant per action and object. The Inspector of a user still shows the combined result under **Can do**.
+- **Colleagues moves out** — operators of other instances are not users of this one. They belong with the A2A peers.
+- **One owner** — a single-person instance gets a security check instead of an empty directory.
+- **Signed-in devices** and **where Altar can be reached** — the information a single owner needs most.
+- **Immediate reductions** — ending access never waits for the host.
+- **End dates** — temporary access ends without anyone remembering to remove it.
+- **Built-in and custom Sigils** — built-in Sigils follow LychD releases, while custom Sigils change only when edited.
+
+## Open questions
+
+1. **Sigil meaning** — Earlier designs used Sigil for the authority record attached to one request. These pages use it for the named set of permissions a user holds. The meaning needs confirmation, and the [Lexicon](../../../lexicon/inner-tongue.md) and [Ward](../../../sepulcher/aspects/ward.md) must match it.
+2. **Sign-in** — Should users sign in with passkeys, passwords, or both? How does the first Owner sign in after installation?
+3. **Content** — Can an Owner read other users' conversations and results, or only manage their access?
+4. **Removed users' content** — When a user is removed, are that user's conversations and results kept, handed to another user, or deleted?
+5. **Recovery** — Which host command issues a new Owner sign-in link, and what must the host operator prove to use it?
+6. **Remote owners** — In locked mode, adding a user needs someone at the host. Should the [future browser approval](../../../covenants/25-hitl.md#future-browser-approval) cover access changes?
+7. **Reload** — Additions reach Vessel at its next start. Should Vessel reload access while running, as [Paths](../sandbox/paths.md#open-questions) also asks?
+8. **Sessions** — How long does a device stay signed in, and does inactivity sign it out?
+
+## Current API
+
+??? info "What works today"
+    Vessel has no user accounts, sign-in, or Sigils. Two bearer tokens set on the host protect Nexus: `SERVER__WEB__NEXUS_OPERATOR_TOKEN` for the [Sandbox API](../index.md#sandbox-api) and `SERVER__WEB__NEXUS_READ_TOKEN` for the [file preview](../index.md#file-preview). Anyone who holds a token can use its endpoints. Omitting a token disables them, and restarting Vessel loads a changed token. Each guard compares the `Authorization` header with its token and returns 401 otherwise:
+
+    ```python
+    --8<-- "src/backend/lychd/domain/altar/nexus/security.py"
+    ```

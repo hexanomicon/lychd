@@ -146,8 +146,7 @@ The earlier Nexus mockups listed **Capabilities** and **Transitions** under Oper
 1. **Default** — Where does the Bridge default live: a Codex setting, an operator preference, or each conversation? Can a Portal be the default?
 2. **Freshness** — How often does Nexus check readiness, and when does a check stop counting as fresh?
 3. **Change history** — Should one Nexus history list staged drafts and switches together, or does each view keep its own?
-4. **Who may edit** — Which [Sigil](../Sigils.md) grants viewing, editing a Rune, and requesting a switch?
-5. **Naming** — The Overview Inspector is titled Capabilities while A2A also has Capabilities. Should the Overview rename its panel?
+4. **Naming** — The Overview Inspector is titled Capabilities while A2A also has Capabilities. Should the Overview rename its panel?
 
 ## Current API
 

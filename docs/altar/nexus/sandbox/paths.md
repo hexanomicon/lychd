@@ -180,9 +180,8 @@ The earlier Nexus mockups had no Paths screen. The Overview Inspector summarised
 6. **Nested rules** — a read-write folder inside a read-only parent is useful. Should a read-only rule inside a read-write parent be refused as having no effect, or be allowed as a deliberate narrowing?
 7. **Picker scope** — the picker can show folder names anywhere Vessel can list them. Should it be limited to the home directory and mounted volumes?
 8. **Draft lifecycle** — how does Nexus learn that the host applied or refused a draft? Can one operator discard another operator’s staged change?
-9. **Who may edit** — today a single operator token guards the view. Which [Sigil](../Sigils.md) grants viewing and which grants editing?
-10. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both?
-11. **Bridge** — should a conversation choose from the shared folders, so that Paths sets the limit and Bridge picks within it?
+9. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both?
+10. **Bridge** — should a conversation choose from the shared folders, so that Paths sets the limit and Bridge picks within it?
 
 ## Current API
 
