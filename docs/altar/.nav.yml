@@ -22,6 +22,9 @@ nav:
           - nexus/animators/index.md
           - nexus/animators/soulstones.md
           - nexus/animators/portals.md
-      - nexus/Sigils.md
+      - Access:
+          - nexus/access/index.md
+          - nexus/access/users.md
+          - nexus/access/sigils.md
   - settings.md
   - Applications: applications

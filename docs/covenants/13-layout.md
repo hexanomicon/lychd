@@ -38,6 +38,7 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 | Under | Relative paths | Use |
 | --- | --- | --- |
 | Codex | `runes/animator/soulstones/`, `runes/animator/portals/` | Local and remote Animator definitions |
+| Codex | `runes/access/users/`, `runes/access/sigils/` | Users and custom Sigils |
 | Crypt | `lab/`, `core/`, `extensions/` | Working files, editable source mirror, installed extensions |
 | Crypt | `postgres/data/` | Database files for a LychD-managed native PostgreSQL instance |
 | Cache | `assembly/` | Rebuildable artifacts |

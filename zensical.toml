@@ -13,6 +13,7 @@ extra_css = ["overrides/stylesheets/hexanomicon.css"]
 [project.plugins.awesome-nav]
 
 [project.plugins.redirects.redirect_maps]
+"altar/nexus/Sigils.md" = "altar/nexus/access/sigils.md"
 "altar/nexus/execution.md" = "altar/nexus/sandbox/execution.md"
 "altar/nexus/paths.md" = "altar/nexus/sandbox/paths.md"
 "divination/altar/index.md" = "altar/index.md"
@@ -24,7 +25,7 @@ extra_css = ["overrides/stylesheets/hexanomicon.css"]
 "divination/altar/loom/inspector/artifact.md" = "altar/loom/inspector/artifact.md"
 "divination/altar/loom/inspector/index.md" = "altar/loom/inspector/index.md"
 "divination/altar/loom/inspector/subgraph.md" = "altar/loom/inspector/subgraph.md"
-"divination/altar/nexus/Sigils.md" = "altar/nexus/Sigils.md"
+"divination/altar/nexus/Sigils.md" = "altar/nexus/access/sigils.md"
 "divination/altar/nexus/execution.md" = "altar/nexus/sandbox/execution.md"
 "divination/altar/nexus/index.md" = "altar/nexus/index.md"
 "divination/altar/nexus/paths.md" = "altar/nexus/sandbox/paths.md"

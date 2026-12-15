@@ -21,6 +21,7 @@ icon: material/compass-rose
 | [Reactor](../sepulcher/reactor.md) | The host service that manages Vessel and switches local model runtimes. |
 | [Updater](../covenants/25-hitl.md#decision) | The protected host tool that applies an operator-approved change to the locked Codex. Release installation uses separate authority. |
 | Rune | A TOML configuration file describing a component, such as a Portal or a Soulstone. |
+| [Sigil](../altar/nexus/access/sigils.md) | A named set of permissions that a user of an instance holds. A user may do whatever any of their Sigils allows. |
 | [Soulstone](../sepulcher/reactor.md#switching-soulstones) | An Animator with a locally managed runtime. |
 | [Tether](../sepulcher/aspects/tether.md) | The native helper that connects approved WireGuard peers to LychD services. |
 | [Tomb](../sepulcher/tombs.md) | A specialized container for running jobs that need its tools or dependencies. |
