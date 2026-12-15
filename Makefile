@@ -111,7 +111,13 @@ coverage: ## Measure branch coverage across the full Python package
 
 .PHONY: types
 types: ## Generate Altar's TypeScript contract from the Vessel API
-	@uv run --locked --extra server litestar --app lychd.app:create_app schema openapi --output src/clients/web/openapi.json
+	@set -euo pipefail; \
+	    codex=$$(mktemp -d); \
+	    trap 'rm -rf -- "$$codex"' EXIT; \
+	    printf '%s\n' '[server.database]' 'host = "127.0.0.1"' > "$$codex/lychd.toml"; \
+	    printf '%s\n' 'from pathlib import Path' 'from lychd.app import create_app' \
+	        'def app():' '    return create_app(codex=Path(__file__).parent)' > "$$codex/lychd_schema_app.py"; \
+	    PYTHONPATH="$$codex" uv run --locked --extra server litestar --app lychd_schema_app:app schema openapi --output src/clients/web/openapi.json
 	@npm --prefix src/clients/web run generate
 
 # =============================================================================

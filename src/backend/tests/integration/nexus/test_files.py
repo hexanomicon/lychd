@@ -9,38 +9,60 @@ from httpx2 import ASGITransport, AsyncClient
 from litestar.routes import HTTPRoute
 
 from lychd.app import create_app
-from lychd.config import settings
 from lychd.system.file_preview import PREVIEW_LIMIT
 
 
 @pytest.fixture
-def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def workspace(tmp_path: Path) -> Path:
     """Configure private test roots and an operator credential for the normal app factory.
 
     Args:
         tmp_path (Path): Temporary parent directory containing the test workspace.
-        monkeypatch (pytest.MonkeyPatch): Isolates server settings from the user's configuration.
 
     Returns:
         Path: Directory assigned as the read-only library root.
     """
     root = tmp_path / "library"
     root.mkdir()
-    monkeypatch.setattr(settings, "get_config_path", lambda: tmp_path / "lychd.toml")
-    monkeypatch.setenv("SERVER__DATABASE__PROFILE", "memory")
-    monkeypatch.setenv("SERVER__WEB__NEXUS_READ_TOKEN", "test-operator")
-    monkeypatch.setenv("LYCHD__LIBRARY_SOURCES", json.dumps([str(root)]))
-    monkeypatch.setenv("LYCHD__WORK_SOURCES", "[]")
+    (tmp_path / "nexus-token").write_text("test-operator\n", encoding="utf-8")
+    _write_config(root)
     return root
 
 
-def _client() -> AsyncClient:
+def _write_config(
+    workspace: Path, *, library_enabled: bool = True, work_dir: Path | None = None, token_enabled: bool = True
+) -> None:
+    """Write the settings for the grants exercised by a test.
+
+    Args:
+        workspace (Path): Candidate read-only library root under the test Codex.
+        library_enabled (bool): Whether the operator granted the read-only library root.
+        work_dir (Path | None): The granted read-write root, when set.
+        token_enabled (bool): Whether to configure the provisioned read token.
+    """
+    token_file = workspace.parent / "nexus-token"
+    library = [str(workspace)] if library_enabled else []
+    work = [str(work_dir)] if work_dir is not None else []
+    document = (
+        '[server.database]\nhost = "127.0.0.1"\n'
+        f"[lychd]\nlibrary_sources = {json.dumps(library, ensure_ascii=False)}\n"
+        f"work_sources = {json.dumps(work, ensure_ascii=False)}\n"
+    )
+    if token_enabled:
+        document += f"[server.web]\nnexus_read_token_file = {json.dumps(str(token_file), ensure_ascii=False)}\n"
+    (workspace.parent / "lychd.toml").write_text(document, encoding="utf-8")
+
+
+def _client(workspace: Path) -> AsyncClient:
     """Create the HTTP client for the application loaded from this test's settings.
+
+    Args:
+        workspace (Path): Library root under the test Codex.
 
     Returns:
         AsyncClient: In-process HTTP client carrying the test operator's bearer credential.
     """
-    transport = ASGITransport(app=create_app())  # pyright: ignore[reportArgumentType]
+    transport = ASGITransport(app=create_app(codex=workspace.parent))  # pyright: ignore[reportArgumentType]
     return AsyncClient(
         transport=transport,
         base_url="http://testserver",
@@ -49,10 +71,13 @@ def _client() -> AsyncClient:
 
 
 @pytest.mark.integration
-@pytest.mark.usefixtures("workspace")
-def test_http_routes_declare_access() -> None:
-    """Keep the public health endpoint explicit and require a documented guard on other application handlers."""
-    for route in create_app().routes:
+def test_http_routes_declare_access(workspace: Path) -> None:
+    """Keep the public health endpoint explicit and require guards on other application handlers.
+
+    Args:
+        workspace (Path): Library root under the test Codex.
+    """
+    for route in create_app(codex=workspace.parent).routes:
         if not isinstance(route, HTTPRoute):
             continue
         for handler in route.route_handlers:
@@ -67,22 +92,21 @@ def test_http_routes_declare_access() -> None:
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_file_preview_grants(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_file_preview_grants(workspace: Path) -> None:
     """Read both kinds of granted root and reject files or credentials outside the grant.
 
     Args:
         workspace (Path): Approved library root.
-        monkeypatch (pytest.MonkeyPatch): Configures the separate read-write root.
     """
     work = workspace.with_name("work")
     work.mkdir()
-    monkeypatch.setenv("LYCHD__WORK_SOURCES", json.dumps([str(work)]))
+    _write_config(workspace, work_dir=work)
     for root in (workspace, work):
         (root / "note").write_bytes("Čítaj\r\n".encode())
     outside = workspace.with_name("private")
     outside.write_bytes(b"private")
 
-    async with _client() as client:
+    async with _client(workspace) as client:
         for root in (workspace, work):
             response = await client.get("/nexus/files", params={"path": str(root / "note")})
             assert response.status_code == 200
@@ -102,21 +126,19 @@ async def test_file_preview_grants(workspace: Path, monkeypatch: pytest.MonkeyPa
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_preview_requires_configured_grants(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_preview_requires_configured_grants(workspace: Path) -> None:
     """Keep the endpoint closed when either the roots or the operator token are missing.
 
     Args:
         workspace (Path): Granted directory containing the sample file.
-        monkeypatch (pytest.MonkeyPatch): Clears each grant before creating a new application.
     """
     path = workspace / "note"
     path.write_text("hello", encoding="utf-8")
-    monkeypatch.setenv("LYCHD__LIBRARY_SOURCES", "[]")
-    async with _client() as client:
+    _write_config(workspace, library_enabled=False)
+    async with _client(workspace) as client:
         assert (await client.get("/nexus/files", params={"path": str(path)})).status_code == 403
-    monkeypatch.setenv("LYCHD__LIBRARY_SOURCES", json.dumps([str(workspace)]))
-    monkeypatch.delenv("SERVER__WEB__NEXUS_READ_TOKEN")
-    async with _client() as client:
+    _write_config(workspace, token_enabled=False)
+    async with _client(workspace) as client:
         assert (await client.get("/nexus/files", params={"path": str(path)})).status_code == 401
 
 
@@ -129,7 +151,7 @@ async def test_preview_response_limits(workspace: Path) -> None:
         workspace (Path): Writable test directory granted for API reads.
     """
     path = workspace / "preview"
-    async with _client() as client:
+    async with _client(workspace) as client:
         for contents, status in ((None, 404), (b"\xff", 415), (b"x" * (PREVIEW_LIMIT + 1), 413)):
             if contents is not None:
                 path.write_bytes(contents)
@@ -158,5 +180,5 @@ async def test_preview_checks_link_destination(workspace: Path) -> None:
         if os.name == "nt" and exc.winerror == 1314:
             pytest.skip("This Windows account cannot create symlinks.")
         raise
-    async with _client() as client:
+    async with _client(workspace) as client:
         assert (await client.get("/nexus/files", params={"path": str(link)})).status_code == 403

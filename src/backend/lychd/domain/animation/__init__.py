@@ -1,1 +1,1 @@
-"""Model runtimes and their capability connectors."""
+"""Animator Rune schemas, model runtimes, and capability connectors."""

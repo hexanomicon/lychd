@@ -9,7 +9,7 @@ icon: material/check-all
 > _Quality over quantity._
 
 !!! summary "Introduction"
-    A bug report starts with a symptom, and a feature request starts with a goal. In both cases, the relevant code may span several Python modules. This Covenant defines how to find it and how it should look.
+    How to find code and how it should look.
 
 ## Requirements
 
@@ -39,10 +39,6 @@ LychD uses **Google-style docstrings** for R1, R2, and R3. A one-line summary st
 - `Raises` — `ExceptionType: Condition.` for exceptions that affect callers.
 
 Sections appear only when applicable.
-
-```python
---8<-- "src/backend/lychd/config/db.py:database-config-docstring"
-```
 
 ### Tools
 

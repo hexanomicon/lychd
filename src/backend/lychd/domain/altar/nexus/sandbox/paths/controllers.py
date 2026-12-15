@@ -16,14 +16,14 @@ if TYPE_CHECKING:
     from litestar.handlers import HTTPRouteHandler
     from pydantic import SecretStr
 
-    from lychd.config.settings import LychdSettings
+    from lychd.config.components.sandbox import MountSettings
 
 
-def build_paths_routes(settings: LychdSettings, token: SecretStr | None) -> tuple[HTTPRouteHandler, ...]:
+def build_paths_routes(settings: MountSettings, token: SecretStr | None) -> tuple[HTTPRouteHandler, ...]:
     """Register read-only operator views using the current application settings.
 
     Args:
-        settings (LychdSettings): Startup configuration containing the source paths.
+        settings (MountSettings): Startup configuration containing the source paths.
         token (SecretStr | None): Operator credential for both operations, or None to disable them.
 
     Returns:

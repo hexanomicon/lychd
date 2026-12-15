@@ -19,6 +19,8 @@ icon: material/cog-box
 
 ## Decision
 
+`lychd.toml` and the Rune documents supply configuration values. Declared model defaults fill omitted values. Runtime credential files provide the secrets their owning service needs. [Credential access](09-security.md#credential-access)
+
 ### Configuration modes
 
 | Mode | What Nexus saves | What takes effect |
@@ -28,7 +30,7 @@ icon: material/cog-box
 
 For R1, the operator can lock or unlock the Codex through host deployment tooling before the next start. The choice lives in protected deployment settings outside the Codex. The launcher enforces it through mounts, OS permissions, or a sandbox, and Nexus reports the [effective mode](../altar/nexus/index.md#security-status). The host controls installed launch definitions, Reactor’s grants, and the code it executes in both modes. [Deployment definitions](08-services.md#deployment-definitions)
 
-For the first version, the host stops Vessel before switching modes and starts a new process or recreates the container with the new permissions. To lock after a writable session, the operator reviews the changes against a protected baseline or restores the last approved copy. The chosen copy becomes the locked revision. Before accepting work in locked mode, verify under Vessel’s effective permissions that it can read the Codex and write proposals, and that attempts to edit or replace active files fail. [Filesystem layout](13-layout.md#protected-installation)
+For the first version, the host stops Vessel before switching modes and recreates the container with the new permissions. To lock after a writable session, the operator reviews the changes against a protected baseline or restores the last approved copy. The chosen copy becomes the locked revision. Before accepting work in locked mode, verify under Vessel’s effective permissions that it can read the Codex and write proposals, and that attempts to edit or replace active files fail. [Filesystem layout](13-layout.md#protected-installation)
 
 For R2, Altar saves preferences such as appearance in user-owned application state. An operation within an existing grant, such as selecting a permitted model by ID, uses that grant directly. Adding a host mount or increasing its access changes the deployment definition. [Model activation](10-privilege.md#model-activation)
 

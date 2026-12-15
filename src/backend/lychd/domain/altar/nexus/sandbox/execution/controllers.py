@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from litestar import get
 
-from lychd.config.commands import COMMAND_CATALOG
+from lychd.config.components.sandbox import COMMAND_CATALOG
 from lychd.domain.altar.nexus.sandbox.execution.schemas import CommandView, ExecutionView
 from lychd.domain.altar.nexus.security import NEXUS_OPERATOR_SCHEME, require_bearer
 from lychd.system.processes import native_process_supported, resolve_system_executable
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from litestar.handlers import HTTPRouteHandler
     from pydantic import SecretStr
 
-    from lychd.config.execution import ExecutionSettings
+    from lychd.config.components.sandbox import ExecutionSettings
 
 
 def build_execution_route(settings: ExecutionSettings, token: SecretStr | None) -> HTTPRouteHandler:

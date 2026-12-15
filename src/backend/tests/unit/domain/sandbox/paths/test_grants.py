@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from lychd.config.settings import LychdSettings
+from lychd.config.components.sandbox import MountSettings
 from lychd.domain.sandbox.paths.grants import share_path, unshare_path
 from lychd.domain.sandbox.paths.guard import AccessDeniedError
 from lychd.domain.sandbox.paths.policy import AccessPolicy
@@ -23,14 +23,14 @@ def test_share_directory_changes_only_the_explicit_grant(tmp_path: Path, monkeyp
     source = tmp_path / "source"
     source.mkdir()
     unrelated = tmp_path / "library"
-    original = LychdSettings(library_sources=[source, unrelated], alliances=[["sample"]])
+    original = MountSettings(library_sources=[source, unrelated], models_dir=tmp_path / "models")
     policy = AccessPolicy()
 
     candidate = share_path(original, "~/source", "rw", policy=policy)
 
     assert candidate.library_sources == [unrelated]
     assert candidate.work_sources == [source.resolve()]
-    assert candidate.alliances == original.alliances
+    assert candidate.models_dir == original.models_dir
     assert original.library_sources == [source, unrelated]
     assert original.work_sources == []
     assert share_path(candidate, source, "rw", policy=policy) == candidate
@@ -49,7 +49,7 @@ def test_share_rejects_non_directories_and_broad_grants(tmp_path: Path) -> None:
     child.mkdir()
     file = tmp_path / "plain.txt"
     file.touch()
-    settings = LychdSettings()
+    settings = MountSettings()
     policy = AccessPolicy(protected=(protected,))
 
     with pytest.raises(AccessDeniedError, match="absolute working directory"):
@@ -72,7 +72,7 @@ def test_share_respects_write_protection(tmp_path: Path) -> None:
         tmp_path (Path): Candidate directory containing a protected settings path.
     """
     policy = AccessPolicy(write_protected=(tmp_path / "settings.toml",))
-    settings = LychdSettings()
+    settings = MountSettings()
 
     assert share_path(settings, tmp_path, "ro", policy=policy).library_sources == [tmp_path.resolve()]
     with pytest.raises(AccessDeniedError, match="protected path"):
@@ -88,7 +88,7 @@ def test_unshare_leaves_parent_child_and_unrelated_rules(tmp_path: Path) -> None
     """
     source = tmp_path / "absent"
     child = source / "nested"
-    original = LychdSettings(library_sources=[source, child], work_sources=[tmp_path])
+    original = MountSettings(library_sources=[source, child], work_sources=[tmp_path])
 
     candidate = unshare_path(original, source)
 

@@ -37,14 +37,16 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 
 | Under | Relative paths | Use |
 | --- | --- | --- |
-| Codex | `runes/animator/soulstones/`, `runes/animator/portals/` | Local and remote Animator definitions |
+| Codex | `runes/animator/soulstones/`, `runes/animator/portals/` | Managed Soulstone and external Portal definitions |
 | Crypt | `lab/`, `core/`, `extensions/` | Working files, editable source mirror, installed extensions |
-| Crypt | `postgres/data/` | Database files for a LychD-managed native PostgreSQL instance |
+| Crypt | `postgres/data/` | PostgreSQL data when the managed container uses a host bind mount |
 | Cache | `assembly/` | Rebuildable artifacts |
 
-Changing how Vessel runs can reuse the same workspace and database endpoint. Moving PostgreSQL itself can reuse its data directory if the old server has stopped, the new server can access the complete cluster, and its version and storage format are compatible. For example, a native server may need a [backup and restore](07-snapshots.md#decision) to move data out of a volume inside Podman Machine.
+Replacing Vessel can reuse the same workspace and database endpoint. A replacement PostgreSQL container can reuse a data directory or volume only after the old server has stopped, with access to the complete cluster and a compatible version and storage format. Moving data out of a volume inside Podman Machine may require a [backup and restore](07-snapshots.md#decision).
 
 For R1, `lychd.system.constants` defines shared relative paths as `PATH_*` constants typed `Final[Path]`. Derive child paths from their parents, such as `PATH_RUNES_DIR`. Platform modules supply the OS defaults. `get_paths()` resolves the user’s roots at call time and returns a `SystemPaths` instance that also provides the settings file and runes directory paths.
+
+A deployment launcher can pass its fixed absolute Codex path to `create_app(codex=...)`. The settings and Rune path resolvers derive both locations from that same root. Platform discovery supplies the root for a user launch without an explicit deployment path.
 
 ### Protected installation
 
@@ -57,7 +59,7 @@ lychd/           # host controls the directory entries
 └── shared/      # content made available to Vessel
 ```
 
-For R3, the default deployment gives Vessel read-only access to the active `lychd.toml` and `runes/` and protects their parent directories against replacement. In optional writable mode, Vessel can write the Codex it consumes. A native deployment enforces the same boundary through a separate OS identity with filesystem permissions or a sandbox. Keep `shared/` writable where Vessel needs it. [Configuration modes](12-configuration.md#configuration-modes)
+For R3, the default deployment gives Vessel read-only access to the active `lychd.toml` and `runes/` and protects their parent directories against replacement. In optional writable mode, Vessel can write the Codex it consumes. The deployment mounts only the shared paths Vessel needs and grants write access to its working directories. [Configuration modes](12-configuration.md#configuration-modes)
 
 The administrative CLI and Updater belong to the host’s protected installation in both modes. Protect their entry points, the code and dependencies they load, and the parent directories that control replacement. The editable `core/` mirror is a workspace for proposing code changes. Installed administrative commands load their code from the protected installation. [Administrative CLI](19-cli.md#administrative-commands) · [Release approval](25-hitl.md#installing-releases)
 

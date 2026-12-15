@@ -1,10 +1,10 @@
-"""Typed handles for local and remote animator runtimes."""
+"""Typed handles for managed and external animator runtimes."""
 
 from abc import ABC, abstractmethod
 
-from lychd.config.runes.animation import PortalConfig, SoulstoneConfig
 from lychd.config.runes.base import RuneConfig
 from lychd.domain.animation.connectors import Connector
+from lychd.domain.animation.runes import PortalConfig, SoulstoneConfig
 
 
 class Animator[C: Connector, R: RuneConfig](ABC):
@@ -48,8 +48,8 @@ class Animator[C: Connector, R: RuneConfig](ABC):
 
 
 class Soulstone[C: Connector, R: SoulstoneConfig](Animator[C, R]):
-    """An animator whose runtime is managed locally."""
+    """An animator whose inference container is managed by Reactor."""
 
 
 class Portal[C: Connector, R: PortalConfig](Animator[C, R]):
-    """An animator backed by a remote service."""
+    """An animator backed by an independently managed API on this host or elsewhere."""

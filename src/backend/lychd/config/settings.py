@@ -1,101 +1,32 @@
 """Load LychD settings and validate changes before replacing the user's TOML file."""
 
+import tomllib
 from pathlib import Path
-from typing import Annotated, Self, override
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pydantic_settings import (
-    BaseSettings,
-    PydanticBaseSettingsSource,
-    SettingsConfigDict,
-    TomlConfigSettingsSource,
-)
 
-from lychd.config.constants import DEFAULT_SERVER_HOST
-from lychd.config.execution import ExecutionSettings
-from lychd.config.server import ServerSettings
-from lychd.config.toml import staged_toml
-from lychd.config.unique import HOST_PORT, validate_unique_fields
-from lychd.system.constants import PATH_LYCHD_TOML
+from lychd.config.components.sandbox import ExecutionSettings, MountSettings
+from lychd.config.components.server import ServerSettings
+from lychd.config.components.vite import ViteSettings
+from lychd.config.utils.toml import staged_toml
+from lychd.config.utils.unique import validate_unique_fields
 from lychd.system.paths import get_config_path
 
 
-def _models_mount(values: dict[str, object]) -> list[str]:
-    """Build the default read-only models mount.
+class Settings(BaseModel):
+    """Validate settings from the Codex TOML document and model defaults."""
 
-    Args:
-        values (dict[str, object]): Validated settings containing the `models_dir` entry.
-
-    Returns:
-        list[str]: One read-only mount mapping the local directory to `/models`.
-    """
-    return [f"{values['models_dir']}:/models:ro"]
-
-
-class LychdSettings(BaseModel):
-    """Local model storage and operator-selected workspace mounts."""
-
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
-
-    models_dir: Path = Field(default_factory=lambda: Path.home() / "models")
-    default_soulstone_mounts: list[str] = Field(
-        default_factory=_models_mount,
-        description="Mount specifications for Soulstones. Defaults to mounting models_dir read-only at /models.",
-    )
-    library_sources: list[Path] = Field(
-        default_factory=list, description="Host directories designated for read-only access."
-    )
-    work_sources: list[Path] = Field(
-        default_factory=list, description="Host directories designated for read-write access."
-    )
-    alliances: list[list[str]] = Field(
-        default_factory=list,
-        description="Each list names allied covens whose Soulstone groups may run together.",
-    )
-
-
-class ViteSettings(BaseModel):
-    """Frontend development listener and static asset location."""
-
-    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
-
-    dev_mode: bool = False
-    use_server_lifespan: bool = Field(
-        default=True,
-        description="Whether application startup and shutdown also manage the Vite development server.",
-    )
-    host: str = Field(default=DEFAULT_SERVER_HOST, min_length=1)
-    port: Annotated[int, HOST_PORT] = Field(default=5173, ge=1, le=65535)
-    hot_reload: bool = True
-    asset_url: str = Field(
-        default="/static/",
-        min_length=1,
-        description="URL prefix for frontend assets. A path beginning with a single slash selects local serving.",
-    )
-
-    @property
-    def set_static_files(self) -> bool:
-        """Check whether to serve assets locally.
-
-        Returns:
-            bool: True if the asset URL starts with `/` but not `//`.
-        """
-        return self.asset_url.startswith("/") and not self.asset_url.startswith("//")
-
-
-class _SettingsValues(BaseModel):
-    """Validate the root TOML tables without consulting the filesystem or environment."""
-
-    model_config = ConfigDict(hide_input_in_errors=True)
+    model_config = ConfigDict(extra="ignore", hide_input_in_errors=True)
 
     server: ServerSettings = Field(default_factory=ServerSettings)
-    lychd: LychdSettings = Field(default_factory=LychdSettings)
+    mounts: MountSettings = Field(default_factory=MountSettings, alias="lychd")
     execution: ExecutionSettings = Field(default_factory=ExecutionSettings)
     vite: ViteSettings = Field(default_factory=ViteSettings)
 
     @model_validator(mode="after")
     def check_uniqueness(self) -> Self:
-        """Check the marked fields across all settings tables.
+        """Check the marked fields across the effective settings.
 
         Returns:
             Self: The validated settings.
@@ -103,87 +34,65 @@ class _SettingsValues(BaseModel):
         Raises:
             ValueError: Two fields claim the same value in a uniqueness group.
         """
-        validate_unique_fields({PATH_LYCHD_TOML.name: self})
+        validate_unique_fields(self)
         return self
 
 
-class Settings(_SettingsValues, BaseSettings):
-    """Load defaults, lychd.toml and nested environment overrides such as SERVER__PORT."""
+def get_settings(*, codex: Path | None = None) -> Settings:
+    """Load lychd.toml from the selected deployment or the user's default Codex.
 
-    model_config = SettingsConfigDict(env_nested_delimiter="__", extra="ignore", hide_input_in_errors=True)
-
-    @classmethod
-    @override
-    def settings_customise_sources(
-        cls,
-        settings_cls: type[BaseSettings],
-        init_settings: PydanticBaseSettingsSource,
-        env_settings: PydanticBaseSettingsSource,
-        dotenv_settings: PydanticBaseSettingsSource,
-        file_secret_settings: PydanticBaseSettingsSource,
-    ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Insert the user TOML file into the settings source order.
-
-        Args:
-            settings_cls (type[BaseSettings]): Settings class for which to read the TOML file.
-            init_settings (PydanticBaseSettingsSource): Explicit constructor values.
-            env_settings (PydanticBaseSettingsSource): Values from the process environment.
-            dotenv_settings (PydanticBaseSettingsSource): Values from the configured dotenv source.
-            file_secret_settings (PydanticBaseSettingsSource): Values from the configured secrets directory.
-
-        Returns:
-            tuple[PydanticBaseSettingsSource, ...]: Sources in descending precedence, with TOML
-                after dotenv and before file secrets.
-
-        Raises:
-            pydantic.ValidationError: The stored TOML declarations fail validation.
-        """
-        toml_source = TomlConfigSettingsSource(
-            settings_cls, toml_file=settings_cls.model_config.get("toml_file") or get_config_path()
-        )
-        # A process-local override must not hide a conflict in the shared file.
-        if toml_source.toml_data:
-            _SettingsValues.model_validate(toml_source.toml_data)
-        return (
-            init_settings,
-            env_settings,
-            dotenv_settings,
-            toml_source,
-            file_secret_settings,
-        )
-
-
-def get_settings() -> Settings:
-    """Load settings for the current process and user.
+    Args:
+        codex (Path | None): The deployment's absolute Codex root. None discovers the user's default.
 
     Returns:
-        Settings: Validated settings with defaults for missing values.
+        Settings: Validated settings. An absent user-default file yields model defaults.
 
     Raises:
+        FileNotFoundError: The explicitly selected Codex has no settings file.
         OSError: The settings file cannot be read.
         tomllib.TOMLDecodeError: The settings file has invalid TOML.
         pydantic.ValidationError: A loaded setting fails validation.
+        ValueError: The selected Codex path is relative.
     """
-    return Settings()
+    try:
+        return _read_settings(get_config_path(codex))
+    except FileNotFoundError:
+        if codex is not None:
+            raise
+        return Settings()
 
 
-def save_settings(toml_text: str) -> None:
+def save_settings(toml_text: str, *, codex: Path | None = None) -> None:
     """Validate and atomically replace the user's lychd.toml, preserving the supplied text.
 
     Args:
         toml_text (str): Complete UTF-8 TOML document, including comments and omitted defaults.
+        codex (Path | None): The deployment's absolute Codex root. None discovers the user's default.
 
     Raises:
         OSError: The configuration directory or file cannot be created or replaced.
         tomllib.TOMLDecodeError: The supplied text contains invalid TOML.
-        pydantic.ValidationError: The document or its effective settings fail validation.
+        pydantic.ValidationError: The staged settings fail validation.
+        ValueError: The selected Codex path is relative.
     """
     # TODO(#26): Restrict active-file replacement to ReactorUpdater when it installs an approved revision (ADR 12).
-    with staged_toml(get_config_path(), toml_text) as staged:
+    with staged_toml(get_config_path(codex), toml_text) as staged:
+        _read_settings(staged)
 
-        class CandidateSettings(Settings):
-            """Load the proposed file with the same overrides as the running application."""
 
-            model_config = SettingsConfigDict(toml_file=staged)
+def _read_settings(path: Path) -> Settings:
+    """Validate the settings in one TOML file.
 
-        CandidateSettings()
+    Args:
+        path (Path): File containing the complete settings document.
+
+    Returns:
+        Settings: Settings read from the document with model defaults applied.
+
+    Raises:
+        OSError: The file cannot be read.
+        tomllib.TOMLDecodeError: The file has invalid TOML syntax.
+        pydantic.ValidationError: The loaded settings fail validation.
+    """
+    with path.open("rb") as document:
+        return Settings.model_validate(tomllib.load(document))

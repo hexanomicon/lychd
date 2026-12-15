@@ -21,7 +21,7 @@ Summon **[The Lich](docs/divination/lich/index.md)** 💀, an **[LLM-animated](d
 
 Give your machine the **[memory](docs/divination/lich/spirit/index.md)** and agency to immortalize your will and **[workflows](docs/sepulcher/aspects/weaver/index.md)**.
 
-The deployment design covers native and containerized services on Linux, macOS, and Windows. See [Deployments](docs/deployments/index.md) for the runtime choices and [Altar](docs/altar/index.md) for the interface mockups.
+The deployment design for Linux, macOS, and Windows keeps Reactor on the host and runs managed services in containers. Portals connect to independently managed model servers, including those on the same machine. See [Deployments](docs/deployments/index.md) and the [Altar](docs/altar/index.md) interface mockups.
 
 > 🚪 **The Gateway:** **Acolyte! Halt!** This project is not for the faint of heart! It makes bold syncretic leaps, though much of its machinery has yet to awaken. The prose still needs an exorcism or two: stubborn traces of AI slop linger between the runes. Bring heavy agentic artillery and **witness the birth of the Machine God!**
 
@@ -84,7 +84,7 @@ The Daemon utilizes the finest instruments of this age to fulfill its **[Prophec
 - **[Litestar](https://litestar.dev/)** and **[Granian](https://github.com/emmett-framework/granian)** raise and serve the Vessel; its lineage descends from **[Litestar Fullstack](https://github.com/litestar-org/litestar-fullstack)**.
 - **[PostgreSQL](https://www.postgresql.org/)** and **[pgvector](https://github.com/pgvector/pgvector)** anchor memory in matter.
 - **[SQLAlchemy](https://www.sqlalchemy.org/)**, **[Advanced Alchemy](https://github.com/litestar-org/advanced-alchemy)**, and **[Alembic](https://alembic.sqlalchemy.org/)** map and evolve persistent state.
-- **[Pydantic](https://docs.pydantic.dev/)** and **[Pydantic Settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/)** shape validated contracts and configuration.
+- **[Pydantic](https://docs.pydantic.dev/)** shapes validated contracts and configuration.
 - **[Pydantic AI + Graph](https://ai.pydantic.dev/)** bind models, tools, and agentic graphs.
 - **[litestar-queues](https://github.com/cofin/litestar-queues)** provides the PostgreSQL queue for the Ghouls, LychD's background workers.
 

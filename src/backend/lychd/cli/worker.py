@@ -27,14 +27,9 @@ def worker_probe(app: Litestar, task_id: UUID | None) -> None:
         task_id (UUID | None): Existing probe ID to inspect, or None to enqueue a probe.
 
     Raises:
-        click.ClickException: PostgreSQL is disabled or the probe does not exist.
+        click.ClickException: The probe does not exist.
     """
-    try:
-        plugin = app.plugins.get(QueuePlugin)
-    except KeyError:
-        msg = "Configure PostgreSQL to use the worker probe."
-        raise click.ClickException(msg) from None
-    click.echo(asyncio.run(_probe(plugin, task_id)))
+    click.echo(asyncio.run(_probe(app.plugins.get(QueuePlugin), task_id)))
 
 
 async def _probe(plugin: QueuePlugin, task_id: UUID | None) -> str:

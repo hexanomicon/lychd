@@ -9,7 +9,7 @@ icon: material/transfer-up
 > _Least privilege._
 
 !!! summary "Introduction"
-    Vessel may need to switch a host model or run a job outside its container. A compromised Vessel could use either operation to change what runs on the host.
+    Vessel may need to switch a Soulstone or run a job outside its container. A compromised Vessel could use either operation to change what runs on the host.
 
 ## Requirements
 
@@ -24,13 +24,13 @@ For R1, Vessel uses a dedicated Reactor endpoint over a protected Unix socket or
 
 ### Model activation
 
-Vessel can query state or request activation by Soulstone ID. Reactor resolves the executable, arguments and mounts from protected host configuration and checks R2 before switching. Interrupting active work requires a separate force grant for the affected models. By default, only the local operator can force a switch.
+Vessel can query state or request activation by Soulstone ID. Reactor resolves the approved image, arguments and mounts from protected host configuration and checks R2 before switching. Interrupting active work requires a separate force grant for the affected models. By default, only the local operator can force a switch.
 
 If the connection drops during a [switch](../sepulcher/reactor.md#switching-soulstones), Vessel queries the model’s state to decide whether to repeat the request.
 
 ### Host jobs
 
-A containerized Vessel may request a native host job by ID. To enforce R2, Reactor resolves the [execution profile](../sepulcher/processes.md) and checks that the caller has a host-launch grant for that exact job and profile. Running on the host without a Coffin requires explicit permission in the profile.
+Vessel may request a native host job by ID. To enforce R2, Reactor resolves the [execution profile](../sepulcher/processes.md) and checks that the caller has a host-launch grant for that exact job and profile. Running on the host without a Coffin requires explicit permission in the profile.
 
 The host launcher uses the approved executable, scripts, and arguments from the protected deployment. Vessel cannot override them in the request or replace the files they reference. The job runs with its own execution rights and inherits no Reactor credentials, control handles, or service-management permissions.
 

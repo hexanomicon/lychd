@@ -13,7 +13,7 @@ icon: material/coffin
 
 ## Sandbox modes
 
-These settings apply to both native and containerized Vessel. Account permissions and any container mounts and network limits apply in every row.
+The Vessel container’s OS identity, mounts and network limits apply in every row. The table shows the additional restrictions a Coffin can enforce.
 
 | Coffin around | What Vessel can do | What a job started directly by Vessel can do |
 | --- | --- | --- |

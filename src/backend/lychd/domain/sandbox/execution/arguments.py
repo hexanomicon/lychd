@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from lychd.config.execution import ExecutionSettings
+from lychd.config.components.sandbox import ExecutionSettings
 
 
 class CommandDeniedError(PermissionError):

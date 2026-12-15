@@ -1,4 +1,7 @@
-"""Configure CLI diagnostics and the Litestar HTTP and application loggers."""
+"""Configure CLI diagnostics and the Litestar HTTP and application loggers.
+
+`settings` defines the server logging model. The standalone CLI loads only the logging setup.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +15,7 @@ if TYPE_CHECKING:
     from litestar.plugins.structlog import StructlogConfig
     from structlog.typing import Processor
 
-    from lychd.config.server import LoggingSettings
+    from lychd.config.components.logging.settings import LoggingSettings
 
 
 def configure_cli_logging() -> None:

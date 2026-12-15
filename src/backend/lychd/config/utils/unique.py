@@ -1,4 +1,4 @@
-"""Check field values reserved by settings and rune declarations in one installation."""
+"""Mark reserved fields with Unique and check their values with validate_unique_fields."""
 
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
@@ -24,22 +24,20 @@ class Unique:
 HOST_PORT = Unique("host-tcp-port")
 
 
-def validate_unique_fields(documents: Mapping[str, BaseModel]) -> None:
+def validate_unique_fields(documents: BaseModel | Mapping[str, BaseModel]) -> None:
     """Check all marked values in one set of validated declarations, including defaults.
 
     Args:
-        documents (Mapping[str, BaseModel]): Current settings and runes keyed by source name.
+        documents (BaseModel | Mapping[str, BaseModel]): One model, or several models keyed by source name.
 
     Raises:
         ValueError: Lists all fields that share a reservation in the same group.
         TypeError: A marked value is neither a plain int nor a plain str.
     """
+    named_documents = (("", documents),) if isinstance(documents, BaseModel) else documents.items()
     owners: defaultdict[tuple[str, int | str], list[str]] = defaultdict(list)
-    for source, document in documents.items():
-        for group, value, path in _reservations(document, source):
-            if type(value) is not int and type(value) is not str:
-                message = f"Unique field {path} must contain an int or str, got {type(value).__name__}"
-                raise TypeError(message)
+    for source, document in named_documents:
+        for group, value, path in _iter_reservations(document, source):
             owners[group, value].append(path)
 
     conflicts = [
@@ -47,6 +45,42 @@ def validate_unique_fields(documents: Mapping[str, BaseModel]) -> None:
     ]
     if conflicts:
         raise ValueError("\n".join(conflicts))
+
+
+def _iter_reservations(value: object, path: str) -> Iterator[tuple[str, int | str, str]]:
+    """Walk validated models and collect the reservations they declare.
+
+    Args:
+        value (object): Validated field value or document root.
+        path (str): Source name and field path for diagnostics.
+
+    Yields:
+        tuple[str, int | str, str]: Group, reserved value, and the field that owns it.
+
+    Raises:
+        TypeError: A marked field contains a value other than int, str, or None.
+    """
+    if isinstance(value, BaseModel):
+        for name, groups in _reservation_fields(type(value)).items():
+            item: object = getattr(value, name)
+            if item is None:
+                continue
+
+            field_path = f"{path}.{name}" if path else name
+            if not groups:
+                yield from _iter_reservations(item, field_path)
+                continue
+
+            if type(item) is not int and type(item) is not str:
+                message = f"Unique field {field_path} must contain an int or str, got {type(item).__name__}"
+                raise TypeError(message)
+            yield from ((group, item, field_path) for group in groups)
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(cast("Sequence[object]", value)):
+            yield from _iter_reservations(item, f"{path}[{index}]")
+    elif isinstance(value, dict):
+        for key, item in cast("dict[object, object]", value).items():
+            yield from _iter_reservations(item, f"{path}[{key!r}]")
 
 
 @lru_cache
@@ -57,7 +91,7 @@ def _reservation_fields(model: type[BaseModel]) -> dict[str, tuple[str, ...]]:
         model (type[BaseModel]): Concrete Pydantic model class.
 
     Returns:
-        dict[str, tuple[str, ...]]: Reservation groups by field. An empty tuple marks a field to descend into.
+        dict[str, tuple[str, ...]]: Reservation groups by field. An empty tuple means to descend into the field.
     """
     fields: dict[str, tuple[str, ...]] = {}
     for name, field in model.model_fields.items():
@@ -79,40 +113,12 @@ def _may_contain_model(annotation: object) -> bool:
     origin = get_origin(annotation)
     if origin is Literal:
         return False
-    args = get_args(annotation)
+
+    arguments = get_args(annotation)
     if origin is Annotated:
-        return _may_contain_model(args[0])
-    if args:
-        return any(_may_contain_model(arg) for arg in args if arg is not Ellipsis)
+        return _may_contain_model(arguments[0])
+    if arguments:
+        return any(_may_contain_model(argument) for argument in arguments if argument is not Ellipsis)
     if annotation is object or annotation is Any or isabstract(annotation):
         return True
     return not isinstance(annotation, type) or issubclass(annotation, (BaseModel, dict, list, tuple))
-
-
-def _reservations(value: object, path: str) -> Iterator[tuple[str, object, str]]:
-    """Find reservations in validated models, including TOML tables and arrays of tables.
-
-    Args:
-        value (object): Validated field value or document root.
-        path (str): Source name and field path for diagnostics.
-
-    Yields:
-        tuple[str, object, str]: Group, reserved value, and the field that owns it.
-    """
-    if isinstance(value, BaseModel):
-        for name, groups in _reservation_fields(type(value)).items():
-            item: object = getattr(value, name)
-            if item is None:
-                continue
-            field_path = f"{path}.{name}"
-            if groups:
-                for group in groups:
-                    yield group, item, field_path
-            else:
-                yield from _reservations(item, field_path)
-    elif isinstance(value, (list, tuple)):
-        for index, item in enumerate(cast("Sequence[object]", value)):
-            yield from _reservations(item, f"{path}[{index}]")
-    elif isinstance(value, dict):
-        for key, item in cast("dict[str, object]", value).items():
-            yield from _reservations(item, f"{path}[{key!r}]")

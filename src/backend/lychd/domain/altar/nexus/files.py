@@ -23,8 +23,8 @@ from lychd.system.file_preview import read_preview
 if TYPE_CHECKING:
     from litestar.handlers import HTTPRouteHandler
 
-    from lychd.config.server import WebSettings
-    from lychd.config.settings import LychdSettings
+    from lychd.config.components.sandbox import MountSettings
+    from lychd.config.components.web import WebSettings
 
 
 @dataclass(frozen=True)
@@ -42,11 +42,11 @@ class FilePreviewProblem(TypedDict):
     detail: str
 
 
-def build_nexus_file_route(settings: LychdSettings, web: WebSettings) -> HTTPRouteHandler:
+def build_nexus_file_route(settings: MountSettings, web: WebSettings) -> HTTPRouteHandler:
     """Build the Nexus read operation with this application's approved roots and token.
 
     Args:
-        settings (LychdSettings): Host directories designated for read-only or read-write access.
+        settings (MountSettings): Host directories designated for read-only or read-write access.
         web (WebSettings): Operator credential scoped to the file preview.
 
     Returns:

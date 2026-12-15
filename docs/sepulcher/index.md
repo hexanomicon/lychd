@@ -9,4 +9,4 @@ icon: fontawesome/solid/archway
 > _Here the Lich takes form._
 
 !!! summary "Introduction"
-    [Reactor](reactor.md) starts Vessel and switches the local models that serve it. [Processes](processes.md) describes how an approved job runs and which permissions apply to its children.
+    [Reactor](reactor.md) manages the [service containers](../covenants/08-services.md#decision) and switches Soulstones. [Processes](processes.md) describes how an approved job runs and which permissions apply to its children.

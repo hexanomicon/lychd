@@ -1,13 +1,33 @@
-"""Define ExecutionSettings for approved workload placement, confinement, and limits."""
+"""Define mount sources and execution settings for approved workloads."""
 
-from typing import Literal
+from pathlib import Path
+from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from lychd.config.commands import COMMAND_CATALOG
-
 type ExecutionMode = Literal["native", "vessel", "tomb"]
 type Confinement = Literal["none", "coffin"]
+
+# These programs only produce output. Commands that open paths need runtime confinement.
+COMMAND_CATALOG: Final = {
+    "echo": "Print arguments.",
+    "pwd": "Print the working directory.",
+    "true": "Exit successfully.",
+}
+
+
+class MountSettings(BaseModel):
+    """Local model storage and operator-selected workspace sources."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    models_dir: Path = Field(default_factory=lambda: Path.home() / "models")
+    library_sources: list[Path] = Field(
+        default_factory=list, description="Host directories designated for read-only access."
+    )
+    work_sources: list[Path] = Field(
+        default_factory=list, description="Host directories designated for read-write access."
+    )
 
 
 class ExecutionSettings(BaseModel):

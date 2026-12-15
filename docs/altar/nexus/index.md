@@ -24,7 +24,7 @@ The host reports effective permissions and process isolation. Nexus labels setti
 | Area | What Nexus shows |
 | --- | --- |
 | Configuration | The active Codex is read-only to Vessel by default. **Writable** warns that code running in Vessel can change the active Codex. The operator changes the mode through the host CLI and Nexus shows the effective mode after Vessel starts with those permissions. For locked deployments, the planned host CLI reviews and applies staged edits. [Configuration modes](../../covenants/12-configuration.md#configuration-modes) · [Applying a staged edit](../../covenants/12-configuration.md#applying-a-staged-edit) |
-| Execution | Show the runtime, effective sandbox, and OS identity. Warn when native Vessel runs without a sandbox and explain the reach of its account, especially when it runs as the operator. [Execution](sandbox/execution.md) · [Isolation](../../covenants/09-security.md#decision) |
+| Execution | Show the container’s OS identity, mounts and network access. Report the effective Vessel and job sandbox profiles separately and flag required controls that cannot be verified. [Execution](sandbox/execution.md) · [Isolation](../../covenants/09-security.md#decision) |
 | Credentials | Show all known managed credential types, the services that can access them, and where that access is granted, such as a runtime environment, a credential mount, or a proxy. Show metadata only. Warn when required isolation is absent. Mark access that the host cannot verify as **Unverified**. [Credential access](../../covenants/09-security.md#credential-access) |
 | Host installation | Flag a Reactor or administrative CLI installation that Vessel can modify as a serious failure. Keep the distinction visible between an editable source mirror and the protected code that runs on the host. A proposed update goes through host confirmation before activation. [Protected installation](../../covenants/13-layout.md#protected-installation) · [Approval](../../covenants/25-hitl.md#decision) |
 
@@ -34,8 +34,8 @@ The host reports effective permissions and process isolation. Nexus labels setti
 
 ## File preview
 
-`GET /nexus/files` reads a UTF-8 file of up to 64 KiB from an absolute `path`. The operator lists existing directories by absolute path in `[lychd].library_sources` or `[lychd].work_sources` and supplies a dedicated bearer token through `SERVER__WEB__NEXUS_READ_TOKEN`. Restarting Vessel loads changed grants. A missing or incorrect token returns 401. A path outside the configured directories returns 403.
+`GET /nexus/files` reads a UTF-8 file of up to 64 KiB from an absolute `path`. The operator lists existing directories by absolute path in `[lychd].library_sources` or `[lychd].work_sources` and sets `[server.web].nexus_read_token_file` to the absolute path of a protected file containing a dedicated bearer token. Restarting Vessel loads changed grants. A missing or incorrect token returns 401. A path outside the configured directories returns 403.
 
 ## Sandbox API
 
-`SERVER__WEB__NEXUS_OPERATOR_TOKEN` enables the read-only [Paths](sandbox/paths.md) and [Execution](sandbox/execution.md) endpoints. The directory picker can reveal directory names anywhere Vessel can list them. Give this token only to operators who may inspect that metadata. The file preview uses its own credential.
+`[server.web].nexus_operator_token_file` points to a separate protected bearer token file for the read-only [Paths](sandbox/paths.md) and [Execution](sandbox/execution.md) endpoints. The directory picker can reveal directory names anywhere Vessel can list them. Give this token only to operators who may inspect that metadata.

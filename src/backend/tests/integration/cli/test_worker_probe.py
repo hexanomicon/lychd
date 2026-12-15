@@ -1,4 +1,4 @@
-"""Check the operator's worker-probe command when PostgreSQL is disabled."""
+"""Check the worker-probe command when the PostgreSQL address is missing."""
 
 import os
 import subprocess
@@ -10,18 +10,17 @@ import pytest
 
 @pytest.mark.integration
 def test_worker_probe_requires_postgres(tmp_path: Path) -> None:
-    """Run the operator command in the memory profile and check its exit status.
+    """Report missing PostgreSQL settings before starting the operator command.
 
     Args:
         tmp_path (Path): Empty directory used in place of the operator's settings.
     """
     env = {
-        **os.environ,
+        **{key: value for key, value in os.environ.items() if key.partition("__")[0].upper() != "SERVER"},
         "HOME": str(tmp_path),
         "USERPROFILE": str(tmp_path),
         "APPDATA": str(tmp_path),
         "XDG_CONFIG_HOME": str(tmp_path),
-        "SERVER__DATABASE__PROFILE": "memory",
     }
     result = subprocess.run(
         [sys.executable, "-m", "litestar", "--app", "lychd.app:create_app", "worker-probe"],
@@ -33,4 +32,4 @@ def test_worker_probe_requires_postgres(tmp_path: Path) -> None:
     )
     assert result.returncode == 1
     assert result.stdout == ""
-    assert "Configure PostgreSQL to use the worker probe." in result.stderr
+    assert "Configure PostgreSQL" in result.stderr

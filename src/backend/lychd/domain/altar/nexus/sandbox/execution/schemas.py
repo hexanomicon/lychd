@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from lychd.config.execution import Confinement, ExecutionMode
+from lychd.config.components.sandbox import Confinement, ExecutionMode
 
 
 @dataclass(frozen=True, slots=True)

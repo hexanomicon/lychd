@@ -1,1 +1,1 @@
-"""Typed TOML configuration for extensions."""
+"""Shared base schema and runtime protocol for TOML Runes."""

@@ -43,3 +43,4 @@ nav:
   - 40-proxy.md
   - 41-x402.md
   - 42-swarm.md
+  - 43-ingress.md

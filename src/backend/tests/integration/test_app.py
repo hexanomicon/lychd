@@ -19,7 +19,7 @@ from structlog.testing import capture_logs
 
 from lychd import app
 from lychd.config import settings
-from lychd.config.server import ServerSettings
+from lychd.config.components.server import ServerSettings
 
 
 @pytest.fixture
@@ -33,22 +33,24 @@ def server_settings(monkeypatch: pytest.MonkeyPatch) -> ServerSettings:
         ServerSettings: Settings the app factory will read for this test.
     """
     configured = settings.Settings.model_construct()
-    monkeypatch.setattr(settings, "get_settings", lambda: configured)
+    configured.server.database.host = "127.0.0.1"
+    monkeypatch.setattr(settings, "get_settings", Mock(return_value=configured))
     monkeypatch.setattr("logging.config.dictConfig", Mock())
     monkeypatch.setattr("structlog.configure", Mock())
     return configured.server
 
 
 @pytest.mark.integration
-def test_memory_profile_skips_database_and_queue(server_settings: ServerSettings) -> None:
-    """Keep the memory profile usable without a PostgreSQL service.
+def test_vessel_requires_postgres_configuration(server_settings: ServerSettings) -> None:
+    """Reject startup when no PostgreSQL address was configured.
 
     Args:
         server_settings (ServerSettings): Settings read by the application factory.
     """
-    server_settings.database.profile = "memory"
+    server_settings.database.host = None
 
-    assert not any(isinstance(plugin, (SQLAlchemyPlugin, QueuePlugin)) for plugin in app.create_app().plugins)
+    with pytest.raises(ValueError, match=r"Configure PostgreSQL with server\.database\.url or server\.database\.host"):
+        app.create_app()
 
 
 @pytest.mark.integration
@@ -58,7 +60,6 @@ def test_postgres_queue_shares_database_with_external_worker(server_settings: Se
     Args:
         server_settings (ServerSettings): Settings read by the application factory.
     """
-    server_settings.database.profile = "postgres"
     server_settings.jobs.max_concurrency = 3
 
     plugins = app.create_app().plugins
@@ -151,7 +152,7 @@ async def test_file_preview_is_private_in_http_logs(
     """
     file = tmp_path / "note.txt"
     file.write_text("private preview content", encoding="utf-8")
-    settings.get_settings().lychd.library_sources = [tmp_path]
+    settings.get_settings().mounts.library_sources = [tmp_path]
     server_settings.web.nexus_read_token = SecretStr("preview-credential")
     if log_body:
         server_settings.logging.response_fields = ["body", "status_code"]
@@ -268,6 +269,7 @@ async def test_http_exception_response(error: HTTPException, expected: dict[str,
 
 @pytest.mark.integration
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("server_settings")
 @pytest.mark.parametrize(
     ("error", "status"),
     [
@@ -279,19 +281,13 @@ async def test_http_exception_response(error: HTTPException, expected: dict[str,
         pytest.param(HTTPException(status_code=409), HTTPStatus.CONFLICT, id="explicit-http-conflict"),
     ],
 )
-async def test_failure_response_and_error_log(
-    error: Exception, status: HTTPStatus, server_settings: ServerSettings
-) -> None:
+async def test_failure_response_and_error_log(error: Exception, status: HTTPStatus) -> None:
     """Check public problem details and error-log counts for server and client failures.
 
     Args:
         error (Exception): Failure raised by the test route.
         status (HTTPStatus): Expected response status and public reason phrase.
-        server_settings (ServerSettings): Holds the database profile used at app construction.
     """
-    if isinstance(error, RepositoryError):
-        server_settings.database.profile = "postgres"
-
     with capture_logs() as logs:
         response = await _request_error(error)
 

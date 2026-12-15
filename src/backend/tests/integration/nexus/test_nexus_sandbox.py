@@ -9,9 +9,9 @@ from litestar import Litestar
 from litestar.testing import TestClient
 from pydantic import SecretStr
 
-from lychd.config.execution import ExecutionSettings
-from lychd.config.server import ServerSettings
-from lychd.config.settings import LychdSettings
+from lychd.config.components.db import DatabaseSettings
+from lychd.config.components.sandbox import ExecutionSettings, MountSettings
+from lychd.config.components.server import ServerSettings
 from lychd.server.core import AppInit
 
 if TYPE_CHECKING:
@@ -28,10 +28,10 @@ def test_sandbox_routes_report_settings_and_require_operator(tmp_path: Path) -> 
     Args:
         tmp_path (Path): Configured library and workspace used in the response.
     """
-    settings = ServerSettings()
+    settings = ServerSettings(database=DatabaseSettings(host="127.0.0.1"))
     settings.web.nexus_operator_token = SecretStr("operator-token")
     settings.web.nexus_read_token = SecretStr("preview-token")
-    workspace = LychdSettings(library_sources=[tmp_path / "library"], work_sources=[tmp_path / "work"])
+    workspace = MountSettings(library_sources=[tmp_path / "library"], work_sources=[tmp_path / "work"])
     execution = ExecutionSettings(mode="tomb", allowed_commands=("echo",))
     with TestClient(Litestar(plugins=[AppInit(settings, paths=workspace, execution=execution)])) as client:
         for endpoint in ("/paths", "/paths/browse", "/execution"):
@@ -59,7 +59,7 @@ def test_picker_lists_metadata_and_maps_input_errors(tmp_path: Path) -> None:
     Args:
         tmp_path (Path): Directory exposed to the authorized operator in the test.
     """
-    settings = ServerSettings()
+    settings = ServerSettings(database=DatabaseSettings(host="127.0.0.1"))
     settings.web.nexus_operator_token = SecretStr("operator-token")
     note = tmp_path / "message.txt"
     note.write_text("content", encoding="utf-8")

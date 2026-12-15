@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from lychd.config.execution import ExecutionSettings
+from lychd.config.components.sandbox import ExecutionSettings
 from lychd.domain.sandbox import service
 from lychd.domain.sandbox.execution.arguments import CommandDeniedError
 from lychd.domain.sandbox.paths.policy import AccessPolicy, AccessRoot

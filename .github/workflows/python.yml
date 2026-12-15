@@ -72,10 +72,25 @@ jobs:
           uv venv smoke
           uv pip install --python smoke --constraints constraints.txt "${wheel[0]}"
           smoke/bin/lychd --help
-          smoke/bin/python -I -c "from importlib.util import find_spec; assert find_spec('litestar') is None"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/smoke-config"
+          config_file="$(smoke/bin/lychd config-path)"
+          mkdir -p -- "$(dirname -- "$config_file")"
+          printf '%s\n' '[server.database]' 'host = "127.0.0.1"' > "$config_file"
+          smoke/bin/python -I - <<'PY'
+          from importlib.util import find_spec
+
+          from lychd.app import create_app
+          from lychd.config.settings import get_settings
+          from lychd.domain.animation.runes import SoulstoneConfig
+
+          assert callable(create_app) and find_spec('litestar') is None
+          assert find_spec('tomlkit') is not None
+          assert get_settings().server.database.host == '127.0.0.1'
+          assert SoulstoneConfig.model_validate({'name': 'demo', 'port': 9250}).port == 9250
+          PY
 
           uv pip install --python smoke --constraints constraints.txt "${wheel[0]}[server]"
-          SERVER__DATABASE__PROFILE=postgres smoke/bin/litestar --app lychd.app:create_app database upgrade --sql --no-prompt > queue-schema.sql
+          smoke/bin/litestar --app lychd.app:create_app database upgrade --sql --no-prompt > queue-schema.sql
           grep -Fq 'CREATE TABLE queue_task (' queue-schema.sql
           smoke/bin/python -I - <<'PY'
           import asyncio

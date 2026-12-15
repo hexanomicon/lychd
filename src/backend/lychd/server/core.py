@@ -8,9 +8,8 @@ if TYPE_CHECKING:
     from click import Group
     from litestar.config.app import AppConfig
 
-    from lychd.config.execution import ExecutionSettings
-    from lychd.config.server import ServerSettings
-    from lychd.config.settings import LychdSettings
+    from lychd.config.components.sandbox import ExecutionSettings, MountSettings
+    from lychd.config.components.server import ServerSettings
 
 
 async def health() -> dict[str, str]:
@@ -29,14 +28,14 @@ class AppInit:
         self,
         settings: ServerSettings,
         *,
-        paths: LychdSettings | None = None,
+        paths: MountSettings | None = None,
         execution: ExecutionSettings | None = None,
     ) -> None:
         """Store the settings for this application instance.
 
         Args:
             settings (ServerSettings): Database, logging, and web settings for Litestar.
-            paths (LychdSettings | None): Operator-approved source directories. Omission grants no file access.
+            paths (MountSettings | None): Operator-approved source directories. Omission grants no file access.
             execution (ExecutionSettings | None): Active execution settings. Omission disables commands.
         """
         self.settings = settings
@@ -46,7 +45,7 @@ class AppInit:
     def on_app_init(self, app_config: AppConfig) -> AppConfig:
         """Install the server plugins, middleware, health check, and Nexus file preview.
 
-        Register SQLAlchemy and the job queue when the server settings enable PostgreSQL.
+        Register SQLAlchemy and the job queue for the configured PostgreSQL database.
 
         Args:
             app_config (AppConfig): Litestar configuration to update in place.
@@ -55,16 +54,17 @@ class AppInit:
             AppConfig: The same configuration object after initialization.
 
         Raises:
-            ValueError: The database URL is invalid or uses an unsupported driver.
+            OSError: A configured service credential file cannot be read.
+            ValueError: The PostgreSQL or service credential configuration is invalid.
         """
         from litestar import get
+        from litestar.config.cors import CORSConfig
+        from litestar.config.csrf import CSRFConfig
         from litestar.openapi.config import OpenAPIConfig
         from litestar.openapi.spec import Components
 
         from lychd.__about__ import __version__
-        from lychd.config.components import build_cors_config, build_csrf_config
-        from lychd.config.execution import ExecutionSettings
-        from lychd.config.settings import LychdSettings
+        from lychd.config.components.sandbox import ExecutionSettings, MountSettings
         from lychd.domain.altar.nexus.files import build_nexus_file_route
         from lychd.domain.altar.nexus.sandbox.execution.controllers import build_execution_route
         from lychd.domain.altar.nexus.sandbox.paths.controllers import build_paths_routes
@@ -73,9 +73,10 @@ class AppInit:
 
         # Application metadata and OpenAPI
         settings = self.settings
-        app_config.debug = settings.web.debug
+        web = settings.web.resolve_credentials()
+        app_config.debug = web.debug
         app_config.openapi_config = OpenAPIConfig(
-            title=settings.web.name,
+            title=web.name,
             version=__version__,
             use_handler_docstrings=True,
             components=Components(security_schemes={**NEXUS_SCHEMES}),
@@ -84,18 +85,27 @@ class AppInit:
         app_config.plugins.extend(build_plugins(settings))
 
         # HTTP middleware
-        app_config.cors_config = build_cors_config(settings.web)
-        app_config.csrf_config = build_csrf_config(settings.web)
+        app_config.cors_config = CORSConfig(allow_origins=web.allowed_cors_origins)
+        secret_key = web.secret_key
+        app_config.csrf_config = (
+            CSRFConfig(
+                secret=secret_key.get_secret_value(),
+                cookie_name=web.csrf_cookie_name,
+                cookie_secure=web.csrf_cookie_secure,
+            )
+            if secret_key is not None
+            else None
+        )
 
         # Routes. Each application owns its route handlers.
-        paths = self.paths or LychdSettings()
-        operator_token = settings.web.nexus_operator_token
+        paths = self.paths or MountSettings()
+        operator_token = web.nexus_operator_token
         app_config.route_handlers.extend(
             (
                 get("/health", operation_id="health", description="Check whether Vessel is serving HTTP.", security=[])(
                     health
                 ),
-                build_nexus_file_route(paths, settings.web),
+                build_nexus_file_route(paths, web),
                 *build_paths_routes(paths, operator_token),
                 build_execution_route(self.execution or ExecutionSettings(), operator_token),
             )

@@ -1,15 +1,15 @@
 ---
-title: Proxy
+title: Credential Proxy
 description: How Vessel and its jobs use approved API routes while the proxy holds the upstream key.
 icon: material/key-chain
 ---
 
-# :material-key-chain: Proxy
+# :material-key-chain: Credential Proxy
 
 > _Keep the key with its keeper._
 
 !!! summary "Introduction"
-    A protected Portal lets Vessel or a job call a provider while the proxy holds the API key.
+    A protected Portal lets Vessel or a job call a provider while the proxy holds the API key. [Ingress](43-ingress.md) covers incoming requests to LychD.
 
 ## Requirements
 

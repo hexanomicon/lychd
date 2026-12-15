@@ -21,7 +21,7 @@ Choose where the job runs and whether its process tree needs a [Coffin](coffin.m
 | Vessel’s existing container | Process subject to the container’s mounts and network rules | Same container limits plus a Coffin profile |
 | Dedicated [Tomb](tombs.md) | Process with the selected Tomb’s tools, mounts, and network access | Same Tomb environment plus a Coffin profile |
 
-The recommended default runs delegated scripts in a sandbox. Use the job’s named profile, or the operator’s approved default if the job omits it. Refuse launch if the selected profile is missing or unapproved. A containerized Vessel also needs a [host-launch grant](../covenants/10-privilege.md#host-jobs) for the job and profile to run on the host.
+The recommended default runs delegated scripts in a sandbox. Use the job’s named profile, or the operator’s approved default if the job omits it. Refuse launch if the selected profile is missing or unapproved. Vessel also needs a [host-launch grant](../covenants/10-privilege.md#host-jobs) for the job and profile to run on the host.
 
 ## Service and job profiles
 

@@ -942,7 +942,9 @@ name = "lychd"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
+    { name = "pydantic" },
     { name = "structlog" },
+    { name = "tomlkit" },
 ]
 
 [package.optional-dependencies]
@@ -955,9 +957,7 @@ server = [
     { name = "litestar-granian" },
     { name = "litestar-queues", extra = ["advanced-alchemy"] },
     { name = "pgvector" },
-    { name = "pydantic" },
     { name = "pydantic-ai-slim", extra = ["logfire", "openai"] },
-    { name = "pydantic-settings" },
     { name = "rich" },
     { name = "sqlalchemy" },
 ]
@@ -1009,12 +1009,12 @@ requires-dist = [
     { name = "litestar-granian", marker = "extra == 'server'", specifier = ">=0.17.0" },
     { name = "litestar-queues", extras = ["advanced-alchemy"], marker = "extra == 'server'", specifier = ">=0.16.2,<0.17" },
     { name = "pgvector", marker = "extra == 'server'", specifier = ">=0.5.1" },
-    { name = "pydantic", marker = "extra == 'server'", specifier = ">=2.14.3" },
+    { name = "pydantic", specifier = ">=2.14.3" },
     { name = "pydantic-ai-slim", extras = ["logfire", "openai"], marker = "extra == 'server'", specifier = "==2.77.0" },
-    { name = "pydantic-settings", extras = ["toml"], marker = "extra == 'server'", specifier = ">=2.16.2" },
     { name = "rich", marker = "extra == 'server'", specifier = ">=13.9.0" },
     { name = "sqlalchemy", marker = "extra == 'server'", specifier = ">=2.1.8" },
     { name = "structlog", specifier = ">=24.4.0" },
+    { name = "tomlkit", specifier = ">=0.15.3" },
 ]
 provides-extras = ["server"]
 

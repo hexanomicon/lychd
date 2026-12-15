@@ -9,7 +9,7 @@ icon: material/swap-horizontal
 > _The keeper wakes before the Vessel._
 
 !!! summary "Introduction"
-    Reactor is the planned host service that stays up while Vessel stops or is replaced. It starts Vessel, switches Soulstone Animators, and authorizes [host jobs requested by a containerized Vessel](../covenants/10-privilege.md#host-jobs).
+    Reactor is the planned host service that stays up while Vessel stops or is replaced. It manages the [deployment’s containers](../covenants/08-services.md#decision) and authorizes [host jobs](../covenants/10-privilege.md#host-jobs).
 
 ## Host authority
 
@@ -25,14 +25,14 @@ For managed PostgreSQL, Reactor starts the database if needed and waits until it
 
 ## Switching Soulstones
 
-When Animators are configured to conflict on the same GPU, Reactor handles one switch at a time for that GPU.
+When two Soulstone containers need the same GPU and cannot run together, Reactor handles one switch at a time for that GPU. Independently managed [Portals](../covenants/08-services.md#model-servers) stay outside the switch.
 
 1. Pause new work on the outgoing Animator and let active work finish. If the timeout expires, resume accepting work and report the Animator as busy. Only a [separately authorized force request](../covenants/10-privilege.md#model-activation) can interrupt active work.
 2. Stop the running Animator and confirm it has released the shared resources.
-3. Start the requested Animator as defined in its approved Rune. The host must provide any GPU that runtime requires.
+3. Start the requested container from its approved service definition. The container runtime must expose the required GPU to the inference backend.
 4. Check that the model is ready to serve before reporting success.
 
-If one service manager enforces the conflict and stop order, Reactor can request the replacement directly. When the Animators have different managers, Reactor coordinates the stop and start.
+Where the service manager enforces conflict and stop order, Reactor can delegate the replacement after active work finishes. Reactor still checks that the new model is ready.
 
 A restart policy must respect an intentional stop, or the old model can reclaim the GPU. If Reactor itself restarts during a switch, it checks which engines are still running before starting a conflicting model.
 

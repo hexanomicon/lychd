@@ -1,6 +1,6 @@
 ---
 title: Deployments
-description: Native and container deployments on Linux, macOS, and Windows. Covers service registration, filesystem layout, and logs.
+description: Container deployments on Linux, macOS and Windows. Covers the host Reactor, managed services and external model servers.
 icon: material/rocket-launch-outline
 ---
 
@@ -9,4 +9,4 @@ icon: material/rocket-launch-outline
 > _Raise the Vessel on your own iron._
 
 !!! summary "Introduction"
-    A deployment can run Vessel natively, keep PostgreSQL in a container, and choose a runtime for each local model. See [Services](../covenants/08-services.md) for runtime choices and [Differences](platform-differences.md) for service registration, file locations, and logs on each OS.
+    Reactor runs on the host. It manages Vessel and the other LychD services in containers. An existing database or model server can stay under its operator’s control. [Service ownership](../covenants/08-services.md#decision) · [Platform differences](platform-differences.md)

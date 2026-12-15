@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from lychd.config.execution import ExecutionSettings
+from lychd.config.components.sandbox import ExecutionSettings
 from lychd.domain.sandbox.execution.arguments import CommandDeniedError, check_command
 from lychd.domain.sandbox.paths.guard import check_access
 from lychd.domain.sandbox.paths.policy import AccessPolicy

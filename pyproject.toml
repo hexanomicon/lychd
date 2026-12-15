@@ -27,8 +27,13 @@ classifiers = [
     "Typing :: Typed",
 ]
 
-# The base install contains the CLI.
-dependencies = ["click>=8.1.0", "structlog>=24.4.0"]
+# The base install supports the CLI and Codex tooling.
+dependencies = [
+    "click>=8.1.0",
+    "pydantic>=2.14.3",
+    "structlog>=24.4.0",
+    "tomlkit>=0.15.3",
+]
 
 [project.optional-dependencies]
 # Install the daemon dependencies with lychd[server].
@@ -42,9 +47,7 @@ server = [
     "litestar-granian>=0.17.0",
     "litestar-queues[advanced-alchemy]>=0.16.2,<0.17",
     "pgvector>=0.5.1",
-    "pydantic>=2.14.3",
     "pydantic-ai-slim[logfire,openai]==2.77.0", # exact agent/message/Graph adapter contract
-    "pydantic-settings[toml]>=2.16.2",
     "rich>=13.9.0",
     "sqlalchemy>=2.1.8",
 ]

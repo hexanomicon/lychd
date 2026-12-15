@@ -7,13 +7,18 @@ Use `make help` for repo commands and `make docs-build` for the strict documenta
 
 The Publish documentation workflow deploys the static `site/` output to [hexanomicon.dev](https://hexanomicon.dev/) when `main` advances. Maintainers can also run the workflow manually from `main`.
 
-For backend work, start the application with Litestar.
+For backend work, configure PostgreSQL and apply migrations before starting Vessel. Set `[server.database].url` in `lychd.toml` or set `[server.database].host` and the individual connection fields. Use `uv run --locked lychd config-path` to locate the file. LychD settings come from that file and model defaults.
+
+For file-backed credentials, set `[server.database].password_file` and `[server.web].secret_key_file` to absolute paths as needed. [Nexus bearer credentials](docs/altar/nexus/index.md#file-preview) use separate files.
+
+When upgrading an older `lychd.toml`, remove `default_soulstone_mounts` and `alliances` from `[lychd]` if present. `models_dir` still selects the host model directory.
 
 ```sh
+uv run --locked --extra server litestar --app lychd.app:create_app database upgrade
 uv run --locked --extra server litestar --app lychd.app:create_app run --host 127.0.0.1 --port 7134
 ```
 
-Set the listener host, port, HTTP worker count, and reload on the Litestar command line. Use `uv run --locked lychd config-path` to locate `lychd.toml`. Set `[server.database].url` or `SERVER__DATABASE__URL` to enable PostgreSQL.
+Set the listener host, port, HTTP worker count, and reload on the Litestar command line.
 The HTTP and Vite listeners reserve their configured ports even while stopped. Database connections and remote providers can target the same port number.
 Standalone CLI commands print their results to stdout. Diagnostic logs go to stderr as readable text on a terminal and as JSON when redirected.
 Server logs use JSON outside a terminal by default. Use `[server.logging].json_format` to choose the server log format explicitly.
@@ -24,10 +29,9 @@ With Node.js 24 installed, `make deps` installs the locked Altar dependencies. A
 
 ### Background worker
 
-With PostgreSQL configured, apply the database migrations and start the queue worker in a separate terminal.
+After applying the database migrations, start the queue worker in a separate terminal.
 
 ```sh
-uv run --locked --extra server litestar --app lychd.app:create_app database upgrade
 uv run --locked --extra server litestar --app lychd.app:create_app queues run
 ```
 

@@ -8,10 +8,10 @@ from unittest.mock import PropertyMock, patch
 import pytest
 from pydantic import BaseModel
 
-from lychd.config.db import DatabaseSettings
-from lychd.config.runes.animation import PortalConfig, SoulstoneConfig
-from lychd.config.server import ServerSettings
-from lychd.config.unique import Unique, validate_unique_fields
+from lychd.config.components.db import DatabaseSettings
+from lychd.config.components.server import ServerSettings
+from lychd.config.utils.unique import Unique, validate_unique_fields
+from lychd.domain.animation.runes import PortalConfig, SoulstoneConfig
 
 
 class Declaration(BaseModel):

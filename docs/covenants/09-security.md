@@ -21,7 +21,7 @@ icon: material/shield-lock-outline
 
 ## Decision
 
-For R1, run Reactor, Updater, and administrative CLI commands from the [protected installation](13-layout.md#protected-installation). The host protects their executable and dependency paths, import search paths, and parent directories against replacement by Vessel. Use separate OS identities and permissions, or a sandbox, to limit what Vessel can write and which host control endpoints it can reach. An unsandboxed Vessel running as the operator can exercise that account’s service-manager and updater permissions. Keep those permissions with a separate identity when they must remain outside Vessel’s reach. Vessel requests approved operations through the [Reactor endpoint](10-privilege.md#decision).
+For R1, run Reactor, Updater, and administrative CLI commands from the [protected installation](13-layout.md#protected-installation). The host protects their executable and dependency paths, import search paths, and parent directories against replacement by Vessel. Keep the host’s management sockets, credentials and writable installation paths outside Vessel’s container. Vessel requests approved operations through the [Reactor endpoint](10-privilege.md#decision).
 
 ### Configuration approval
 
@@ -57,7 +57,7 @@ When Vessel must be unable to read a secret, keep it in a separate trusted servi
 
 The [Nexus security status](../altar/nexus/index.md#security-status) can report the consumer and access mode of known secrets. Report effective isolation only when the host can verify it. Displayed status contains no credential values, connection strings, or environment dumps.
 
-Direct Portal access is the default for a trusted Vessel that isolates untrusted jobs. For a protected Portal, only the trusted proxy receives the token. Keep it outside Vessel’s readable paths and environment. The proxy’s callers must be unable to retrieve the token or change where the proxy sends it. A containerized proxy uses the runtime’s service-level secret grant for R2. Podman can deliver a secret as a file or environment variable. Docker Compose mounts a secret for the services granted access, and Docker Swarm grants secrets to selected services. [Podman secrets](https://docs.podman.io/en/latest/markdown/podman-run.1.html#secret-secret-opt-opt) · [Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/) · [Swarm secrets](https://docs.docker.com/engine/swarm/secrets/)
+Direct Portal access is the default for a trusted Vessel that isolates untrusted jobs. For a protected Portal, only the trusted proxy receives the token. Keep it outside Vessel’s readable paths and environment. The proxy’s callers must be unable to retrieve the token or change where the proxy sends it. A managed proxy runs in its own container and uses the runtime’s service-level secret grant for R2. Podman can deliver a secret as a file or environment variable. Docker Compose mounts a secret for the services granted access, and Docker Swarm grants secrets to selected services. [Podman secrets](https://docs.podman.io/en/latest/markdown/podman-run.1.html#secret-secret-opt-opt) · [Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/) · [Swarm secrets](https://docs.docker.com/engine/swarm/secrets/)
 
 The proxy applies R2 through [provider-scoped grants](40-proxy.md#decision). A compromised caller can still use any operation its grant permits, including calls that spend provider credit.
 

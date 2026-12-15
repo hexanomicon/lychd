@@ -3,7 +3,7 @@
 import click
 
 from lychd.__about__ import __version__
-from lychd.config.constants import APP_NAME
+from lychd.config.components.constants import APP_NAME
 
 
 @click.command("help")

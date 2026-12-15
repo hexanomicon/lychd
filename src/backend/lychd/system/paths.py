@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from lychd.config.constants import APP_NAME
+from lychd.config.components.constants import APP_NAME
 from lychd.system.constants import PATH_LYCHD_TOML, PATH_RUNES_DIR
 from lychd.system.linux import constants as linux
 from lychd.system.macos import constants as macos
@@ -93,40 +93,57 @@ def get_paths() -> SystemPaths:
     raise NotImplementedError(msg)
 
 
-def get_config_dir() -> Path:
+def get_config_dir(codex: Path | None = None) -> Path:
     """Resolve the daemon configuration directory.
 
+    Args:
+        codex (Path | None): The absolute Codex path selected by the deployment. None discovers the user's default.
+
     Returns:
-        Path: The current user's platform-specific LychD configuration directory.
+        Path: The selected or platform-specific configuration directory.
 
     Raises:
+        ValueError: The selected Codex path is relative.
         NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
-    return get_paths().config
+    if codex is None:
+        return get_paths().config
+    if not codex.is_absolute():
+        msg = "The selected Codex path must be absolute."
+        raise ValueError(msg)
+    return codex
 
 
-def get_config_path() -> Path:
-    """Resolve the user settings file.
+def get_config_path(codex: Path | None = None) -> Path:
+    """Resolve the settings file under a selected Codex or the user's default.
+
+    Args:
+        codex (Path | None): The deployment's absolute Codex root, if supplied.
 
     Returns:
-        Path: The path to lychd.toml in the user's configuration directory, which may not exist yet.
+        Path: The path to lychd.toml, which may not exist yet.
 
     Raises:
+        ValueError: The selected Codex path is relative.
         NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
-    return get_paths().config_file
+    return get_config_dir(codex) / PATH_LYCHD_TOML
 
 
-def get_runes_dir() -> Path:
-    """Resolve the user's default rune directory.
+def get_runes_dir(codex: Path | None = None) -> Path:
+    """Resolve the Rune directory under a selected Codex or the user's default.
+
+    Args:
+        codex (Path | None): The deployment's absolute Codex root, if supplied.
 
     Returns:
-        Path: The runes subdirectory of the user configuration directory, which may not exist yet.
+        Path: The Rune directory, which may not exist yet.
 
     Raises:
+        ValueError: The selected Codex path is relative.
         NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
-    return get_paths().runes_dir
+    return get_config_dir(codex) / PATH_RUNES_DIR

@@ -33,16 +33,16 @@ def test_external_worker_probe(postgres: str, tmp_path: Path) -> None:
         postgres (str): URL for the test's disposable PostgreSQL container.
         tmp_path (Path): Isolated configuration directory and worker log location.
     """
-    cli = [sys.executable, "-m", "litestar", "--app", "lychd.app:create_app"]
-    env = {
-        **os.environ,
-        "HOME": str(tmp_path),
-        "USERPROFILE": str(tmp_path),
-        "APPDATA": str(tmp_path),
-        "XDG_CONFIG_HOME": str(tmp_path),
-        "SERVER__DATABASE__PROFILE": "postgres",
-        "SERVER__DATABASE__URL": postgres,
-    }
+    (tmp_path / "lychd.toml").write_text(f"[server.database]\nurl = {json.dumps(postgres)}\n", encoding="utf-8")
+    (tmp_path / "lychd_worker_app.py").write_text(
+        "from pathlib import Path\n"
+        "from lychd.app import create_app\n\n"
+        "def app():\n"
+        "    return create_app(codex=Path(__file__).parent)\n",
+        encoding="utf-8",
+    )
+    cli = [sys.executable, "-m", "litestar", "--app", "lychd_worker_app:app"]
+    env = {**os.environ, "PYTHONPATH": str(tmp_path)}
 
     def command(*args: str) -> str:
         """Run a separate CLI process and return stdout.

@@ -4,7 +4,7 @@
 def main() -> None:
     """Run the CLI with the process arguments."""
     from lychd.cli.commands import cli
-    from lychd.config.logging import configure_cli_logging
+    from lychd.config.components.logging import configure_cli_logging
 
     configure_cli_logging()
     cli()

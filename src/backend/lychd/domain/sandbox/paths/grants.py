@@ -9,21 +9,21 @@ from lychd.domain.sandbox.paths.guard import AccessDeniedError, matches_path, re
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from lychd.config.settings import LychdSettings
+    from lychd.config.components.sandbox import MountSettings
     from lychd.domain.sandbox.paths.policy import AccessMode, AccessPolicy
 
 
-def share_path(settings: LychdSettings, raw: Path | str, mode: AccessMode, *, policy: AccessPolicy) -> LychdSettings:
+def share_path(settings: MountSettings, raw: Path | str, mode: AccessMode, *, policy: AccessPolicy) -> MountSettings:
     """Prepare an explicit directory grant or mode change for later activation.
 
     Args:
-        settings (LychdSettings): Settings from which to copy the candidate.
+        settings (MountSettings): Settings from which to copy the candidate.
         raw (Path | str): Existing absolute directory or a path beginning with an expandable tilde.
         mode (AccessMode): Read-only (`ro`) or read-write (`rw`) access to request.
         policy (AccessPolicy): Selected profile whose protected paths constrain the request.
 
     Returns:
-        LychdSettings: Candidate settings. Active access still depends on the approved runtime profile.
+        MountSettings: Candidate settings. Active access still depends on the approved runtime profile.
 
     Raises:
         AccessDeniedError: The path is relative, a filesystem root, or overlaps a protected location.
@@ -52,15 +52,15 @@ def share_path(settings: LychdSettings, raw: Path | str, mode: AccessMode, *, po
     return _candidate(settings, path, mode)
 
 
-def unshare_path(settings: LychdSettings, raw: Path | str) -> LychdSettings:
+def unshare_path(settings: MountSettings, raw: Path | str) -> MountSettings:
     """Remove an explicit grant, allowing entries for missing directories to be removed.
 
     Args:
-        settings (LychdSettings): Settings from which to copy the candidate.
+        settings (MountSettings): Settings from which to copy the candidate.
         raw (Path | str): Absolute directory or a path beginning with an expandable tilde.
 
     Returns:
-        LychdSettings: Candidate settings with the matching rule removed. Other grants remain in effect.
+        MountSettings: Candidate settings with the matching rule removed. Other grants remain in effect.
 
     Raises:
         AccessDeniedError: The path is relative.
@@ -70,16 +70,16 @@ def unshare_path(settings: LychdSettings, raw: Path | str) -> LychdSettings:
     return _candidate(settings, resolve_path(raw), None)
 
 
-def _candidate(settings: LychdSettings, path: Path, mode: AccessMode | None) -> LychdSettings:
+def _candidate(settings: MountSettings, path: Path, mode: AccessMode | None) -> MountSettings:
     """Copy the settings with the specified canonical source replaced or removed.
 
     Args:
-        settings (LychdSettings): The original settings, preserved for the caller.
+        settings (MountSettings): The original settings, preserved for the caller.
         path (Path): Canonical source directory to update.
         mode (AccessMode | None): The requested mode, or None to remove the source.
 
     Returns:
-        LychdSettings: Proposed settings with independent lists.
+        MountSettings: Proposed settings with independent lists.
     """
     library = [root for root in settings.library_sources if not _same_root(root, path)]
     work = [root for root in settings.work_sources if not _same_root(root, path)]
