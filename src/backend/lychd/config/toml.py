@@ -16,7 +16,7 @@ import tomlkit
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
 from tomlkit.container import Container
-from tomlkit.items import AoT, Table
+from tomlkit.items import AoT, Comment, Table
 
 
 def render_toml(model: BaseModel) -> str:
@@ -24,13 +24,15 @@ def render_toml(model: BaseModel) -> str:
 
     Settings come before tables, as TOML requires. A model field becomes a table and a list of
     models becomes an array of tables. A field set to None is written as a commented-out key, since
-    TOML has no null. Fields marked `exclude=True`, such as secrets, are left out.
+    TOML has no null. A setting that was never given is commented out with its default, because the
+    presence of some settings has a meaning, such as enabling PostgreSQL. Fields marked `exclude=True`,
+    such as secrets, are left out.
 
     Args:
         model (BaseModel): Validated settings or rune. Render a default instance to document every default.
 
     Returns:
-        str: TOML text that validates back into an equal model.
+        str: TOML text that validates back into an equal model with the same settings given.
     """
     document = tomlkit.document()
     _add_fields(document, model)
@@ -71,7 +73,7 @@ def _add_template(target: Container | Table, schema: type[BaseModel]) -> None:
         required = field.is_required()
         default: object = None if required else to_jsonable_python(field.get_default(call_default_factory=True))
         target.add(tomlkit.comment(f"{'Required. ' if required else ''}{field.description or ''}".rstrip()))
-        target.add(tomlkit.comment(f"{name} =" if default is None else f"{name} = {tomlkit.item(default).as_string()}"))
+        target.add(_commented(name, default))
         target.add(tomlkit.nl())
     for name, nested, summary in tables:
         table = tomlkit.table()
@@ -98,8 +100,8 @@ def _add_fields(target: Container | Table, model: BaseModel) -> None:
             continue
         if field.description:
             target.add(tomlkit.comment(field.description))
-        if values[name] is None:
-            target.add(tomlkit.comment(f"{name} ="))
+        if values[name] is None or name not in model.model_fields_set:
+            target.add(_commented(name, values[name]))
         else:
             target.add(name, values[name])
 
@@ -122,6 +124,19 @@ def _add_fields(target: Container | Table, model: BaseModel) -> None:
         if description:
             target.add(tomlkit.comment(description))
         target.add(name, AoT(tables))
+
+
+def _commented(name: str, value: object) -> Comment:
+    """Show a setting that is not given, without giving it.
+
+    Args:
+        name (str): Setting name.
+        value (object): Default to show, or None if there is none.
+
+    Returns:
+        Comment: The setting as a TOML comment.
+    """
+    return tomlkit.comment(f"{name} =" if value is None else f"{name} = {tomlkit.item(value).as_string()}")
 
 
 def _is_model_list(value: object) -> TypeGuard[Sequence[BaseModel]]:

@@ -264,3 +264,24 @@ def test_unreadable_directories_are_problems(tmp_path: Path, locked: str) -> Non
         (codex_dir / locked).chmod(0o700)
 
     assert any(problem.endswith("Permission denied") for problem in problems)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("value", ["models", "~/models"])
+@pytest.mark.parametrize("setting", ["models_dir", "library_sources", "work_sources"])
+def test_relative_host_directories_are_rejected(tmp_path: Path, setting: str, value: str) -> None:
+    """Refuse a path that Podman would silently turn into an empty named volume.
+
+    Args:
+        tmp_path (Path): Codex directory.
+        setting (str): Setting that a container mounts.
+        value (str): Relative path.
+    """
+    literal = f'"{value}"' if setting == "models_dir" else f'["{value}"]'
+    _write(tmp_path, "lychd.toml", f"[lychd]\n{setting} = {literal}\n")
+
+    _, problems = read_codex(tmp_path)
+
+    assert len(problems) == 1
+    assert setting in problems[0]
+    assert "must be an absolute path" in problems[0]

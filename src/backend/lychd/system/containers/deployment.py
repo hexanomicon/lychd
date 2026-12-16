@@ -36,7 +36,6 @@ CONTAINER_CONFIG_HOME: Final = "/config"
 # Inside its own network namespace, a container must listen on its interface to be reachable.
 CONTAINER_LISTEN_HOST: Final = "0.0.0.0"  # noqa: S104
 MODELS_TARGET: Final = "/models"
-LOOPBACK_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 def soulstone_id(name: str) -> str:
@@ -73,11 +72,6 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
             notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
     if settings.server.container:
         services.append(_vessel(settings, paths))
-        if database.managed and database.host in LOOPBACK_HOSTS:
-            notes.append(
-                f"server.database.host is {database.host}, which inside Vessel's container is the container itself. "
-                f"Set host = {POSTGRES_ALIAS!r} and port = {POSTGRES_PORT} to reach managed PostgreSQL."
-            )
 
     for rune in codex.runes_of(SoulstoneConfig):
         # Reactor runs a Soulstone without an image natively.
@@ -136,9 +130,20 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     mounts.extend(Mount(str(path), str(path), ("ro",)) for path in settings.lychd.library_sources)
     mounts.extend(Mount(str(path), str(path)) for path in settings.lychd.work_sources)
     secrets = [SecretEnv(server.web.secret_key_secret, "SERVER__WEB__SECRET_KEY")]
+    # The listener comes from Litestar's run command, which reads these variables, not [server].
+    environment = {
+        "XDG_CONFIG_HOME": CONTAINER_CONFIG_HOME,
+        "LITESTAR_HOST": CONTAINER_LISTEN_HOST,
+        "LITESTAR_PORT": str(server.port),
+    }
     # A URL carries its own credentials; otherwise the password stays out of the Codex in a secret.
     if server.database.uses_connection_fields:
         secrets.append(SecretEnv(server.database.password_secret, "SERVER__DATABASE__PASSWORD"))
+        if server.database.managed:
+            # host and port in lychd.toml are the address on the host. Containers reach PostgreSQL by
+            # its alias and internal port instead, and environment variables override the file.
+            environment["SERVER__DATABASE__HOST"] = POSTGRES_ALIAS
+            environment["SERVER__DATABASE__PORT"] = str(POSTGRES_PORT)
     return ContainerService(
         id=VESSEL_ID,
         description="LychD Vessel",
@@ -146,12 +151,7 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         ports=(PublishedPort(server.port, server.port),),
         mounts=tuple(mounts),
         secrets=tuple(secrets),
-        # The listener comes from Litestar's run command, which reads these variables, not [server].
-        environment={
-            "XDG_CONFIG_HOME": CONTAINER_CONFIG_HOME,
-            "LITESTAR_HOST": CONTAINER_LISTEN_HOST,
-            "LITESTAR_PORT": str(server.port),
-        },
+        environment=environment,
         aliases=(VESSEL_ALIAS,),
         keep_user=True,
     )

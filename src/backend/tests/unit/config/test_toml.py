@@ -51,8 +51,11 @@ def test_default_settings_round_trip() -> None:
     """Render every default, with the descriptions as comments, and read back equal settings."""
     text = render_toml(SettingsDocument())
 
-    assert SettingsDocument.model_validate(tomllib.loads(text)) == SettingsDocument()
-    assert "# TCP port for Vessel's HTTP API on host loopback.\nport = 7134\n" in text
+    loaded = SettingsDocument.model_validate(tomllib.loads(text))
+    assert loaded == SettingsDocument()
+    # Equality ignores which settings were given, but giving a connection setting enables PostgreSQL.
+    assert not loaded.server.database.uses_connection_fields
+    assert "# TCP port for Vessel's HTTP API on host loopback.\n# port = 7134\n" in text
     assert "[server.database]\n# PostgreSQL connection and pool settings" in text
 
 

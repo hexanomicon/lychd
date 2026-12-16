@@ -71,7 +71,6 @@ def test_managed_postgres_gets_volume_secret_and_vessel_password() -> None:
     assert SecretEnv("lychd_db_password", "SERVER__DATABASE__PASSWORD") in vessel.secrets
     assert deployment.volumes == ()
     assert any(note.endswith("Run lychd install before starting PostgreSQL.") for note in deployment.notes)
-    assert not any("server.database.host" in note for note in deployment.notes)
 
 
 @pytest.mark.unit
@@ -114,11 +113,30 @@ def test_managed_postgres_does_not_force_a_vessel_password(connection: dict[str,
 
 
 @pytest.mark.unit
-def test_loopback_database_host_in_container_vessel_is_noted() -> None:
-    """Warn that localhost inside Vessel's container cannot reach managed PostgreSQL."""
-    deployment = build_deployment(_codex({"server": {"database": {"managed": True}}}), PATHS)
+@pytest.mark.parametrize("address", [{}, {"host": "127.0.0.1", "port": 15432}, {"host": "postgres", "port": 15432}])
+def test_container_vessel_reaches_managed_postgres_on_the_network(address: dict[str, object]) -> None:
+    """Connect by alias and internal port, whatever address the host uses.
 
-    assert any(note.startswith("server.database.host is localhost") for note in deployment.notes)
+    Args:
+        address (dict[str, object]): Host address of PostgreSQL in lychd.toml.
+    """
+    settings = {"server": {"database": {"managed": True, **address}}}
+
+    postgres, vessel = build_deployment(_codex(settings), PATHS).services
+
+    assert postgres.ports == (PublishedPort(int(str(address.get("port", 5432))), 5432),)
+    assert vessel.environment["SERVER__DATABASE__HOST"] in postgres.aliases
+    assert vessel.environment["SERVER__DATABASE__PORT"] == "5432"
+
+
+@pytest.mark.unit
+def test_external_postgres_address_is_not_overridden() -> None:
+    """Leave an operator-managed server's address to lychd.toml."""
+    settings = {"server": {"database": {"host": "db.example", "port": 6000}}}
+
+    (vessel,) = build_deployment(_codex(settings), PATHS).services
+
+    assert not any(name.startswith("SERVER__DATABASE__") for name in vessel.environment)
 
 
 @pytest.mark.unit

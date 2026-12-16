@@ -91,6 +91,7 @@ class SystemdRegistrar(ServiceRegistrar):
         Raises:
             FileExistsError: The lychd/ directory holds files bind did not create, or another file in
                 the search path has the same name. Podman would silently use only one of them.
+                Also raised if a service of the same name comes from somewhere else.
             RegistrationError: The user manager cannot be reached.
             OSError: The registered files cannot be read.
         """
@@ -103,8 +104,10 @@ class SystemdRegistrar(ServiceRegistrar):
         if foreign:
             message = f"{', '.join(map(str, foreign))} would hide a LychD service of the same name. Move it away."
             raise FileExistsError(message)
+        names = sorted(current.keys() | files.keys())
+        self._check_services(names)
         plan: list[Registration] = []
-        for name in sorted(current.keys() | files.keys()):
+        for name in names:
             if name not in files:
                 change = Change.REMOVED
             elif name not in current:
@@ -188,6 +191,38 @@ class SystemdRegistrar(ServiceRegistrar):
             if path.is_file() and not path.name.startswith(".")
         }
 
+    def _check_services(self, names: Sequence[str]) -> None:
+        """Refuse services that systemd loaded from elsewhere, before anything could stop them.
+
+        Args:
+            names (Sequence[str]): Quadlets to register, keep or remove.
+
+        Raises:
+            FileExistsError: Names each service that does not come from the managed directory.
+            RegistrationError: The user manager cannot be reached.
+        """
+        foreign: list[str] = []
+        for name in names:
+            service = service_name(name)
+            # A service that bind has yet to register is not-found, and so is one whose file was deleted.
+            if not self._is_loaded_from(name) and self._show(service, "LoadState") != "not-found":
+                foreign.append(f"{service} ({self._show(service, 'FragmentPath') or 'unknown file'})")
+        if foreign:
+            message = f"{', '.join(foreign)} was not created by lychd bind. Rename or remove it first."
+            raise FileExistsError(message)
+
+    def _is_loaded_from(self, name: str) -> bool:
+        """Check that systemd generated a service from the managed Quadlet.
+
+        Args:
+            name (str): Quadlet file name.
+
+        Returns:
+            bool: False if the service is unknown to systemd or comes from another file.
+        """
+        # Podman reports the path with symbolic links resolved.
+        return Path(self._show(service_name(name), "SourcePath")) == (self.directory / name).resolve()
+
     def _write(self, files: Mapping[str, str]) -> None:
         """Replace the managed directory, or remove it when no files remain.
 
@@ -214,12 +249,7 @@ class SystemdRegistrar(ServiceRegistrar):
         Raises:
             RegistrationError: Names each service that is missing or comes from another file.
         """
-        # Podman reports the path with symbolic links resolved.
-        missing = [
-            name
-            for name in sorted(files)
-            if Path(self._show(service_name(name), "SourcePath")) != (self.directory / name).resolve()
-        ]
+        missing = [name for name in sorted(files) if not self._is_loaded_from(name)]
         if missing:
             message = f"systemd did not load {', '.join(missing)} from {self.directory}"
             raise RegistrationError(message)

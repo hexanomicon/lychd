@@ -21,6 +21,7 @@ class FakeSystemd:
         fail (str | None): Command that fails once.
         interrupt (bool): Whether that failure is Ctrl-C instead of a systemctl error.
         rejected (str | None): Quadlet that Podman refuses to generate.
+        foreign (set[str]): Services defined by the operator outside LychD.
     """
 
     def __init__(self, config_home: Path) -> None:
@@ -35,6 +36,7 @@ class FakeSystemd:
         self.fail: str | None = None
         self.interrupt = False
         self.rejected: str | None = None
+        self.foreign: set[str] = set()
 
     def __call__(self, arguments: Sequence[str]) -> str:
         """Run one fake command.
@@ -62,6 +64,12 @@ class FakeSystemd:
         service = rest[-1].removesuffix(".service")
         if "ActiveState" in rest[0]:
             return "active\n" if rest[-1] in self.running else "inactive\n"
+        if "LoadState" in rest[0]:
+            return "loaded\n" if rest[-1] in self.foreign else "not-found\n"
+        if "FragmentPath" in rest[0]:
+            return f"/home/me/.config/systemd/user/{rest[-1]}\n"
+        if rest[-1] in self.foreign:
+            return "\n"
         stem = service.removesuffix("-network")
         path = self.directory / (f"{stem}.network" if stem != service else f"{service}.container")
         return f"{path.resolve()}\n" if path.is_file() and path.name != self.rejected else "\n"
@@ -198,6 +206,26 @@ def test_failure_restores_files_and_running_services(
 
     assert _files(registrar.directory) == OLD
     assert systemd.calls[-2:] == [["daemon-reload"], ["start", "--no-block", "lychd-soulstone-qwen.service"]]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("force_stop", [True, False])
+def test_operator_service_is_never_stopped(tmp_path: Path, systemd: FakeSystemd, *, force_stop: bool) -> None:
+    """Refuse a running service of the same name that bind did not create, before stopping anything.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+        force_stop (bool): Whether running services may be stopped.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    systemd.foreign = systemd.running = {"lychd-vessel.service"}
+
+    with pytest.raises(FileExistsError, match=r"/systemd/user/lychd-vessel\.service\) was not created by lychd bind"):
+        registrar.apply({"lychd-vessel.container": "x"}, force_stop=force_stop)
+
+    assert systemd.calls == []
+    assert not registrar.directory.exists()
 
 
 @pytest.mark.unit

@@ -1,9 +1,9 @@
 """Load LychD settings and validate changes before replacing the user's TOML file."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Self, override
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -20,19 +20,42 @@ from lychd.system.constants import PATH_LYCHD_TOML
 from lychd.system.paths import get_config_path
 
 
+def _require_absolute(path: Path) -> Path:
+    """Reject a path that Podman would take for a named volume, or that depends on the current directory.
+
+    Args:
+        path (Path): Host directory from lychd.toml. A leading ~ is not expanded, so it is relative.
+
+    Returns:
+        Path: The unchanged path.
+
+    Raises:
+        ValueError: The path is relative.
+    """
+    # Windows calls /srv/models relative because it has no drive, but Podman's Linux machine accepts it.
+    if not path.is_absolute() and not PurePosixPath(path.as_posix()).is_absolute():
+        message = f"{str(path)!r} must be an absolute path, such as /srv/models. ~ is not expanded"
+        raise ValueError(message)
+    return path
+
+
+type HostDirectory = Annotated[Path, AfterValidator(_require_absolute)]
+"""Absolute host directory that containers may mount."""
+
+
 class LychdSettings(BaseModel):
     """Local model storage and operator-selected workspace mounts."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    models_dir: Path = Field(
+    models_dir: HostDirectory = Field(
         default_factory=lambda: Path.home() / "models",
         description="Host directory containing local model files. Soulstones mount it read-only at /models by default.",
     )
-    library_sources: list[Path] = Field(
+    library_sources: list[HostDirectory] = Field(
         default_factory=list, description="Host directories designated for read-only access."
     )
-    work_sources: list[Path] = Field(
+    work_sources: list[HostDirectory] = Field(
         default_factory=list, description="Host directories designated for read-write access."
     )
     alliances: list[list[str]] = Field(
