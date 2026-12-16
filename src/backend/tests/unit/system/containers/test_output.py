@@ -52,3 +52,42 @@ def test_unsafe_file_names_are_rejected(tmp_path: Path, name: str) -> None:
         replace_directory(tmp_path / "out", {name: "x"}, tmp_path)
 
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.unit
+def test_operator_folder_in_a_generated_directory_is_kept(tmp_path: Path) -> None:
+    """Refuse to delete drop-ins that an operator added beside the generated files.
+
+    Args:
+        tmp_path (Path): Parent of the generated directory.
+    """
+    target = tmp_path / "lychd"
+    replace_directory(target, {"a.container": "a"}, tmp_path)
+    drop_in = target / "a.container.d" / "mine.conf"
+    drop_in.parent.mkdir()
+    drop_in.write_text("keep")
+
+    with pytest.raises(FileExistsError, match=r"a\.container\.d was not created by lychd bind"):
+        replace_directory(target, {"a.container": "b"}, tmp_path)
+
+    assert drop_in.read_text() == "keep"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("exists", [True, False])
+def test_symbolic_link_is_never_replaced(tmp_path: Path, *, exists: bool) -> None:
+    """Refuse a linked target, whether or not the link works.
+
+    Args:
+        tmp_path (Path): Parent of the link.
+        exists (bool): Whether the link leads to a directory.
+    """
+    target = tmp_path / "lychd"
+    if exists:
+        (tmp_path / "real").mkdir()
+    target.symlink_to(tmp_path / "real")
+
+    with pytest.raises(FileExistsError, match="was not created by lychd bind"):
+        replace_directory(target, {"a.container": "a"}, tmp_path)
+
+    assert target.is_symlink()

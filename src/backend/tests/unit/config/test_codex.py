@@ -1,5 +1,6 @@
 """Verify loading lychd.toml and the runes as one validated configuration."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -222,3 +223,44 @@ def test_every_owner_of_each_contested_port_is_named(tmp_path: Path) -> None:
         f"Host port 7134 is used by lychd.toml: server.port, {prefix}alpha.toml: port, {prefix}gamma.toml: port",
         f"Host port 8123 is used by {prefix}beta.toml: port, {prefix}delta.toml: port",
     ]
+
+
+@pytest.mark.unit
+def test_paths_that_hide_settings_are_problems(tmp_path: Path) -> None:
+    """Report a broken link and a linked rune folder instead of loading as if they were absent.
+
+    Args:
+        tmp_path (Path): Codex directory.
+    """
+    (tmp_path / "lychd.toml").symlink_to(tmp_path / "missing.toml")
+    _write(tmp_path, "elsewhere/qwen.toml", 'name = "qwen"\n')
+    (tmp_path / SOULSTONES).mkdir(parents=True)
+    (tmp_path / SOULSTONES / "linked").symlink_to(tmp_path / "elsewhere")
+
+    _, problems = read_codex(tmp_path)
+
+    assert problems == [
+        "lychd.toml: cannot be read: No such file or directory",
+        "runes/animators/soulstones/linked: is a symbolic link to a directory. Link the rune files instead.",
+    ]
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs enforced POSIX permissions")
+@pytest.mark.parametrize("locked", [".", "runes", "runes/animators/soulstones"])
+def test_unreadable_directories_are_problems(tmp_path: Path, locked: str) -> None:
+    """Report a directory without permissions, so bind never drops the services it declares.
+
+    Args:
+        tmp_path (Path): Parent of the Codex directory.
+        locked (str): Directory under the Codex that the user cannot open.
+    """
+    codex_dir = tmp_path / "codex"
+    _write(codex_dir, SOULSTONES / "qwen.toml", 'name = "qwen"\n')
+    (codex_dir / locked).chmod(0)
+    try:
+        _, problems = read_codex(codex_dir)
+    finally:
+        (codex_dir / locked).chmod(0o700)
+
+    assert any(problem.endswith("Permission denied") for problem in problems)

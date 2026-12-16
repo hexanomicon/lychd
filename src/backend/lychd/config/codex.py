@@ -86,7 +86,6 @@ def load_codex(config_dir: Path) -> Codex:
 
     Raises:
         CodexError: Any problem reported by read_codex.
-        OSError: The runes directory exists but cannot be listed.
     """
     codex, problems = read_codex(config_dir)
     if problems:
@@ -103,15 +102,12 @@ def read_codex(config_dir: Path) -> tuple[Codex, list[str]]:
     Returns:
         tuple[Codex, list[str]]: The valid documents, with default settings in place of an invalid
             lychd.toml, and one message per problem: a file that cannot be read, parsed or validated,
-            a misplaced rune, or a host port or Animator name used twice among the valid files.
-
-    Raises:
-        OSError: The runes directory exists but cannot be listed.
+            a directory that cannot be listed, a misplaced rune, or a host port or Animator name used twice among the valid files.
     """
     problems: list[str] = []
     settings_path = config_dir / PATH_LYCHD_TOML
     settings: SettingsDocument | None = SettingsDocument()
-    if settings_path.is_file():
+    if not _is_absent(settings_path):
         source = PATH_LYCHD_TOML.as_posix()
         data = _parse(settings_path, source, problems)
         settings = None if data is None else _validate(data, SettingsDocument, source, problems)
@@ -138,8 +134,7 @@ def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
     runes: dict[str, RuneConfig] = {}
     # Merged values by file. A parent has a shorter path than its children, so it comes first.
     merged: dict[Path, dict[str, object] | None] = {}
-    paths = sorted(runes_dir.rglob("*.toml")) if runes_dir.is_dir() else []
-    for path in sorted(paths, key=lambda item: len(item.parts)):
+    for path in sorted(_rune_files(runes_dir, problems), key=lambda item: (len(item.parts), item)):
         relative = path.relative_to(runes_dir)
         source = (PATH_RUNES_DIR / relative).as_posix()
         kind = next((kind for kind in RUNE_SCHEMAS if kind in relative.parents), None)
@@ -163,6 +158,55 @@ def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
         if data is not None and (rune := _validate(data, RUNE_SCHEMAS[kind], source, problems)) is not None:
             runes[source] = rune
     return dict(sorted(runes.items()))
+
+
+def _is_absent(path: Path) -> bool:
+    """Tell a missing path from one that exists but cannot be used.
+
+    Treating the second as missing would make bind drop the services it declares.
+
+    Args:
+        path (Path): File or directory to look for.
+
+    Returns:
+        bool: True only if nothing has this name. A broken symbolic link or a denied lookup is False.
+    """
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
+def _rune_files(runes_dir: Path, problems: list[str]) -> list[Path]:
+    """Find every rune file, recording each directory that would hide some.
+
+    Args:
+        runes_dir (Path): Directory that holds the rune directories, which may not exist.
+        problems (list[str]): Receives a message per directory that cannot be listed or is a symbolic link.
+
+    Returns:
+        list[Path]: TOML files in no particular order.
+    """
+    if _is_absent(runes_dir):
+        return []
+
+    errors: list[OSError] = []
+    files: list[Path] = []
+    for directory, _, names in runes_dir.walk(on_error=errors.append):
+        for path in (directory / name for name in names):
+            if path.suffix == ".toml":
+                files.append(path)
+            # Following links could loop, and skipping one silently would drop its runes.
+            elif path.is_symlink() and path.is_dir():
+                source = (PATH_RUNES_DIR / path.relative_to(runes_dir)).as_posix()
+                problems.append(f"{source}: is a symbolic link to a directory. Link the rune files instead.")
+    for error in errors:
+        source = (PATH_RUNES_DIR / Path(error.filename).relative_to(runes_dir)).as_posix()
+        problems.append(f"{source}: cannot be listed: {error.strerror or error}")
+    return files
 
 
 def _port_conflicts(settings: SettingsDocument | None, runes: dict[str, RuneConfig]) -> list[str]:

@@ -134,8 +134,8 @@ class SystemdRegistrar(ServiceRegistrar):
         Raises:
             FileExistsError: A file bind did not create is in the way.
             ServicesRunningError: A container is running and force_stop is False. Nothing was changed.
-            RegistrationError: A service cannot stop, or systemd did not load every Quadlet. The
-                previous files are back in place.
+            RegistrationError: A service cannot stop, systemd did not load every Quadlet, or the
+                operator pressed Ctrl-C. The previous files are back in place.
             OSError: A file cannot be read, written or replaced.
         """
         plan = self.plan(files)
@@ -154,18 +154,19 @@ class SystemdRegistrar(ServiceRegistrar):
                 self._write(files)
             self._run(["daemon-reload"])
             self._verify(files)
-        except (OSError, RegistrationError) as error:
+        except (OSError, RegistrationError, KeyboardInterrupt) as error:
             problems = self._restore(previous, stopping)
             outcome = (
                 f" Recovery also failed: {'; '.join(problems)}" if problems else " The previous services are back."
             )
-            message = f"{error}.{outcome}"
+            message = f"{str(error) or 'Interrupted'}.{outcome}"
             raise RegistrationError(message) from error
-        if stopping:
-            # A container killed on stop leaves a failed entry for a unit that no longer exists. systemd
-            # reports an error for services that stopped cleanly, because it has already forgotten them.
+        # A container that crashed or was killed on stop leaves a failed entry, even for a unit that no
+        # longer exists. systemd reports an error for services that it has already forgotten.
+        removed = [item.service for item in plan if item.change is Change.REMOVED and not item.running]
+        if stopping or removed:
             with suppress(RegistrationError):
-                self._run(["reset-failed", *stopping])
+                self._run(["reset-failed", *stopping, *removed])
         return plan
 
     def _registered(self) -> dict[str, str]:

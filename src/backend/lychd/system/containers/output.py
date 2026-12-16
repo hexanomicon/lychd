@@ -98,9 +98,21 @@ def check_owned(target: Path) -> None:
         target (Path): Path that is absent, empty, or holds an earlier generated set.
 
     Raises:
-        FileExistsError: The path is not a directory, or holds files without the marker.
+        FileExistsError: The path is a symbolic link or not a directory, holds files without the
+            marker, or holds a subdirectory, such as an operator's drop-ins. Bind creates none of these.
     """
-    if not target.exists() or (target.is_dir() and ((target / MARKER).is_file() or not any(target.iterdir()))):
-        return
+    if not target.is_symlink():
+        if not target.exists():
+            return
+        if target.is_dir():
+            entries = list(target.iterdir())
+            folders = [entry for entry in entries if entry.is_dir()]
+            if folders and (target / MARKER).is_file():
+                message = (
+                    f"{', '.join(map(str, folders))} was not created by lychd bind and would be deleted. Move it away."
+                )
+                raise FileExistsError(message)
+            if not entries or (target / MARKER).is_file():
+                return
     message = f"{target} exists and was not created by lychd bind. Move it away, then run bind again."
     raise FileExistsError(message)

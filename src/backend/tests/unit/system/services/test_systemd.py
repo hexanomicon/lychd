@@ -19,6 +19,7 @@ class FakeSystemd:
         calls (list[list[str]]): Commands other than show, in order.
         running (set[str]): Services reported as active.
         fail (str | None): Command that fails once.
+        interrupt (bool): Whether that failure is Ctrl-C instead of a systemctl error.
         rejected (str | None): Quadlet that Podman refuses to generate.
     """
 
@@ -32,6 +33,7 @@ class FakeSystemd:
         self.calls: list[list[str]] = []
         self.running: set[str] = set()
         self.fail: str | None = None
+        self.interrupt = False
         self.rejected: str | None = None
 
     def __call__(self, arguments: Sequence[str]) -> str:
@@ -45,12 +47,15 @@ class FakeSystemd:
 
         Raises:
             RegistrationError: The command is set to fail.
+            KeyboardInterrupt: The command is set to be interrupted.
         """
         command, *rest = arguments
         if command != "show":
             self.calls.append(list(arguments))
             if command == self.fail:
                 self.fail = None
+                if self.interrupt:
+                    raise KeyboardInterrupt
                 message = f"{command} failed"
                 raise RegistrationError(message)
             return ""
@@ -193,6 +198,44 @@ def test_failure_restores_files_and_running_services(
 
     assert _files(registrar.directory) == OLD
     assert systemd.calls[-2:] == [["daemon-reload"], ["start", "--no-block", "lychd-soulstone-qwen.service"]]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("command", ["stop", "daemon-reload"])
+def test_ctrl_c_restores_files_and_running_services(tmp_path: Path, systemd: FakeSystemd, command: str) -> None:
+    """Bring everything back if the operator interrupts a slow stop or reload.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+        command (str): Command running when Ctrl-C arrives.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    systemd.running = {"lychd-soulstone-qwen.service"}
+    systemd.fail, systemd.interrupt = command, True
+
+    with pytest.raises(RegistrationError, match=r"Interrupted\. The previous services are back"):
+        registrar.apply(NEW, force_stop=True)
+
+    assert _files(registrar.directory) == OLD
+    assert systemd.calls[-1] == ["start", "--no-block", "lychd-soulstone-qwen.service"]
+
+
+@pytest.mark.unit
+def test_removed_services_leave_no_failed_entry(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Clear the failed state of a service that crashed before its rune was deleted.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager, which reports the service as not running.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply({"lychd-soulstone-crash.container": "x"}, force_stop=False)
+
+    registrar.apply({}, force_stop=False)
+
+    assert systemd.calls[-1] == ["reset-failed", "lychd-soulstone-crash.service"]
 
 
 @pytest.mark.unit
