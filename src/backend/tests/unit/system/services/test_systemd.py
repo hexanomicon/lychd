@@ -1,0 +1,255 @@
+"""Verify that registration swaps Quadlets together and recovers from systemd failures."""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from lychd.system.services.registration import Change, RegistrationError, ServicesRunningError
+from lychd.system.services.systemd import SystemdRegistrar
+
+OLD = {"lychd.network": "n", "lychd-vessel.container": "v1", "lychd-soulstone-qwen.container": "q"}
+NEW = {"lychd.network": "n", "lychd-vessel.container": "v2", "lychd-postgres.container": "p"}
+
+
+class FakeSystemd:
+    """Answer systemctl calls from the files on disk and record the changes requested.
+
+    Attributes:
+        calls (list[list[str]]): Commands other than show, in order.
+        running (set[str]): Services reported as active.
+        fail (str | None): Command that fails once.
+        rejected (str | None): Quadlet that Podman refuses to generate.
+    """
+
+    def __init__(self, config_home: Path) -> None:
+        """Start with nothing running.
+
+        Args:
+            config_home (Path): Configuration home that holds the Quadlets.
+        """
+        self.directory = config_home / "containers" / "systemd" / "lychd"
+        self.calls: list[list[str]] = []
+        self.running: set[str] = set()
+        self.fail: str | None = None
+        self.rejected: str | None = None
+
+    def __call__(self, arguments: Sequence[str]) -> str:
+        """Run one fake command.
+
+        Args:
+            arguments (Sequence[str]): systemctl arguments.
+
+        Returns:
+            str: The requested property, or nothing.
+
+        Raises:
+            RegistrationError: The command is set to fail.
+        """
+        command, *rest = arguments
+        if command != "show":
+            self.calls.append(list(arguments))
+            if command == self.fail:
+                self.fail = None
+                message = f"{command} failed"
+                raise RegistrationError(message)
+            return ""
+        service = rest[-1].removesuffix(".service")
+        if "ActiveState" in rest[0]:
+            return "active\n" if rest[-1] in self.running else "inactive\n"
+        stem = service.removesuffix("-network")
+        path = self.directory / (f"{stem}.network" if stem != service else f"{service}.container")
+        return f"{path.resolve()}\n" if path.is_file() and path.name != self.rejected else "\n"
+
+
+@pytest.fixture
+def systemd(tmp_path: Path) -> FakeSystemd:
+    """Provide a fake user manager.
+
+    Args:
+        tmp_path (Path): Configuration home.
+
+    Returns:
+        FakeSystemd: Manager without services.
+    """
+    return FakeSystemd(tmp_path)
+
+
+def _files(directory: Path) -> dict[str, str]:
+    """Read the registered Quadlets.
+
+    Args:
+        directory (Path): Managed directory, which may not exist.
+
+    Returns:
+        dict[str, str]: Visible files by name.
+    """
+    return {path.name: path.read_text() for path in directory.glob("[!.]*")}
+
+
+@pytest.mark.unit
+def test_plan_changes_nothing(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Classify every file without touching the disk or services.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    systemd.calls.clear()
+
+    plan = registrar.plan(NEW)
+
+    assert {item.service: item.change for item in plan} == {
+        "lychd-network.service": Change.PRESENT,
+        "lychd-postgres.service": Change.CREATED,
+        "lychd-soulstone-qwen.service": Change.REMOVED,
+        "lychd-vessel.service": Change.CHANGED,
+    }
+    assert systemd.calls == []
+    assert _files(registrar.directory) == OLD
+
+
+@pytest.mark.unit
+def test_running_services_block_a_change(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Refuse before touching anything, even if the running service's own definition stays the same.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    systemd.calls.clear()
+    systemd.running = {"lychd-network.service", "lychd-vessel.service"}
+
+    with pytest.raises(ServicesRunningError) as caught:
+        registrar.apply(OLD | {"lychd-postgres.container": "p"}, force_stop=False)
+
+    assert caught.value.services == ["lychd-vessel.service"]
+    assert systemd.calls == []
+    assert _files(registrar.directory) == OLD
+
+
+@pytest.mark.unit
+def test_a_leftover_network_does_not_block_a_change(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Accept the state after every container stopped, when systemd still reports the network as active.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    systemd.running = {"lychd-network.service"}
+
+    registrar.apply(NEW, force_stop=False)
+
+    assert _files(registrar.directory) == NEW
+
+
+@pytest.mark.unit
+def test_force_stop_stops_everything_before_the_swap(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Stop running services, then reload, and start none of them. Leave no staging files behind.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    systemd.calls.clear()
+    systemd.running = {"lychd-soulstone-qwen.service", "lychd-vessel.service"}
+
+    registrar.apply(NEW, force_stop=True)
+
+    stopped = ["lychd-soulstone-qwen.service", "lychd-vessel.service"]
+    assert systemd.calls == [["stop", *stopped], ["daemon-reload"], ["reset-failed", *stopped]]
+    assert _files(registrar.directory) == NEW
+    assert [path.name for path in (tmp_path / "containers").iterdir()] == ["systemd"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("fail", "rejected"), [("daemon-reload", None), (None, "lychd-postgres.container")])
+def test_failure_restores_files_and_running_services(
+    tmp_path: Path, systemd: FakeSystemd, fail: str | None, rejected: str | None
+) -> None:
+    """Return to the old set if the reload fails or Podman silently skips a file.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+        fail (str | None): Command that fails once.
+        rejected (str | None): Quadlet that never becomes a service.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    systemd.running = {"lychd-soulstone-qwen.service"}
+    systemd.fail, systemd.rejected = fail, rejected
+
+    with pytest.raises(RegistrationError, match="The previous services are back"):
+        registrar.apply(NEW, force_stop=True)
+
+    assert _files(registrar.directory) == OLD
+    assert systemd.calls[-2:] == [["daemon-reload"], ["start", "--no-block", "lychd-soulstone-qwen.service"]]
+
+
+@pytest.mark.unit
+def test_failed_first_registration_leaves_no_directory(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Undo a first registration completely.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    systemd.fail = "daemon-reload"
+
+    with pytest.raises(RegistrationError):
+        registrar.apply(NEW, force_stop=True)
+
+    assert not registrar.directory.exists()
+
+
+@pytest.mark.unit
+def test_empty_set_removes_everything_and_stops_the_network_last(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Remove only the managed directory.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    other = registrar.search_dir / "mine.container"
+    other.write_text("keep")
+    systemd.calls.clear()
+    systemd.running = {"lychd-network.service", "lychd-vessel.service"}
+
+    registrar.apply({}, force_stop=True)
+
+    assert systemd.calls[0] == ["stop", "lychd-vessel.service", "lychd-network.service"]
+    assert list(registrar.search_dir.iterdir()) == [other]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("location", ["lychd/mine.container", "lychd-vessel.container", "other/lychd-vessel.container"])
+def test_operator_files_block_registration(tmp_path: Path, systemd: FakeSystemd, location: str) -> None:
+    """Refuse an unowned directory, and a same-named file that Podman could pick instead.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+        location (str): Operator's file under the search directory.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    mine = registrar.search_dir / location
+    mine.parent.mkdir(parents=True)
+    mine.write_text("keep")
+
+    with pytest.raises(FileExistsError):
+        registrar.apply(NEW, force_stop=True)
+
+    assert mine.read_text() == "keep"
+    assert systemd.calls == []

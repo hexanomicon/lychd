@@ -10,7 +10,7 @@ MARKER: Final = ".lychd-generated"
 """File that marks a directory as owned by lychd bind. Only a marked directory is ever replaced."""
 
 
-def replace_directory(target: Path, files: Mapping[str, str]) -> list[Path]:
+def replace_directory(target: Path, files: Mapping[str, str], staging: Path) -> None:
     """Write files into a fresh directory, then swap it in place of the target.
 
     Files left over from an earlier run, such as a deleted rune's container, disappear with the old
@@ -20,9 +20,8 @@ def replace_directory(target: Path, files: Mapping[str, str]) -> list[Path]:
     Args:
         target (Path): Directory to create or replace. Missing parents are created.
         files (Mapping[str, str]): UTF-8 file contents keyed by plain file name.
-
-    Returns:
-        list[Path]: Paths of the written files under the target, in name order.
+        staging (Path): Existing or new directory on the same filesystem for temporary copies. It must
+            lie outside any directory a service manager searches, because Podman also reads hidden ones.
 
     Raises:
         FileExistsError: The target exists but is not a directory, or is a non-empty directory
@@ -31,23 +30,21 @@ def replace_directory(target: Path, files: Mapping[str, str]) -> list[Path]:
         OSError: A directory or file cannot be created, written or renamed.
     """
     _check_names(files)
-    if target.exists() and not _owned(target):
-        message = f"{target} exists and was not created by lychd bind. Choose an empty or new directory."
-        raise FileExistsError(message)
+    check_owned(target)
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    staged = Path(mkdtemp(dir=target.parent, prefix=f".{target.name}.new-"))
+    staging.mkdir(parents=True, exist_ok=True)
+    staged = Path(mkdtemp(dir=staging, prefix=f".{target.name}.new-"))
     try:
         (staged / MARKER).write_text("", encoding="utf-8")
         for name, text in files.items():
             (staged / name).write_text(text, encoding="utf-8")
-        retired = _swap(staged, target)
+        retired = _swap(staged, target, staging)
     except BaseException:
         shutil.rmtree(staged, ignore_errors=True)
         raise
     if retired is not None:
         shutil.rmtree(retired, ignore_errors=True)
-    return [target / name for name in sorted(files)]
 
 
 def _check_names(files: Mapping[str, str]) -> None:
@@ -65,12 +62,13 @@ def _check_names(files: Mapping[str, str]) -> None:
             raise ValueError(message)
 
 
-def _swap(staged: Path, target: Path) -> Path | None:
+def _swap(staged: Path, target: Path, staging: Path) -> Path | None:
     """Move the target aside and the staged directory into its place.
 
     Args:
-        staged (Path): Complete new directory beside the target.
+        staged (Path): Complete new directory.
         target (Path): Directory to replace, which may not exist.
+        staging (Path): Directory that temporarily receives the previous target.
 
     Returns:
         Path | None: Directory now holding the previous target, for the caller to delete, or None
@@ -82,7 +80,7 @@ def _swap(staged: Path, target: Path) -> Path | None:
     if not target.exists():
         staged.replace(target)
         return None
-    retired = Path(mkdtemp(dir=target.parent, prefix=f".{target.name}.old-"))
+    retired = Path(mkdtemp(dir=staging, prefix=f".{target.name}.old-"))
     target.replace(retired / target.name)
     try:
         staged.replace(target)
@@ -93,13 +91,16 @@ def _swap(staged: Path, target: Path) -> Path | None:
     return retired
 
 
-def _owned(target: Path) -> bool:
-    """Check whether a path may be replaced.
+def check_owned(target: Path) -> None:
+    """Refuse a path that lychd bind may not replace or remove.
 
     Args:
-        target (Path): Existing path.
+        target (Path): Path that is absent, empty, or holds an earlier generated set.
 
-    Returns:
-        bool: True for an empty directory or one containing the marker file.
+    Raises:
+        FileExistsError: The path is not a directory, or holds files without the marker.
     """
-    return target.is_dir() and ((target / MARKER).is_file() or not any(target.iterdir()))
+    if not target.exists() or (target.is_dir() and ((target / MARKER).is_file() or not any(target.iterdir()))):
+        return
+    message = f"{target} exists and was not created by lychd bind. Move it away, then run bind again."
+    raise FileExistsError(message)

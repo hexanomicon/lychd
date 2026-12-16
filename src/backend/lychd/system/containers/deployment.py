@@ -4,19 +4,18 @@ build_deployment is the entry point. It adds Vessel when server.container is set
 server.database.managed is set, and one container per Soulstone rune that names an image.
 """
 
-from collections import defaultdict
-from pathlib import PurePosixPath
+from pathlib import Path
 from typing import Final
 
 from lychd.config.codex import Codex
-from lychd.config.constants import APP_NAME
+from lychd.config.constants import APP_NAME, POSTGRES_ALIAS, VESSEL_ALIAS
 from lychd.config.db import DatabaseSettings
 from lychd.config.runes.animation import SoulstoneConfig
 from lychd.config.settings import SettingsDocument
+from lychd.system.constants import PATH_POSTGRES_DATA_DIR
 from lychd.system.containers.definitions import (
     ContainerService,
     Deployment,
-    DeploymentError,
     Mount,
     PublishedPort,
     SecretEnv,
@@ -26,15 +25,17 @@ from lychd.system.paths import SystemPaths
 NETWORK: Final = APP_NAME
 VESSEL_ID: Final = f"{APP_NAME}-vessel"
 POSTGRES_ID: Final = f"{APP_NAME}-postgres"
-POSTGRES_VOLUME: Final = f"{APP_NAME}-pgdata"
-POSTGRES_ALIAS: Final = "postgres"
 POSTGRES_PORT: Final = 5432
 # PostgreSQL 18 and later images keep version-specific data directories under this path.
 POSTGRES_DATA: Final = "/var/lib/postgresql"
+# The postgres user in the official PostgreSQL images. Mapping the operator to it keeps the
+# database files owned by the operator on the host, where install, snapshots and uninstall see them.
+POSTGRES_UID: Final = 999
 # Vessel resolves the Codex from XDG_CONFIG_HOME, so the host Codex is mounted at <this>/lychd.
 CONTAINER_CONFIG_HOME: Final = "/config"
 # Inside its own network namespace, a container must listen on its interface to be reachable.
 CONTAINER_LISTEN_HOST: Final = "0.0.0.0"  # noqa: S104
+MODELS_TARGET: Final = "/models"
 LOOPBACK_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
@@ -59,20 +60,17 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
 
     Returns:
         Deployment: The services in start order, with notes for the operator.
-
-    Raises:
-        DeploymentError: A mount cannot be parsed, or two services publish the same host port.
     """
-    problems: list[str] = []
     notes: list[str] = []
     services: list[ContainerService] = []
-    volumes: list[str] = []
     settings = codex.settings
     database = settings.server.database
 
     if database.managed:
-        services.append(_postgres(database))
-        volumes.append(POSTGRES_VOLUME)
+        data_dir = paths.data / PATH_POSTGRES_DATA_DIR
+        services.append(_postgres(database, data_dir))
+        if not data_dir.is_dir():
+            notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
     if settings.server.container:
         services.append(_vessel(settings, paths))
         if database.managed and database.host in LOOPBACK_HOSTS:
@@ -81,45 +79,42 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
                 f"Set host = {POSTGRES_ALIAS!r} and port = {POSTGRES_PORT} to reach managed PostgreSQL."
             )
 
-    default_mounts = settings.lychd.default_soulstone_mounts
-    for source, rune in codex.runes.items():
-        if not isinstance(rune, SoulstoneConfig):
-            continue
+    for rune in codex.runes_of(SoulstoneConfig):
+        # Reactor runs a Soulstone without an image natively.
         if rune.image is None:
-            notes.append(f"{source}: no image, so the Soulstone runs natively and gets no container.")
             continue
-        mounts = _parse_mounts(rune.mounts if rune.mounts is not None else default_mounts, source, problems)
-        services.append(_soulstone(rune, rune.image, mounts))
+        services.append(_soulstone(rune, rune.image, _mounts(rune, settings.lychd.models_dir)))
 
     notes.extend(
         f"{service.id}: image {service.image} is not pinned by digest (@sha256:...)."
         for service in services
         if "@sha256:" not in service.image
     )
-    problems.extend(_port_conflicts(services))
-    if problems:
-        raise DeploymentError(problems)
-    return Deployment(NETWORK, tuple(volumes), tuple(services), tuple(notes))
+    return Deployment(NETWORK, (), tuple(services), tuple(notes))
 
 
-def _postgres(database: DatabaseSettings) -> ContainerService:
+def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
     """Describe the managed PostgreSQL container.
 
     Args:
         database (DatabaseSettings): Image, role, database name, password secret and host port.
+        data_dir (Path): Host folder for the cluster, shared with a native PostgreSQL.
 
     Returns:
-        ContainerService: PostgreSQL on its own volume, published on host loopback.
+        ContainerService: PostgreSQL on the host data folder, published on host loopback.
     """
     return ContainerService(
         id=POSTGRES_ID,
         description="LychD PostgreSQL",
         image=database.image,
         ports=(PublishedPort(database.port, POSTGRES_PORT),),
-        mounts=(Mount(POSTGRES_VOLUME, POSTGRES_DATA),),
+        # Z gives the folder a private SELinux label; without SELinux it has no effect.
+        mounts=(Mount(str(data_dir), POSTGRES_DATA, ("Z",)),),
         secrets=(SecretEnv(database.password_secret, "POSTGRES_PASSWORD"),),
         environment={"POSTGRES_USER": database.user, "POSTGRES_DB": database.database},
         aliases=(POSTGRES_ALIAS,),
+        keep_user=True,
+        container_user=POSTGRES_UID,
     )
 
 
@@ -141,7 +136,8 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     mounts.extend(Mount(str(path), str(path), ("ro",)) for path in settings.lychd.library_sources)
     mounts.extend(Mount(str(path), str(path)) for path in settings.lychd.work_sources)
     secrets = [SecretEnv(server.web.secret_key_secret, "SERVER__WEB__SECRET_KEY")]
-    if server.database.managed:
+    # A URL carries its own credentials; otherwise the password stays out of the Codex in a secret.
+    if server.database.uses_connection_fields:
         secrets.append(SecretEnv(server.database.password_secret, "SERVER__DATABASE__PASSWORD"))
     return ContainerService(
         id=VESSEL_ID,
@@ -156,18 +152,18 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
             "LITESTAR_HOST": CONTAINER_LISTEN_HOST,
             "LITESTAR_PORT": str(server.port),
         },
-        aliases=("vessel",),
+        aliases=(VESSEL_ALIAS,),
         keep_user=True,
     )
 
 
-def _soulstone(rune: SoulstoneConfig, image: str, mounts: list[Mount]) -> ContainerService:
+def _soulstone(rune: SoulstoneConfig, image: str, mounts: tuple[Mount, ...]) -> ContainerService:
     """Describe one Soulstone's container.
 
     Args:
         rune (SoulstoneConfig): The Soulstone's rune.
         image (str): The rune's image, checked to be set.
-        mounts (list[Mount]): Parsed mounts from the rune or the defaults.
+        mounts (tuple[Mount, ...]): Parsed mounts from the rune or the defaults.
 
     Returns:
         ContainerService: The runtime, reachable on the network by the Soulstone's name.
@@ -179,7 +175,7 @@ def _soulstone(rune: SoulstoneConfig, image: str, mounts: list[Mount]) -> Contai
         image=image,
         args=tuple(rune.args),
         ports=ports,
-        mounts=tuple(mounts),
+        mounts=mounts,
         devices=tuple(rune.devices),
         aliases=(rune.name,),
         # keep-id breaks NVIDIA CDI device mounts in crun, and Soulstones only read their mounts.
@@ -187,46 +183,20 @@ def _soulstone(rune: SoulstoneConfig, image: str, mounts: list[Mount]) -> Contai
     )
 
 
-def _parse_mounts(specs: list[str], source: str, problems: list[str]) -> list[Mount]:
-    """Parse host:container[:options] mount specifications.
+def _mounts(rune: SoulstoneConfig, models_dir: Path) -> tuple[Mount, ...]:
+    """Split a Soulstone's validated mounts, or mount the models directory by default.
 
     Args:
-        specs (list[str]): Specifications from a rune or lychd.toml.
-        source (str): File the specifications came from, for messages.
-        problems (list[str]): Receives a message for each invalid specification.
+        rune (SoulstoneConfig): Rune whose mounts are host:container[:options] with absolute paths.
+        models_dir (Path): Configured host directory of model files.
 
     Returns:
-        list[Mount]: The valid mounts, in order.
+        tuple[Mount, ...]: Mounts in rune order.
     """
-    mounts: list[Mount] = []
-    for spec in specs:
-        host, _, rest = spec.partition(":")
-        target, _, options = rest.partition(":")
-        if not host or not target or ":" in options:
-            problems.append(f"{source}: mount {spec!r} is not host:container[:options]")
-        elif not PurePosixPath(host).is_absolute() or not PurePosixPath(target).is_absolute():
-            problems.append(f"{source}: mount {spec!r} needs absolute host and container paths")
-        else:
-            mounts.append(Mount(host, target, tuple(options.split(",")) if options else ()))
-    return mounts
-
-
-def _port_conflicts(services: list[ContainerService]) -> list[str]:
-    """Find host ports published by more than one service.
-
-    Settings and runes already reserve their own ports. This also covers the managed PostgreSQL
-    port, which an external database does not reserve.
-
-    Args:
-        services (list[ContainerService]): Services to check.
-
-    Returns:
-        list[str]: One message per contested host address and port.
-    """
-    owners: defaultdict[tuple[str, int], list[str]] = defaultdict(list)
-    for service in services:
-        for port in service.ports:
-            owners[port.host_ip, port.host_port].append(service.id)
-    return [
-        f"Host port {ip}:{port} is published by {', '.join(ids)}" for (ip, port), ids in owners.items() if len(ids) > 1
-    ]
+    if rune.mounts is None:
+        # Quadlet uses forward slashes, even for a POSIX-style path loaded on Windows.
+        return (Mount(models_dir.as_posix(), MODELS_TARGET, ("ro",)),)
+    parts = (spec.split(":") for spec in rune.mounts)
+    return tuple(
+        Mount(host, target, tuple(options[0].split(",")) if options else ()) for host, target, *options in parts
+    )

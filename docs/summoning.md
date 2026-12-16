@@ -13,19 +13,15 @@ description: Detailed recipe how to install and init the lich.
 
 ## Binding the Runes
 
-After editing `lychd.toml` or a Rune, the Magus generates the service definitions for the managed containers. [Runes](sepulcher/extensions/runes.md#binding) describes what bind generates.
+After editing `lychd.toml` or a Rune, the Magus registers the managed containers as services. [Runes](sepulcher/extensions/runes.md#binding) describes what bind generates and how it recovers from a failure.
 
 ```sh
-lychd config-path   # locate lychd.toml; the runes/ directory sits beside it
-lychd bind          # validate everything, then write the Quadlets
+lychd config-path      # locate lychd.toml; the runes/ directory sits beside it
+lychd bind --dry-run   # validate everything and show the plan
+lychd bind             # register the services with the systemd user manager
+lychd unbind           # stop and unregister them again
 ```
 
-By default, bind replaces `assembly/quadlet/` under the [cache directory](covenants/13-layout.md#user-directories), such as `~/.cache/lychd/assembly/quadlet/` on Linux. `--output DIR` selects another directory. Bind replaces only an empty directory or one it created earlier, so pointing it at a directory of hand-written units fails without changing anything.
+Bind runs as the regular user and starts nothing. It refuses to run while LychD services are running. `lychd bind --force-stop` stops them first. On Linux, it replaces only `~/.config/containers/systemd/lychd/`. To inspect the units Podman generates, run `systemctl --user cat lychd-vessel.service`.
 
-To check the generated units without installing them, run Podman's generator in dry-run mode. Its path depends on the distribution, such as `/usr/libexec/podman/quadlet` on Fedora:
-
-```sh
-QUADLET_UNIT_DIRS=~/.cache/lychd/assembly/quadlet /usr/lib/podman/quadlet -dryrun -user
-```
-
-On a failure, bind prints `Nothing was generated.` followed by every problem, each naming the file and setting. The previous output stays in place. After fixing the files, the Magus runs bind again.
+If the configuration is invalid, bind prints `Nothing was changed.` followed by every problem, each naming the file and setting. The registered services stay as they were. After fixing the files, the Magus runs bind again.

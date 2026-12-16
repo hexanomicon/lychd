@@ -1,6 +1,8 @@
 nav:
   - Overview: index.md
   - Differences: platform-differences.md
+  - Setups: setups.md
+  - Startup: startup.md
   - Linux: linux
   - macOS: macos
   - Windows: windows

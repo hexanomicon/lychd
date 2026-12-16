@@ -45,6 +45,20 @@ def test_files_for_network_volume_and_container() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(("container_user", "expected"), [(None, "keep-id"), (999, "keep-id:uid=999,gid=999")])
+def test_kept_user_maps_to_the_requested_ids(container_user: int | None, expected: str) -> None:
+    """Keep the operator's own IDs, or map the operator to a fixed user inside the container.
+
+    Args:
+        container_user (int | None): User and group ID inside the container, or None.
+        expected (str): The UserNS value Quadlet receives.
+    """
+    service = ContainerService(id="s", description="s", image="i", keep_user=True, container_user=container_user)
+
+    assert f"UserNS={expected}\n" in _render(service)["s.container"]
+
+
+@pytest.mark.unit
 def test_arguments_and_environment_are_escaped() -> None:
     """Quote words with spaces or quotes, and escape % and $ so systemd passes them literally."""
     service = ContainerService(

@@ -49,9 +49,29 @@ class DatabaseSettings(BaseModel):
     )
     password_secret: str = Field(
         default="lychd_db_password",
-        description="Name of the Podman secret holding the managed PostgreSQL password.",
+        description=(
+            "Name of the Podman secret holding the PostgreSQL password. lychd bind hands it to managed "
+            "PostgreSQL and to containerized Vessel unless url is set."
+        ),
     )
     password: str | None = Field(default=None, min_length=1, exclude=True, repr=False)
+
+    @property
+    def uses_connection_fields(self) -> bool:
+        """Whether PostgreSQL is enabled and reached through host, port, user, database and password.
+
+        Returns:
+            bool: False for the memory profile, when url is set, or when nothing enables PostgreSQL.
+        """
+        if self.profile == "memory" or self.url is not None:
+            return False
+        # Explicit connection settings opt into PostgreSQL even when the profile is omitted.
+        return (
+            self.profile == "postgres"
+            or self.managed
+            or self.password is not None
+            or bool(self.model_fields_set.intersection({"host", "port", "user", "database"}))
+        )
 
     echo: bool = Field(default=False, description="Log SQL statements through SQLAlchemy.")
     echo_pool: bool | Literal["debug"] = Field(
@@ -93,14 +113,9 @@ def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig |
     # --8<-- [end:database-config-docstring]
     if settings.profile == "memory":
         return None
-    # Explicit connection settings opt into PostgreSQL even when the profile is omitted.
     if settings.url is not None:
         url = _asyncpg_url(settings.url)
-    elif (
-        settings.profile == "postgres"
-        or settings.password is not None
-        or settings.model_fields_set.intersection({"host", "port", "user", "database"})
-    ):
+    elif settings.uses_connection_fields:
         from sqlalchemy.engine import URL
 
         url = URL.create(

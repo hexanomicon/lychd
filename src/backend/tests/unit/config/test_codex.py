@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from lychd.config.codex import CodexError, load_codex
+from lychd.config.codex import CodexError, load_codex, read_codex
 from lychd.config.runes.animation import PortalConfig, SoulstoneConfig
 
-SOULSTONES = Path("runes/animator/soulstones")
-PORTALS = Path("runes/animator/portals")
+SOULSTONES = Path("runes/animators/soulstones")
+PORTALS = Path("runes/animators/portals")
 
 
 def _write(root: Path, relative: Path | str, text: str) -> None:
@@ -51,7 +51,7 @@ def test_runes_load_by_directory(tmp_path: Path) -> None:
     codex = load_codex(tmp_path)
 
     assert codex.settings.server.port == 7200
-    assert list(codex.runes) == ["runes/animator/portals/openai.toml", "runes/animator/soulstones/qwen.toml"]
+    assert list(codex.runes) == ["runes/animators/portals/openai.toml", "runes/animators/soulstones/qwen.toml"]
     assert [rune.name for rune in codex.runes_of(SoulstoneConfig)] == ["qwen"]
     assert [rune.name for rune in codex.runes_of(PortalConfig)] == ["openai"]
 
@@ -74,8 +74,8 @@ def test_every_problem_is_reported_together(tmp_path: Path) -> None:
     problems = caught.value.problems
     assert len(problems) == 4
     assert problems[0].startswith("lychd.toml: invalid TOML")
-    assert any(problem.startswith("runes/animator/soulstones/bad-name.toml: name:") for problem in problems)
-    assert any(problem.startswith("runes/animator/soulstones/extra.toml: unknown:") for problem in problems)
+    assert any(problem.startswith("runes/animators/soulstones/bad-name.toml: name:") for problem in problems)
+    assert any(problem.startswith("runes/animators/soulstones/extra.toml: unknown:") for problem in problems)
     assert any(problem.startswith("runes/stray.toml: not in a rune directory") for problem in problems)
 
 
@@ -93,9 +93,9 @@ def test_reservations_are_checked_across_files(tmp_path: Path) -> None:
         load_codex(tmp_path)
 
     message = str(caught.value)
-    assert "host-tcp-port reservation at lychd.toml.server.port, runes/animator/soulstones/a.toml.port" in message
+    assert "Host port 7134 is used by lychd.toml: server.port, runes/animators/soulstones/a.toml: port" in message
     assert (
-        "animator-name reservation at runes/animator/portals/b.toml.name, runes/animator/soulstones/a.toml.name"
+        "animator-name reservation at runes/animators/portals/b.toml.name, runes/animators/soulstones/a.toml.name"
         in message
     )
 
@@ -111,3 +111,114 @@ def test_environment_overrides_are_ignored(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setenv("SERVER__PORT", "9999")
 
     assert load_codex(tmp_path).settings.server.port == 7134
+
+
+@pytest.mark.unit
+def test_collisions_are_reported_beside_invalid_files(tmp_path: Path) -> None:
+    """Check the valid files against each other even when lychd.toml and another rune are invalid.
+
+    Args:
+        tmp_path (Path): Codex directory.
+    """
+    _write(tmp_path, "lychd.toml", "[server]\nport = 0\n")
+    _write(tmp_path, SOULSTONES / "a.toml", 'name = "a"\nport = 7134\n')
+    _write(tmp_path, SOULSTONES / "b.toml", 'name = "b"\nport = 7134\n')
+    _write(tmp_path, SOULSTONES / "c.toml", 'name = "Not Valid"\n')
+
+    _, problems = read_codex(tmp_path)
+
+    assert len(problems) == 3
+    # The invalid lychd.toml contributes no default port.
+    ports = "runes/animators/soulstones/a.toml: port, runes/animators/soulstones/b.toml: port"
+    assert f"Host port 7134 is used by {ports}" in problems
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("settings", "conflict"),
+    [
+        ("[server.database]\nmanaged = true\nport = 8100\n", True),
+        ('[server.database]\nhost = "db.example"\nport = 8100\n', False),
+        ("[vite]\nport = 8100\ndev_mode = true\n", True),
+        ("[vite]\nport = 8100\n", False),
+    ],
+    ids=["managed-database", "external-database", "vite-development", "vite-off"],
+)
+def test_only_host_listeners_reserve_ports(tmp_path: Path, settings: str, conflict: bool) -> None:  # noqa: FBT001
+    """Compare a Soulstone's port with the ports this host really opens.
+
+    Args:
+        tmp_path (Path): Codex directory.
+        settings (str): lychd.toml contents that mention port 8100.
+        conflict (bool): Whether that port is a listener on this host.
+    """
+    _write(tmp_path, "lychd.toml", settings)
+    _write(tmp_path, SOULSTONES / "a.toml", 'name = "a"\nport = 8100\ncontainer_port = 7134\n')
+
+    _, problems = read_codex(tmp_path)
+
+    assert bool(problems) is conflict
+
+
+@pytest.mark.unit
+def test_child_rune_overrides_its_parent(tmp_path: Path) -> None:
+    """Inherit every setting but the name, at any depth, and use the schema of the rune directory.
+
+    Args:
+        tmp_path (Path): Codex directory.
+    """
+    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nruntime = "llama.cpp"\nport = 8100\nargs = ["a"]\n')
+    _write(tmp_path, SOULSTONES / "qwen/long.toml", 'name = "qwen-long"\nport = 8101\nargs = ["b"]\n')
+    _write(tmp_path, SOULSTONES / "qwen/long/gpu.toml", 'name = "qwen-gpu"\nport = 8102\n')
+
+    codex = load_codex(tmp_path)
+
+    runes = [(rune.name, rune.runtime, rune.port, rune.args) for rune in codex.runes_of(SoulstoneConfig)]
+    assert sorted(runes) == [
+        ("qwen", "llama.cpp", 8100, ["a"]),
+        ("qwen-gpu", "llama.cpp", 8102, ["b"]),
+        ("qwen-long", "llama.cpp", 8101, ["b"]),
+    ]
+
+
+@pytest.mark.unit
+def test_child_rune_problems_name_the_child(tmp_path: Path) -> None:
+    """Report a missing parent, an unreadable parent, a missing name and an inherited port.
+
+    Args:
+        tmp_path (Path): Codex directory.
+    """
+    _write(tmp_path, SOULSTONES / "orphan/a.toml", 'name = "a"\n')
+    _write(tmp_path, SOULSTONES / "broken.toml", "name = \n")
+    _write(tmp_path, SOULSTONES / "broken/b.toml", 'name = "b"\n')
+    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nport = 8100\n')
+    _write(tmp_path, SOULSTONES / "qwen/c.toml", "port = 8101\n")
+    _write(tmp_path, SOULSTONES / "qwen/d.toml", 'name = "d"\n')
+
+    _, problems = read_codex(tmp_path)
+
+    text = "\n".join(problems)
+    assert len(problems) == 5
+    assert "orphan/a.toml: its parent rune runes/animators/soulstones/orphan.toml does not exist" in text
+    assert "broken/b.toml: not checked, because its parent rune cannot be read" in text
+    assert "qwen/c.toml: name: Field required" in text
+    assert "Host port 8100 is used by" in text
+
+
+@pytest.mark.unit
+def test_every_owner_of_each_contested_port_is_named(tmp_path: Path) -> None:
+    """Include the default server port and every rune sharing either listener.
+
+    Args:
+        tmp_path (Path): Codex directory.
+    """
+    for name, port in {"alpha": 7134, "beta": 8123, "gamma": 7134, "delta": 8123, "unused": 8124}.items():
+        _write(tmp_path, SOULSTONES / f"{name}.toml", f'name = "{name}"\nport = {port}\n')
+
+    _, problems = read_codex(tmp_path)
+
+    prefix = "runes/animators/soulstones/"
+    assert problems == [
+        f"Host port 7134 is used by lychd.toml: server.port, {prefix}alpha.toml: port, {prefix}gamma.toml: port",
+        f"Host port 8123 is used by {prefix}beta.toml: port, {prefix}delta.toml: port",
+    ]

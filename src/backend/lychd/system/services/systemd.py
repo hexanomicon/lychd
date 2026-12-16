@@ -1,0 +1,264 @@
+"""Register rootless Podman Quadlets with the operator's systemd user manager.
+
+SystemdRegistrar owns the lychd/ subdirectory of Podman's search path and nothing outside it. Podman
+searches subdirectories since 4.7, and the generated NetworkAlias key needs 5.2.
+"""
+
+import shutil
+import subprocess
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
+from pathlib import Path
+from typing import override
+
+from lychd.config.constants import APP_NAME
+from lychd.system.containers.output import check_owned, replace_directory
+from lychd.system.linux.constants import QUADLET_SEARCH_DIR
+from lychd.system.services.registration import (
+    Change,
+    Registration,
+    RegistrationError,
+    ServiceRegistrar,
+    ServicesRunningError,
+)
+
+
+def systemctl(arguments: Sequence[str]) -> str:
+    """Run systemctl for the current user's service manager.
+
+    Args:
+        arguments (Sequence[str]): Command and its operands, such as `["daemon-reload"]`.
+
+    Returns:
+        str: Standard output.
+
+    Raises:
+        RegistrationError: systemctl is missing or reports a failure.
+    """
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed program, and names come from generated files
+            ["systemctl", "--user", *arguments],  # noqa: S607 - its location differs between distributions
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except OSError as error:
+        message = f"systemctl cannot run: {error.strerror or error}"
+        raise RegistrationError(message) from None
+    except subprocess.CalledProcessError as error:
+        message = f"systemctl --user {' '.join(arguments)} failed: {str(error.stderr).strip()}"
+        raise RegistrationError(message) from None
+    return result.stdout
+
+
+def service_name(file_name: str) -> str:
+    """Derive the unit name Podman generates from a Quadlet file name.
+
+    Args:
+        file_name (str): Quadlet file, such as lychd-vessel.container or lychd.network.
+
+    Returns:
+        str: Unit name, such as lychd-vessel.service or lychd-network.service.
+    """
+    stem, _, kind = file_name.rpartition(".")
+    return f"{stem}.service" if kind == "container" else f"{stem}-{kind}.service"
+
+
+class SystemdRegistrar(ServiceRegistrar):
+    """Keep Podman's lychd/ search subdirectory equal to the generated Quadlets."""
+
+    def __init__(self, config_home: Path, run: Callable[[Sequence[str]], str] = systemctl) -> None:
+        """Locate the managed directory.
+
+        Args:
+            config_home (Path): The operator's XDG configuration home.
+            run (Callable[[Sequence[str]], str]): Runs one systemctl command and returns its output.
+        """
+        self.search_dir = config_home / QUADLET_SEARCH_DIR
+        self.directory = self.search_dir / APP_NAME
+        self._run = run
+
+    @override
+    def plan(self, files: Mapping[str, str]) -> list[Registration]:
+        """Compare generated Quadlets with the registered ones.
+
+        Args:
+            files (Mapping[str, str]): Quadlet contents keyed by file name.
+
+        Returns:
+            list[Registration]: Every file in either set, in name order.
+
+        Raises:
+            FileExistsError: The lychd/ directory holds files bind did not create, or another file in
+                the search path has the same name. Podman would silently use only one of them.
+            RegistrationError: The user manager cannot be reached.
+            OSError: The registered files cannot be read.
+        """
+        current = self._registered()
+        foreign = [
+            path
+            for path in sorted(self.search_dir.rglob("*"))
+            if path.name in files and self.directory not in path.parents
+        ]
+        if foreign:
+            message = f"{', '.join(map(str, foreign))} would hide a LychD service of the same name. Move it away."
+            raise FileExistsError(message)
+        plan: list[Registration] = []
+        for name in sorted(current.keys() | files.keys()):
+            if name not in files:
+                change = Change.REMOVED
+            elif name not in current:
+                change = Change.CREATED
+            else:
+                change = Change.PRESENT if current[name] == files[name] else Change.CHANGED
+            service = service_name(name)
+            running = self._show(service, "ActiveState") not in {"inactive", "failed"}
+            plan.append(Registration(self.directory / name, service, change, running))
+        return plan
+
+    @override
+    def apply(self, files: Mapping[str, str], *, force_stop: bool) -> list[Registration]:
+        """Stop every service, swap the directory, and reload the user manager.
+
+        Services stop before the swap, while systemd still knows how to stop them. After the reload,
+        each service must come from its new file. Otherwise the previous files return and the
+        stopped services start again. After a successful change they stay stopped.
+
+        Args:
+            files (Mapping[str, str]): Quadlet contents keyed by file name. Empty removes the directory.
+            force_stop (bool): Stop running services instead of refusing.
+
+        Returns:
+            list[Registration]: The plan that was applied, with the services that were running before.
+
+        Raises:
+            FileExistsError: A file bind did not create is in the way.
+            ServicesRunningError: A container is running and force_stop is False. Nothing was changed.
+            RegistrationError: A service cannot stop, or systemd did not load every Quadlet. The
+                previous files are back in place.
+            OSError: A file cannot be read, written or replaced.
+        """
+        plan = self.plan(files)
+        # The network counts as running long after its containers stop, so it never blocks a change.
+        containers = [item.service for item in plan if item.running and item.path.suffix == ".container"]
+        if containers and not force_stop:
+            raise ServicesRunningError(containers)
+        previous = self._registered()
+        stopping = [item.service for item in plan if item.running]
+        # Containers hold the network open, so it stops last.
+        stopping.sort(key=lambda service: service.endswith("-network.service"))
+        try:
+            if stopping:
+                self._run(["stop", *stopping])
+            if files != previous:
+                self._write(files)
+            self._run(["daemon-reload"])
+            self._verify(files)
+        except (OSError, RegistrationError) as error:
+            problems = self._restore(previous, stopping)
+            outcome = (
+                f" Recovery also failed: {'; '.join(problems)}" if problems else " The previous services are back."
+            )
+            message = f"{error}.{outcome}"
+            raise RegistrationError(message) from error
+        if stopping:
+            # A container killed on stop leaves a failed entry for a unit that no longer exists. systemd
+            # reports an error for services that stopped cleanly, because it has already forgotten them.
+            with suppress(RegistrationError):
+                self._run(["reset-failed", *stopping])
+        return plan
+
+    def _registered(self) -> dict[str, str]:
+        """Read the Quadlets currently in the managed directory.
+
+        Returns:
+            dict[str, str]: File contents keyed by name, without the ownership marker.
+
+        Raises:
+            FileExistsError: The directory holds files bind did not create.
+            OSError: A file cannot be read.
+        """
+        check_owned(self.directory)
+        if not self.directory.is_dir():
+            return {}
+        return {
+            path.name: path.read_text(encoding="utf-8")
+            for path in self.directory.iterdir()
+            if path.is_file() and not path.name.startswith(".")
+        }
+
+    def _write(self, files: Mapping[str, str]) -> None:
+        """Replace the managed directory, or remove it when no files remain.
+
+        Args:
+            files (Mapping[str, str]): Quadlet contents keyed by file name.
+
+        Raises:
+            FileExistsError: The directory holds files bind did not create.
+            OSError: A file cannot be written, replaced or removed.
+        """
+        if files:
+            replace_directory(self.directory, files, self.search_dir.parent)
+            return
+        check_owned(self.directory)
+        if self.directory.exists():
+            shutil.rmtree(self.directory)
+
+    def _verify(self, files: Mapping[str, str]) -> None:
+        """Check that systemd loaded every service from its file. A reload succeeds even if Podman rejects one.
+
+        Args:
+            files (Mapping[str, str]): Quadlets that must be registered.
+
+        Raises:
+            RegistrationError: Names each service that is missing or comes from another file.
+        """
+        # Podman reports the path with symbolic links resolved.
+        missing = [
+            name
+            for name in sorted(files)
+            if Path(self._show(service_name(name), "SourcePath")) != (self.directory / name).resolve()
+        ]
+        if missing:
+            message = f"systemd did not load {', '.join(missing)} from {self.directory}"
+            raise RegistrationError(message)
+
+    def _restore(self, previous: Mapping[str, str], stopped: Sequence[str]) -> list[str]:
+        """Return to the previous definitions after a failure, continuing past further errors.
+
+        Args:
+            previous (Mapping[str, str]): Quadlets registered before the change.
+            stopped (Sequence[str]): Services that were running and may have been stopped.
+
+        Returns:
+            list[str]: One message per recovery step that failed.
+        """
+        problems: list[str] = []
+        steps: list[Callable[[], object]] = [
+            lambda: self._write(previous),
+            lambda: self._run(["daemon-reload"]),
+        ]
+        if stopped:
+            # A service can take minutes to become ready; recovery only requests the start.
+            steps.append(lambda: self._run(["start", "--no-block", *stopped]))
+        for step in steps:
+            try:
+                step()
+            except (OSError, RegistrationError) as error:
+                problems.append(str(error))
+        return problems
+
+    def _show(self, service: str, name: str) -> str:
+        """Read one property of a service.
+
+        Args:
+            service (str): Unit name, which may be unknown to systemd.
+            name (str): systemd property, such as ActiveState.
+
+        Returns:
+            str: The value, empty if unset.
+
+        Raises:
+            RegistrationError: The user manager cannot be reached.
+        """
+        return self._run(["show", f"--property={name}", "--value", service]).strip()

@@ -32,11 +32,11 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
         name="qwen", image="example.org/llama@sha256:1", port=8100, args=["-m", "/m/a b", "$HOME", "5%"]
     )
     deployment = build_deployment(
-        Codex(settings, {"runes/animator/soulstones/qwen.toml": rune}),
+        Codex(settings, {"runes/animators/soulstones/qwen.toml": rune}),
         SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache"),
     )
     output = tmp_path / "quadlet"
-    replace_directory(output, QuadletWriter().render(deployment))
+    replace_directory(output, QuadletWriter().render(deployment), tmp_path)
 
     result = subprocess.run(  # noqa: S603 - fixed generator path with a dry-run flag
         [str(GENERATOR), "-dryrun", "-user"],
@@ -46,8 +46,9 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
         check=True,
     )
 
-    units = {"lychd-network", "lychd-pgdata-volume", "lychd-postgres", "lychd-vessel", "lychd-soulstone-qwen"}
+    units = {"lychd-network", "lychd-postgres", "lychd-vessel", "lychd-soulstone-qwen"}
     assert {
         line.strip("-").removesuffix(".service") for line in result.stdout.splitlines() if line.startswith("---")
     } == units
     assert '-m "/m/a\\x20b" $$HOME 5%%' in result.stdout
+    assert "--userns keep-id:uid=999,gid=999" in result.stdout

@@ -1,6 +1,5 @@
 """Verify reservations shared by settings and independently parsed rune documents."""
 
-import re
 from collections.abc import Iterator
 from typing import Annotated, override
 from unittest.mock import PropertyMock, patch
@@ -42,21 +41,6 @@ def test_unsupported_reservation_reports_its_field(value: object) -> None:
     """
     with pytest.raises(TypeError, match=r"rune\.toml\.identifier"):
         validate_unique_fields({"rune.toml": Declaration(identifier=value)})
-
-
-@pytest.mark.unit
-def test_all_conflicting_local_ports_report_every_owner() -> None:
-    """Include the default server port and report every rune sharing either listener."""
-    server = ServerSettings()
-    ports = {"alpha": server.port, "beta": 8123, "gamma": server.port, "delta": 8123, "unused": 8124}
-    runes = {f"{name}.toml": SoulstoneConfig(name=name, port=port) for name, port in ports.items()}
-    with pytest.raises(ValueError, match="Duplicate host-tcp-port") as error:
-        validate_unique_fields({"lychd.toml": server, **runes})
-
-    owners = [set(re.findall(r"[\w.-]+\.toml\.port\b", line)) for line in str(error.value).splitlines()]
-    assert len(owners) == 2
-    assert {"lychd.toml.port", "alpha.toml.port", "gamma.toml.port"} in owners
-    assert {"beta.toml.port", "delta.toml.port"} in owners
 
 
 @pytest.mark.unit

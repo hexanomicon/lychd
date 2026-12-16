@@ -20,29 +20,14 @@ from lychd.system.constants import PATH_LYCHD_TOML
 from lychd.system.paths import get_config_path
 
 
-def _models_mount(values: dict[str, object]) -> list[str]:
-    """Build the default read-only models mount.
-
-    Args:
-        values (dict[str, object]): Validated settings containing the `models_dir` entry.
-
-    Returns:
-        list[str]: One read-only mount mapping the local directory to `/models`.
-    """
-    return [f"{values['models_dir']}:/models:ro"]
-
-
 class LychdSettings(BaseModel):
     """Local model storage and operator-selected workspace mounts."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     models_dir: Path = Field(
-        default_factory=lambda: Path.home() / "models", description="Host directory containing local model files."
-    )
-    default_soulstone_mounts: list[str] = Field(
-        default_factory=_models_mount,
-        description="Mount specifications for Soulstones. Defaults to mounting models_dir read-only at /models.",
+        default_factory=lambda: Path.home() / "models",
+        description="Host directory containing local model files. Soulstones mount it read-only at /models by default.",
     )
     library_sources: list[Path] = Field(
         default_factory=list, description="Host directories designated for read-only access."

@@ -37,9 +37,9 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 
 | Under | Relative paths | Use |
 | --- | --- | --- |
-| Codex | `runes/animator/soulstones/`, `runes/animator/portals/` | Local and remote Animator definitions |
+| Codex | `runes/animators/soulstones/`, `runes/animators/portals/` | Local and remote Animator definitions |
 | Crypt | `lab/`, `core/`, `extensions/` | Working files, editable source mirror, installed extensions |
-| Crypt | `postgres/data/` | Database files for a LychD-managed native PostgreSQL instance |
+| Crypt | `postgres/data/` | Database files for LychD-managed PostgreSQL, native or in a container |
 | Cache | `assembly/` | Rebuildable artifacts |
 
 Changing how Vessel runs can reuse the same workspace and database endpoint. Moving PostgreSQL itself can reuse its data directory if the old server has stopped, the new server can access the complete cluster, and its version and storage format are compatible. For example, a native server may need a [backup and restore](07-snapshots.md#decision) to move data out of a volume inside Podman Machine.

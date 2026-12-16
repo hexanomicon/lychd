@@ -1,13 +1,15 @@
 """Read lychd.toml and every rune under the Codex as one validated configuration.
 
-load_codex is the entry point. It reports every invalid file at once, then checks values that must
-be unique across all files, such as host ports.
+load_codex is the entry point. read_codex returns the problems instead of raising, so lychd bind can
+report them together with later checks. Files that fail validation do not hide collisions among the
+others. A rune in a folder named after another rune inherits that rune's settings.
 """
 
 import tomllib
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, cast
 
 from pydantic import BaseModel, ValidationError
 
@@ -26,7 +28,7 @@ RUNE_SCHEMAS: Final[dict[Path, type[RuneConfig]]] = {
     PATH_SOULSTONE_RUNES_DIR: SoulstoneConfig,
     PATH_PORTAL_RUNES_DIR: PortalConfig,
 }
-"""Rune schema for each directory under runes/. Each `*.toml` file in a directory holds one rune."""
+"""Rune schema for each directory under runes/, which also covers the folders nested in it."""
 
 
 class CodexError(ValueError):
@@ -53,7 +55,7 @@ class Codex:
     Attributes:
         settings (SettingsDocument): Contents of lychd.toml, or defaults when the file is absent.
         runes (dict[str, RuneConfig]): Runes keyed by their path under the Codex, such as
-            `runes/animator/soulstones/qwen.toml`, in sorted order.
+            `runes/animators/soulstones/qwen.toml`, in sorted order.
     """
 
     settings: SettingsDocument
@@ -83,60 +85,148 @@ def load_codex(config_dir: Path) -> Codex:
         Codex: The validated settings and runes.
 
     Raises:
-        CodexError: A file cannot be read or parsed, fails validation, sits outside a known rune
-            directory, or reserves a value another file already uses.
+        CodexError: Any problem reported by read_codex.
+        OSError: The runes directory exists but cannot be listed.
+    """
+    codex, problems = read_codex(config_dir)
+    if problems:
+        raise CodexError(problems)
+    return codex
+
+
+def read_codex(config_dir: Path) -> tuple[Codex, list[str]]:
+    """Read everything that validates in a configuration directory and list what does not.
+
+    Args:
+        config_dir (Path): Codex directory containing lychd.toml and runes/.
+
+    Returns:
+        tuple[Codex, list[str]]: The valid documents, with default settings in place of an invalid
+            lychd.toml, and one message per problem: a file that cannot be read, parsed or validated,
+            a misplaced rune, or a host port or Animator name used twice among the valid files.
+
+    Raises:
         OSError: The runes directory exists but cannot be listed.
     """
     problems: list[str] = []
     settings_path = config_dir / PATH_LYCHD_TOML
-    settings = SettingsDocument()
+    settings: SettingsDocument | None = SettingsDocument()
     if settings_path.is_file():
-        settings = _load(settings_path, SettingsDocument, PATH_LYCHD_TOML.as_posix(), problems) or settings
+        source = PATH_LYCHD_TOML.as_posix()
+        data = _parse(settings_path, source, problems)
+        settings = None if data is None else _validate(data, SettingsDocument, source, problems)
 
-    runes: dict[str, RuneConfig] = {}
-    runes_dir = config_dir / PATH_RUNES_DIR
-    files = sorted(runes_dir.rglob("*.toml")) if runes_dir.is_dir() else []
-    for path in files:
-        relative = path.relative_to(runes_dir)
-        source = (PATH_RUNES_DIR / relative).as_posix()
-        schema = RUNE_SCHEMAS.get(relative.parent)
-        if schema is None:
-            known = ", ".join(sorted((PATH_RUNES_DIR / kind).as_posix() + "/" for kind in RUNE_SCHEMAS))
-            problems.append(f"{source}: not in a rune directory. Move it into one of {known}")
-        elif (rune := _load(path, schema, source, problems)) is not None:
-            runes[source] = rune
-
-    if not problems:
-        try:
-            validate_unique_fields({PATH_LYCHD_TOML.as_posix(): settings, **runes})
-        except ValueError as error:
-            problems.extend(str(error).splitlines())
-    if problems:
-        raise CodexError(problems)
-    return Codex(settings, runes)
+    runes = _read_runes(config_dir / PATH_RUNES_DIR, problems)
+    try:
+        validate_unique_fields(runes)
+    except ValueError as error:
+        problems.extend(str(error).splitlines())
+    problems.extend(_port_conflicts(settings, runes))
+    return Codex(settings or SettingsDocument(), runes), problems
 
 
-def _load[T: BaseModel](path: Path, schema: type[T], source: str, problems: list[str]) -> T | None:
-    """Parse and validate one TOML file, recording problems instead of raising.
+def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
+    """Read every rune, merging each nested rune over its parent.
 
     Args:
-        path (Path): File to read.
-        schema (type[T]): Model that the whole document must validate as.
-        source (str): Name used in messages, relative to the Codex.
+        runes_dir (Path): Directory that holds the rune directories, which may not exist.
         problems (list[str]): Receives one message per problem found.
 
     Returns:
-        T | None: The validated model, or None if the file has a problem.
+        dict[str, RuneConfig]: Valid runes keyed by their path under the Codex, in path order.
+    """
+    runes: dict[str, RuneConfig] = {}
+    # Merged values by file. A parent has a shorter path than its children, so it comes first.
+    merged: dict[Path, dict[str, object] | None] = {}
+    paths = sorted(runes_dir.rglob("*.toml")) if runes_dir.is_dir() else []
+    for path in sorted(paths, key=lambda item: len(item.parts)):
+        relative = path.relative_to(runes_dir)
+        source = (PATH_RUNES_DIR / relative).as_posix()
+        kind = next((kind for kind in RUNE_SCHEMAS if kind in relative.parents), None)
+        if kind is None:
+            known = ", ".join(sorted((PATH_RUNES_DIR / kind).as_posix() + "/" for kind in RUNE_SCHEMAS))
+            problems.append(f"{source}: not in a rune directory. Move it into one of {known}")
+            continue
+        data = _parse(path, source, problems)
+        if data is not None and relative.parent != kind:
+            parent = relative.parent.with_name(relative.parent.name + ".toml")
+            if parent not in merged:
+                problems.append(f"{source}: its parent rune {(PATH_RUNES_DIR / parent).as_posix()} does not exist")
+                data = None
+            elif (inherited := merged[parent]) is None:
+                problems.append(f"{source}: not checked, because its parent rune cannot be read")
+                data = None
+            else:
+                # Each rune names one component, so a child always declares its own name.
+                data = {key: value for key, value in inherited.items() if key != "name"} | data
+        merged[relative] = data
+        if data is not None and (rune := _validate(data, RUNE_SCHEMAS[kind], source, problems)) is not None:
+            runes[source] = rune
+    return dict(sorted(runes.items()))
+
+
+def _port_conflicts(settings: SettingsDocument | None, runes: dict[str, RuneConfig]) -> list[str]:
+    """Find host ports that more than one local listener would open.
+
+    An external database endpoint and a container's internal port open nothing on the host. The Vite
+    port counts only in development mode.
+
+    Args:
+        settings (SettingsDocument | None): Valid settings, or None if lychd.toml has a problem.
+        runes (dict[str, RuneConfig]): Valid runes keyed by source.
+
+    Returns:
+        list[str]: One message per contested port, naming each setting.
+    """
+    owners: defaultdict[int, list[str]] = defaultdict(list)
+    if settings is not None:
+        owners[settings.server.port].append("lychd.toml: server.port")
+        if settings.server.database.managed:
+            owners[settings.server.database.port].append("lychd.toml: server.database.port")
+        if settings.vite.dev_mode:
+            owners[settings.vite.port].append("lychd.toml: vite.port")
+    for source, rune in runes.items():
+        if isinstance(rune, SoulstoneConfig) and rune.port is not None:
+            owners[rune.port].append(f"{source}: port")
+    return [f"Host port {port} is used by {', '.join(users)}" for port, users in owners.items() if len(users) > 1]
+
+
+def _parse(path: Path, source: str, problems: list[str]) -> dict[str, object] | None:
+    """Parse one TOML file, recording problems instead of raising.
+
+    Args:
+        path (Path): File to read.
+        source (str): Name used in messages, relative to the Codex.
+        problems (list[str]): Receives a message if the file cannot be read or parsed.
+
+    Returns:
+        dict[str, object] | None: The document's values, or None if the file has a problem.
     """
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
-        return schema.model_validate(data)
+        return cast("dict[str, object]", tomllib.loads(path.read_text(encoding="utf-8")))
     except OSError as error:
         problems.append(f"{source}: cannot be read: {error.strerror or error}")
     except UnicodeDecodeError:
         problems.append(f"{source}: is not UTF-8 text")
     except tomllib.TOMLDecodeError as error:
         problems.append(f"{source}: invalid TOML: {error}")
+    return None
+
+
+def _validate[T: BaseModel](data: dict[str, object], schema: type[T], source: str, problems: list[str]) -> T | None:
+    """Validate parsed values, recording problems instead of raising.
+
+    Args:
+        data (dict[str, object]): Values of the whole document, including inherited ones.
+        schema (type[T]): Model that the document must validate as.
+        source (str): Name used in messages, relative to the Codex.
+        problems (list[str]): Receives one message per invalid setting.
+
+    Returns:
+        T | None: The validated model, or None if a setting is invalid.
+    """
+    try:
+        return schema.model_validate(data)
     except ValidationError as error:
         for detail in error.errors(include_url=False, include_input=False):
             location = ".".join(str(part) for part in detail["loc"]) or "(document)"

@@ -85,8 +85,10 @@ class ContainerService:
         environment (Mapping[str, str]): Plain environment variables.
         devices (tuple[str, ...]): Host devices or CDI device names.
         aliases (tuple[str, ...]): Names other containers on the network use to reach it.
-        keep_user (bool): Map the invoking user to the same IDs inside the container, so files in
-            mounted host directories keep their owner.
+        keep_user (bool): Map the invoking user into the container, so files it writes to mounted
+            host directories belong to that user on the host.
+        container_user (int | None): With keep_user, the user and group ID the invoking user
+            becomes inside the container. None keeps the invoking user's own IDs.
     """
 
     id: str
@@ -100,6 +102,7 @@ class ContainerService:
     devices: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()
     keep_user: bool = False
+    container_user: int | None = None
 
 
 @dataclass(frozen=True)

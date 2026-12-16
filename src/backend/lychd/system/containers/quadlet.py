@@ -104,7 +104,8 @@ def _container_keys(
     for alias in service.aliases:
         yield "NetworkAlias", alias
     if service.keep_user:
-        yield "UserNS", "keep-id"
+        user = service.container_user
+        yield "UserNS", "keep-id" if user is None else f"keep-id:uid={user},gid={user}"
     for port in service.ports:
         host = f"[{port.host_ip}]" if ":" in port.host_ip else port.host_ip
         yield "PublishPort", f"{host}:{port.host_port}:{port.container_port}"

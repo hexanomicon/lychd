@@ -15,11 +15,10 @@ def test_new_set_replaces_old_set(tmp_path: Path) -> None:
         tmp_path (Path): Parent of the output directory.
     """
     target = tmp_path / "quadlet"
-    replace_directory(target, {"a.container": "a", "b.container": "b"})
+    replace_directory(target, {"a.container": "a", "b.container": "b"}, tmp_path)
 
-    written = replace_directory(target, {"b.container": "new"})
+    replace_directory(target, {"b.container": "new"}, tmp_path)
 
-    assert written == [target / "b.container"]
     assert sorted(path.name for path in target.iterdir()) == [MARKER, "b.container"]
     assert (target / "b.container").read_text() == "new"
     assert [path.name for path in tmp_path.iterdir()] == ["quadlet"]
@@ -35,7 +34,7 @@ def test_foreign_directory_is_never_replaced(tmp_path: Path) -> None:
     (tmp_path / "mine.container").write_text("keep")
 
     with pytest.raises(FileExistsError, match="was not created by lychd bind"):
-        replace_directory(tmp_path, {"a.container": "a"})
+        replace_directory(tmp_path, {"a.container": "a"}, tmp_path)
 
     assert [path.name for path in tmp_path.iterdir()] == ["mine.container"]
 
@@ -50,6 +49,6 @@ def test_unsafe_file_names_are_rejected(tmp_path: Path, name: str) -> None:
         name (str): Unsafe file name.
     """
     with pytest.raises(ValueError, match="Invalid generated file name"):
-        replace_directory(tmp_path / "out", {name: "x"})
+        replace_directory(tmp_path / "out", {name: "x"}, tmp_path)
 
     assert not (tmp_path / "out").exists()

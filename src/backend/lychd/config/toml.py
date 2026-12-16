@@ -1,6 +1,7 @@
 """Write settings and runes as TOML.
 
-render_toml turns a validated model into a commented TOML document. staged_toml
+render_toml turns a validated model into a commented TOML document. render_template documents a
+schema's defaults for the operator to edit. staged_toml
 validates a proposed file before replacing the target atomically.
 """
 
@@ -13,6 +14,7 @@ from typing import TypeGuard, cast
 
 import tomlkit
 from pydantic import BaseModel
+from pydantic_core import to_jsonable_python
 from tomlkit.container import Container
 from tomlkit.items import AoT, Table
 
@@ -33,6 +35,50 @@ def render_toml(model: BaseModel) -> str:
     document = tomlkit.document()
     _add_fields(document, model)
     return tomlkit.dumps(document)
+
+
+def render_template(schema: type[BaseModel]) -> str:
+    """Render a schema as an editable TOML document with every setting commented out.
+
+    Commented defaults keep following the release, and settings whose presence has a meaning, such as
+    the database connection fields, stay unset. Required settings are marked, since they have no default.
+
+    Args:
+        schema (type[BaseModel]): Settings document or rune schema.
+
+    Returns:
+        str: TOML text with a description and default per setting. Fields marked `exclude=True` are left out.
+    """
+    document = tomlkit.document()
+    _add_template(document, schema)
+    return tomlkit.dumps(document)
+
+
+def _add_template(target: Container | Table, schema: type[BaseModel]) -> None:
+    """Add a schema's commented settings, then its tables, to a TOML container.
+
+    Args:
+        target (Container | Table): Document or table that receives the comments.
+        schema (type[BaseModel]): Model class whose non-excluded fields are described.
+    """
+    tables: list[tuple[str, type[BaseModel], str]] = []
+    for name, field in schema.model_fields.items():
+        if field.exclude:
+            continue
+        if isinstance(field.annotation, type) and issubclass(field.annotation, BaseModel):
+            tables.append((name, field.annotation, field.description or _summary(field.annotation)))
+            continue
+        required = field.is_required()
+        default: object = None if required else to_jsonable_python(field.get_default(call_default_factory=True))
+        target.add(tomlkit.comment(f"{'Required. ' if required else ''}{field.description or ''}".rstrip()))
+        target.add(tomlkit.comment(f"{name} =" if default is None else f"{name} = {tomlkit.item(default).as_string()}"))
+        target.add(tomlkit.nl())
+    for name, nested, summary in tables:
+        table = tomlkit.table()
+        table.add(tomlkit.comment(summary))
+        table.add(tomlkit.nl())
+        _add_template(table, nested)
+        target.add(name, table)
 
 
 def _add_fields(target: Container | Table, model: BaseModel) -> None:
