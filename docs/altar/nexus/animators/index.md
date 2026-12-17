@@ -157,4 +157,4 @@ The earlier Nexus mockups listed **Capabilities** and **Transitions** under Oper
     --8<-- "src/backend/lychd/config/runes/animation.py"
     ```
 
-    Validation refuses unknown fields and reserves each host port once across the server and all Soulstone Runes. `[lychd].models_dir`, with the default `~/models`, and `[lychd].default_soulstone_mounts`, which mounts it read-only at `/models`, are defined but not used yet.
+    The schemas refuse unknown fields. Loading `lychd.toml` refuses a host port that two settings share, but nothing checks the ports in Runes yet. `[lychd].models_dir`, with the default `~/models`, and `[lychd].default_soulstone_mounts`, which mounts it read-only at `/models`, are defined but not used yet.

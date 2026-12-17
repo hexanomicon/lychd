@@ -135,7 +135,7 @@ Giving a Sigil, editing one, or adding a permission requires **Manage access**. 
 - **Not included** shows what a Sigil lacks before it is given.
 - **Named items** let a custom Sigil cover one workflow or project.
 - **Copies instead of edits** keep built-in Sigils the same on every instance.
-- **Where Nexus checks them** answers the open questions of [Paths](../sandbox/paths.md) and [Animators](../animators/index.md) about who may edit.
+- **Where Nexus checks them** lists the permission each Nexus view needs to open and to change.
 
 ## Open questions
 

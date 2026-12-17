@@ -1,6 +1,6 @@
 ---
 title: Nexus
-description: Vessel instance settings, deployment security status, and file previews.
+description: The operator’s view of a Vessel instance. Introduces Sandbox (which folders and commands Vessel and its jobs may use), Animators (which local and remote models can answer), and Access (who can use the instance and what each person may do). Covers the planned overview and its security status, the file preview endpoint, and the token for the read-only Sandbox API.
 icon: material/lan
 ---
 
@@ -9,9 +9,12 @@ icon: material/lan
 > _Know what the host permits._
 
 !!! summary "Introduction"
-    Nexus is the operator’s view of a Vessel instance. It shows the active settings and which protections the host has verified.
+    Nexus is the operator’s view of a Vessel instance. It shows the active settings and which protections the host has verified. [Sandbox](sandbox/index.md) covers the folders and commands that Vessel and its jobs may use, [Animators](animators/index.md) the models that can answer, and [Access](access/index.md) the people who can use the instance.
 
 ## Instance overview
+
+!!! note "Earlier mockups"
+    The mockups on this page show the earlier groups, **Operations** and **People and access**. [Animators](animators/index.md#additions-to-the-earlier-mockups) and [Access](access/index.md#additions-to-the-earlier-mockups) explain what replaces them.
 
 ![Instance overview](../../assets/altar/nexus/instance-overview.png)
 
@@ -28,9 +31,13 @@ The host reports effective permissions and process isolation. Nexus labels setti
 | Credentials | Show all known managed credential types, the services that can access them, and where that access is granted, such as a runtime environment, a credential mount, or a proxy. Show metadata only. Warn when required isolation is absent. Mark access that the host cannot verify as **Unverified**. [Credential access](../../covenants/09-security.md#credential-access) |
 | Host installation | Flag a Reactor or administrative CLI installation that Vessel can modify as a serious failure. Keep the distinction visible between an editable source mirror and the protected code that runs on the host. A proposed update goes through host confirmation before activation. [Protected installation](../../covenants/13-layout.md#protected-installation) · [Approval](../../covenants/25-hitl.md#decision) |
 
+[Animators](animators/index.md#overview-summary) and [Access](access/index.md#overview-summary) describe what their views add to this status, including the **Network** and **Egress** areas.
+
 ## Capabilities inspector
 
 ![Capabilities inspector](../../assets/altar/nexus/capabilities-inspector.png)
+
+The **Inference** row summarizes the [Animators](animators/index.md#overview-summary). A planned **Access** row summarizes [users and where Altar can be reached](access/index.md#overview-summary).
 
 ## File preview
 

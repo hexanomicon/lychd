@@ -134,7 +134,7 @@ Rune edits follow [Saving](index.md#saving). For a Soulstone:
 | Model file missing | **Failed** and **Missing**. The Inspector names the expected file. **Edit** picks another one. |
 | Reactor unreachable | **Reactor Unreachable** in the header. Switching and stopping are disabled. Rows keep their last check times. |
 | Active work did not finish | The banner reports the outgoing Soulstone as busy. It stays **Ready**, and nothing starts. |
-| Start failed | **Failed** with the reason from Reactor and **View log**. |
+| Start failed | **Failed** with the reason from Reactor and **View log**. Reactor leaves the Soulstone it stopped offline. [Switching Soulstones](../../../sepulcher/reactor.md#switching-soulstones) |
 | Placement unavailable | **Unavailable** when the host has no launcher for the Soulstone's placement. The message links to [Execution](../sandbox/execution.md). |
 | Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
 
@@ -150,9 +150,8 @@ Rune edits follow [Saving](index.md#saving). For a Soulstone:
 ## Open questions
 
 1. **Conflicts** — Where are conflicts declared? `[lychd].alliances` names groups that may run together, but no Rune field places a Soulstone in a group yet.
-2. **Failed start** — After a failed start, should Reactor restart the Soulstone it stopped?
-3. **GPU memory** — Should Nexus estimate whether a model fits before a switch or an edit?
-4. **Model files** — Can Nexus download models into the models folder, or does that belong to Settings?
-5. **Several models** — An engine that loads models on demand serves more than one model per Soulstone. How does its row show them?
-6. **Bridge default** — When a switch stops the Bridge default, should Bridge wait, ask the user, or request a switch back?
-7. **Native engines** — Which engines run natively on each OS, and who supplies their executables?
+2. **GPU memory** — Should Nexus estimate whether a model fits before a switch or an edit?
+3. **Model files** — Can Nexus download models into the models folder, or does that belong to Settings?
+4. **Several models** — An engine that loads models on demand serves more than one model per Soulstone. How does its row show them?
+5. **Bridge default** — When a switch stops the Bridge default, should Bridge wait, ask the user, or request a switch back?
+6. **Native engines** — Which engines run natively on each OS, and who supplies their executables?
