@@ -24,7 +24,8 @@ def _require_absolute(path: Path) -> Path:
     """Reject a path that Podman would take for a named volume, or that depends on the current directory.
 
     Args:
-        path (Path): Host directory from lychd.toml. A leading ~ is not expanded, so it is relative.
+        path (Path): Host directory from lychd.toml. A leading ~ counts as relative, because Vessel
+            reads the same file in its container, where the home directory can differ.
 
     Returns:
         Path: The unchanged path.
@@ -34,9 +35,24 @@ def _require_absolute(path: Path) -> Path:
     """
     # Windows calls /srv/models relative because it has no drive, but Podman's Linux machine accepts it.
     if not path.is_absolute() and not PurePosixPath(path.as_posix()).is_absolute():
-        message = f"{str(path)!r} must be an absolute path, such as /srv/models. ~ is not expanded"
+        message = f"{str(path)!r} must be an absolute path, such as /srv/models"
         raise ValueError(message)
     return path
+
+
+def _allow_home(path: Path) -> Path:
+    """Accept a path under ~ as well as an absolute one.
+
+    Args:
+        path (Path): Host directory that only bind reads, so ~ always means the operator's home.
+
+    Returns:
+        Path: The unchanged path. The deployment writer translates ~ for its service manager.
+
+    Raises:
+        ValueError: The path is relative and does not start with ~/.
+    """
+    return path if path.as_posix().startswith("~/") else _require_absolute(path)
 
 
 type HostDirectory = Annotated[Path, AfterValidator(_require_absolute)]
@@ -48,15 +64,20 @@ class LychdSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    models_dir: HostDirectory = Field(
-        default_factory=lambda: Path.home() / "models",
-        description="Host directory containing local model files. Soulstones mount it read-only at /models by default.",
+    models_dir: Annotated[Path, AfterValidator(_allow_home)] = Field(
+        default=Path("~/models"),
+        description=(
+            "Host directory containing local model files, as an absolute path or under ~/. "
+            "Soulstones mount it read-only at /models by default."
+        ),
     )
     library_sources: list[HostDirectory] = Field(
-        default_factory=list, description="Host directories designated for read-only access."
+        default_factory=list,
+        description="Host directories designated for read-only access, as absolute paths without ~.",
     )
     work_sources: list[HostDirectory] = Field(
-        default_factory=list, description="Host directories designated for read-write access."
+        default_factory=list,
+        description="Host directories designated for read-write access, as absolute paths without ~.",
     )
     alliances: list[list[str]] = Field(
         default_factory=list,

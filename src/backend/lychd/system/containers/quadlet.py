@@ -194,6 +194,10 @@ def _unit(sections: list[tuple[str, list[tuple[str, str]]]], problems: list[str]
             if any(unicodedata.category(character) == "Cc" for character in value):
                 problems.append(f"{key}={value!r}: control characters cannot appear in a unit file")
             # systemd expands % specifiers in unit values; %% keeps a literal percent sign.
-            lines.append(f"{key}={value.replace('%', '%%')}\n")
+            escaped = value.replace("%", "%%")
+            # systemd does not expand ~, but its %h specifier is the operator's home directory.
+            if key == "Volume" and escaped.startswith("~/"):
+                escaped = f"%h{escaped[1:]}"
+            lines.append(f"{key}={escaped}\n")
         lines.append("\n")
     return "".join(lines).rstrip("\n") + "\n"

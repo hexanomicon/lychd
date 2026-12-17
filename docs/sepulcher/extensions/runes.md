@@ -114,6 +114,6 @@ Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.c
 | --- | --- | --- |
 | `lychd-vessel` | `server.port` | Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Receives the application key as a Podman secret. For field-based PostgreSQL connections, it also receives the password secret. It reaches managed PostgreSQL at `postgres:5432`, whatever `host` and `port` say. |
 | `lychd-postgres` | `server.database.port` | Stores data in the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/` on Linux, which a native PostgreSQL can also use. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads its password from the secret named by `server.database.password_secret`. Other containers reach it as `postgres:5432`. |
-| `lychd-soulstone-<name>` | The Rune's `port`, if set | Mounts the Rune's `mounts`, or `lychd.models_dir` read-only at `/models`. Other containers reach it by its `name` on `container_port`. |
+| `lychd-soulstone-<name>` | The Rune's `port`, if set | Mounts the Rune's `mounts`, or `lychd.models_dir` (`~/models` by default) read-only at `/models`. Other containers reach it by its `name` on `container_port`. |
 
 Every generated resource carries the label `app=lychd`. The files contain no `[Install]` section, so registration does not configure autostart. [Service integration](../../covenants/08-services.md#integration)

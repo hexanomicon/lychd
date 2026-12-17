@@ -168,6 +168,21 @@ def test_posix_model_mount_works_after_windows_path_parsing() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("settings", [{}, {"lychd": {"models_dir": "~/models"}}], ids=["default", "explicit"])
+def test_models_directory_may_be_under_home(settings: dict[str, object]) -> None:
+    """Keep ~ for the writer to translate, both by default and when the operator types it.
+
+    Args:
+        settings (dict[str, object]): lychd.toml data.
+    """
+    rune = SoulstoneConfig(name="qwen", image=PINNED)
+
+    *_, soulstone = build_deployment(_codex(settings, qwen=rune), PATHS).services
+
+    assert soulstone.mounts == (Mount("~/models", "/models", ("ro",)),)
+
+
+@pytest.mark.unit
 def test_unpinned_images_are_noted() -> None:
     """Warn about every image without a digest."""
     deployment = build_deployment(_codex(), PATHS)

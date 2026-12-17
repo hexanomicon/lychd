@@ -267,8 +267,16 @@ def test_unreadable_directories_are_problems(tmp_path: Path, locked: str) -> Non
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("value", ["models", "~/models"])
-@pytest.mark.parametrize("setting", ["models_dir", "library_sources", "work_sources"])
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("models_dir", "models"),
+        ("library_sources", "books"),
+        ("library_sources", "~/books"),
+        ("work_sources", "work"),
+        ("work_sources", "~/work"),
+    ],
+)
 def test_relative_host_directories_are_rejected(tmp_path: Path, setting: str, value: str) -> None:
     """Refuse a path that Podman would silently turn into an empty named volume.
 

@@ -76,6 +76,22 @@ def test_arguments_and_environment_are_escaped() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    ("source", "expected"), [("~/models", "%h/models"), ("~/%h", "%h/%%h"), ("/srv/~/%h", "/srv/~/%%h")]
+)
+def test_home_mounts_use_the_systemd_specifier(source: str, expected: str) -> None:
+    """Translate only a leading ~, and keep every other percent sign literal.
+
+    Args:
+        source (str): Host path of the mount.
+        expected (str): Path in the Quadlet.
+    """
+    service = ContainerService(id="s", description="s", image="i", mounts=(Mount(source, "/models", ("ro",)),))
+
+    assert f"Volume={expected}:/models:ro\n" in _render(service)["s.container"]
+
+
+@pytest.mark.unit
 def test_ipv6_host_address_is_bracketed() -> None:
     """Bracket an IPv6 listen address so its colons are not read as separators."""
     service = ContainerService(id="s", description="s", image="i", ports=(PublishedPort(80, 8080, "::1"),))
