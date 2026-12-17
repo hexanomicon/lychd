@@ -59,7 +59,7 @@ The host deployment writer produces a deployment definition for each managed con
 
 Pin the approved image digest and obtain fresh approval before changing it. For a service that cannot read a Portal key, the operator may instead approve [automatic image updates](https://docs.podman.io/en/latest/markdown/podman-auto-update.1.html) from a specific registry, repository, and tag. Changes to the command, mounts, or permissions still require [human approval](25-hitl.md).
 
-The first deployment writer renders Quadlets. A future Compose writer could group the same service definitions in a Compose project. The writer must report any required setting its target cannot enforce before installation, unless Reactor enforces it itself.
+The first deployment writer renders Quadlets. A future Compose writer could group the same service definitions in a Compose project. The writer must report any required setting its target cannot enforce before installation, unless Reactor enforces it itself. [Binding](../sepulcher/extensions/runes.md#binding)
 
 When the installer registers generated files, it protects both the files and the executables they reference from replacement by Vessel.
 

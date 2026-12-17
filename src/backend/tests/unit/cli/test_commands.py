@@ -1,5 +1,6 @@
-"""Verify the standalone help and config-path commands."""
+"""Verify the standalone help, config-path, bind and unbind commands."""
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,8 @@ from click.testing import CliRunner
 
 from lychd.cli import commands
 from lychd.system import paths
+from lychd.system.services import systemd
+from lychd.system.services.registration import Change, Registration, ServicesRunningError
 
 
 @pytest.mark.unit
@@ -42,3 +45,231 @@ def test_config_path_prints_only_settings_path(tmp_path: Path, monkeypatch: pyte
     assert result.exit_code == 0
     assert result.stdout == f"{config / 'lychd.toml'}\n"
     assert result.stderr == ""
+
+
+@pytest.fixture
+def layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> paths.SystemPaths:
+    """Point the CLI at empty configuration and cache directories.
+
+    Args:
+        tmp_path (Path): Temporary parent of the layout directories.
+        monkeypatch (pytest.MonkeyPatch): Replaces the path lookup for the test.
+
+    Returns:
+        paths.SystemPaths: The isolated layout.
+    """
+    resolved = paths.SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
+    monkeypatch.setattr(paths, "get_paths", lambda: resolved)
+    return resolved
+
+
+class FakeRegistrar:
+    """Record which definitions the CLI applies.
+
+    Attributes:
+        directory (Path): Location shown to the operator.
+        applied (list[dict[str, str]]): Sets passed to apply.
+        running (bool): Whether every service is active.
+    """
+
+    directory = Path("/units/lychd")
+
+    def __init__(self) -> None:
+        """Start without registered services."""
+        self.applied: list[dict[str, str]] = []
+        self.running = False
+
+    def plan(self, files: Mapping[str, str]) -> list[Registration]:
+        """Report every definition as new.
+
+        Args:
+            files (Mapping[str, str]): Definitions keyed by file name.
+
+        Returns:
+            list[Registration]: One entry per file.
+        """
+        return [
+            Registration(self.directory / name, systemd.service_name(name), Change.CREATED, running=self.running)
+            for name in sorted(files)
+        ]
+
+    def apply(self, files: Mapping[str, str], *, force_stop: bool) -> list[Registration]:
+        """Record the set unless a running service blocks it.
+
+        Args:
+            files (Mapping[str, str]): Definitions keyed by file name.
+            force_stop (bool): Accept running services.
+
+        Returns:
+            list[Registration]: The plan for the set.
+
+        Raises:
+            ServicesRunningError: Services run and force_stop is False.
+        """
+        if self.running and not force_stop:
+            raise ServicesRunningError([systemd.service_name(name) for name in files if name.endswith(".container")])
+        self.applied.append(dict(files))
+        return self.plan(files)
+
+
+@pytest.fixture
+def registrar(monkeypatch: pytest.MonkeyPatch) -> FakeRegistrar:
+    """Run the CLI as a regular Linux user with a fake service manager.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Replaces the platform, user and registrar.
+
+    Returns:
+        FakeRegistrar: Receives the applied definitions.
+    """
+    fake = FakeRegistrar()
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr("os.geteuid", lambda: 1000, raising=False)
+
+    def create(_config_home: Path) -> FakeRegistrar:
+        """Stand in for the registrar's constructor.
+
+        Returns:
+            FakeRegistrar: The shared fake.
+        """
+        return fake
+
+    monkeypatch.setattr(systemd, "SystemdRegistrar", create)
+    return fake
+
+
+@pytest.mark.unit
+def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+    """Apply the Quadlets and name the owner of each Animator.
+
+    Args:
+        layout (paths.SystemPaths): Isolated configuration directory.
+        registrar (FakeRegistrar): Receives the definitions.
+    """
+    runes = layout.config / "runes" / "animators"
+    (runes / "soulstones").mkdir(parents=True)
+    (runes / "portals").mkdir()
+    (runes / "soulstones" / "a.toml").write_text('name = "boxed"\nimage = "x@sha256:1"\n')
+    (runes / "soulstones" / "b.toml").write_text('name = "native"\n')
+    (runes / "portals" / "c.toml").write_text('name = "remote"\nprovider_name = "openai"\n')
+
+    result = CliRunner().invoke(commands.cli, ["bind"])
+
+    assert result.exit_code == 0, result.output
+    assert [sorted(files) for files in registrar.applied] == [
+        ["lychd-soulstone-boxed.container", "lychd-vessel.container", "lychd.network"]
+    ]
+    assert "lychd-vessel.container → lychd-vessel.service: registered" in result.stdout
+    assert "boxed: Quadlet lychd-soulstone-boxed.container" in result.stdout
+    assert "native: native, managed by Reactor" in result.stdout
+    assert "remote: remote Portal, no local service" in result.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("command", ["bind", "unbind"])
+@pytest.mark.usefixtures("layout")
+def test_dry_run_applies_nothing(registrar: FakeRegistrar, command: str) -> None:
+    """Show the plan only.
+
+    Args:
+        registrar (FakeRegistrar): Would receive the definitions.
+        command (str): Command to preview.
+    """
+    result = CliRunner().invoke(commands.cli, [command, "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "Dry run: nothing was changed." in result.stdout
+    assert registrar.applied == []
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("layout")
+def test_bind_refuses_running_services_until_forced(registrar: FakeRegistrar) -> None:
+    """Explain how to stop the services, and after a forced stop, how to start them again.
+
+    Args:
+        registrar (FakeRegistrar): Reports its services as running.
+    """
+    registrar.running = True
+
+    refused = CliRunner().invoke(commands.cli, ["bind"])
+    preview = CliRunner().invoke(commands.cli, ["bind", "--dry-run"])
+    assert registrar.applied == []
+    forced = CliRunner().invoke(commands.cli, ["bind", "--force-stop"])
+
+    assert refused.exit_code == 1
+    assert "systemctl --user stop lychd-vessel.service" in refused.stderr
+    assert "--force-stop" in refused.stderr
+    assert "The real run would refuse" in preview.stdout
+    assert forced.exit_code == 0, forced.output
+    assert len(registrar.applied) == 1
+    assert "systemctl --user start lychd-vessel.service" in forced.stdout
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("layout")
+def test_unbind_applies_an_empty_set(registrar: FakeRegistrar) -> None:
+    """Remove every registered service.
+
+    Args:
+        registrar (FakeRegistrar): Receives the empty set.
+    """
+    registrar.running = True
+
+    result = CliRunner().invoke(commands.cli, ["unbind"])
+
+    assert result.exit_code == 0, result.output
+    assert registrar.applied == [{}]
+
+
+@pytest.mark.unit
+def test_bind_reports_every_problem_and_changes_nothing(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+    """List a port conflict together with a value that only the Quadlet writer rejects.
+
+    Args:
+        layout (paths.SystemPaths): Isolated configuration directory.
+        registrar (FakeRegistrar): Must receive nothing.
+    """
+    rune = layout.config / "runes" / "animators" / "soulstones" / "qwen.toml"
+    rune.parent.mkdir(parents=True)
+    rune.write_text('name = "qwen"\nport = 7134\nimage = "x@sha256:1"\nargs = [""]\n')
+
+    result = CliRunner().invoke(commands.cli, ["bind"])
+
+    assert result.exit_code == 1
+    assert "Nothing was changed." in result.stderr
+    assert "Host port 7134 is used by" in result.stderr
+    assert "cannot be passed through a Quadlet Exec line" in result.stderr
+    assert registrar.applied == []
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("layout", "registrar")
+def test_bind_refuses_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep user services under the operator's account.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Runs the command as root.
+    """
+    monkeypatch.setattr("os.geteuid", lambda: 0, raising=False)
+
+    result = CliRunner().invoke(commands.cli, ["bind"])
+
+    assert result.exit_code == 1
+    assert "not as root" in result.stderr
+
+
+@pytest.mark.unit
+@pytest.mark.usefixtures("layout")
+def test_bind_names_unsupported_platforms(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail with a clear message where no service adapter exists yet.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Selects another platform.
+    """
+    monkeypatch.setattr("sys.platform", "darwin")
+
+    result = CliRunner().invoke(commands.cli, ["bind"])
+
+    assert result.exit_code == 1
+    assert "supports only Linux" in result.stderr
