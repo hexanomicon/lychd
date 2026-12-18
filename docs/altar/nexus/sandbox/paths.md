@@ -100,8 +100,6 @@ Nexus disables the button and explains the refusal next to the field:
 | Write access to the Codex | LychD settings stay read-only to the agent. |
 | Already shared with the same access | Nothing would change. The message links to the existing row. |
 
-If `LYCHD__LIBRARY_SOURCES` or `LYCHD__WORK_SOURCES` is set, it overrides the lists. Edits made in Nexus would have no effect, so the operator group shows the variable’s name and **Share folder** is disabled.
-
 ## Changing or withdrawing access
 
 ![Stop sharing dialog showing that site stays read-only through its shared parent folder and that running jobs with write access may be stopped](../../../assets/altar/nexus/paths-remove.png)
