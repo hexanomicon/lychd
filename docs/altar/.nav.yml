@@ -18,6 +18,13 @@ nav:
           - nexus/sandbox/index.md
           - nexus/sandbox/paths.md
           - nexus/sandbox/execution.md
-      - nexus/Sigils.md
+      - Animators:
+          - nexus/animators/index.md
+          - nexus/animators/soulstones.md
+          - nexus/animators/portals.md
+      - Access:
+          - nexus/access/index.md
+          - nexus/access/users.md
+          - nexus/access/sigils.md
   - settings.md
   - Applications: applications
