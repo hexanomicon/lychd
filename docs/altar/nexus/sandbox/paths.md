@@ -6,7 +6,7 @@ icon: material/folder-cog-outline
 
 # :material-folder-cog-outline: Paths
 
-> _Only open the doors marked for the task._
+> _Knock and it shall be opened._
 
 !!! summary "Introduction"
     Paths shows which folders Vessel and its jobs can open and whether they can change them. The Magus shares a folder read-only or read-write, changes its access, or stops sharing it. Each change goes through the Codex, so Nexus either saves it or stages it for host approval, depending on the [configuration mode](../../../covenants/12-configuration.md#configuration-modes).
