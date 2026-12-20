@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from lychd.system.layout import DeleteScope, LayoutService, PathSpec, Storage
+from lychd.system.layout.filesystems import GenericFilesystem
 from lychd.system.paths import SystemPaths
 
 HOME = Path("/home/user")
@@ -27,7 +28,7 @@ def _by_path(paths: SystemPaths) -> dict[Path, PathSpec]:
     Returns:
         dict[Path, PathSpec]: Each desired spec keyed by its path.
     """
-    return {spec.path: spec for spec in LayoutService(paths).desired()}
+    return {spec.path: spec for spec in LayoutService(GenericFilesystem(), paths).desired()}
 
 
 @pytest.mark.unit
@@ -65,7 +66,7 @@ def test_parents_first(paths: SystemPaths) -> None:
     Args:
         paths (SystemPaths): Roots of one platform.
     """
-    desired = [spec.path for spec in LayoutService(paths).desired()]
+    desired = [spec.path for spec in LayoutService(GenericFilesystem(), paths).desired()]
     for index, path in enumerate(desired):
         assert not any(later in path.parents for later in desired[index + 1 :]), path
     assert paths.config not in desired
@@ -75,7 +76,7 @@ def test_parents_first(paths: SystemPaths) -> None:
 @pytest.mark.unit
 def test_macos_shared_root_has_no_duplicates() -> None:
     """Config and data share one root on macOS, and each path still appears once."""
-    desired = [spec.path for spec in LayoutService(MACOS).desired()]
+    desired = [spec.path for spec in LayoutService(GenericFilesystem(), MACOS).desired()]
     assert len(desired) == len(set(desired))
     assert all(path.is_relative_to(SUPPORT) for path in desired if path != MACOS.cache)
 
@@ -83,6 +84,6 @@ def test_macos_shared_root_has_no_duplicates() -> None:
 @pytest.mark.unit
 def test_windows_roaming_config_local_data() -> None:
     """On Windows only config paths roam; data and cache stay local."""
-    for spec in LayoutService(WINDOWS).desired():
+    for spec in LayoutService(GenericFilesystem(), WINDOWS).desired():
         root = ROAMING if spec.scope is DeleteScope.CONFIG else LOCAL
         assert spec.path.is_relative_to(root), spec.path
