@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from lychd.system.paths import SystemPaths
+
 
 class Storage(StrEnum):
     """How a layout path is stored on disk."""
@@ -67,3 +69,33 @@ class PathSpec:
     path: Path
     scope: DeleteScope
     storage: Storage = Storage.SIMPLE_DIRECTORY
+
+
+@dataclass(frozen=True, slots=True)
+class PathInspection:
+    """What a read-only look at one path found.
+
+    Attributes:
+        state (StatusPathState): Whether the path is a usable folder, missing, or in the way.
+        reason (str | None): Why the path is blocked, or None when it is not.
+    """
+
+    state: StatusPathState
+    reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LayoutReport:
+    """The state of every desired path, as `status` reports it.
+
+    Attributes:
+        roots (SystemPaths): Roots the layout was resolved against.
+        entries (tuple[tuple[PathSpec, PathInspection], ...]): Each desired path with what was found, parents first.
+        database_filesystem (str | None): Filesystem type backing `postgres/data/`, or None when unknown.
+        supports_snapshots (bool): Whether that filesystem can hold `postgres/data/` as a snapshot volume.
+    """
+
+    roots: SystemPaths
+    entries: tuple[tuple[PathSpec, PathInspection], ...]
+    database_filesystem: str | None
+    supports_snapshots: bool

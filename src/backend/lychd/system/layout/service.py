@@ -11,19 +11,22 @@ from lychd.system.constants import (
     PATH_RUNES_DIR,
     PATH_SOULSTONES_DIR,
 )
-from lychd.system.layout.schemas import DeleteScope, PathSpec, Storage
+from lychd.system.layout.filesystems.base import Filesystem
+from lychd.system.layout.schemas import DeleteScope, LayoutReport, PathSpec, StatusPathState, Storage
 from lychd.system.paths import SystemPaths
 
 
 class LayoutService:
     """Platform-neutral view of the installation layout for one user's resolved roots."""
 
-    def __init__(self, paths: SystemPaths) -> None:
-        """Bind the service to resolved roots.
+    def __init__(self, filesystem: Filesystem, paths: SystemPaths) -> None:
+        """Bind the service to a platform adapter and resolved roots.
 
         Args:
+            filesystem (Filesystem): Adapter that does all disk access.
             paths (SystemPaths): Config, data and cache roots, as `get_paths()` returns them.
         """
+        self._filesystem = filesystem
         self._paths = paths
 
     def desired(self) -> tuple[PathSpec, ...]:
@@ -48,4 +51,28 @@ class LayoutService:
             PathSpec(data / PATH_POSTGRES_DATA_DIR, DeleteScope.DATABASE, Storage.SNAPSHOT_VOLUME),
             PathSpec(data / PATH_POSTGRES_SNAPSHOTS_DIR, DeleteScope.SNAPSHOTS),
             PathSpec(cache, DeleteScope.CACHE),
+        )
+
+    def plan_install(self) -> tuple[PathSpec, ...]:
+        """List the desired paths that install would create, parents first, without changing disk.
+
+        Returns:
+            tuple[PathSpec, ...]: Paths that are missing now; present and blocked paths are left out.
+        """
+        return tuple(
+            spec for spec in self.desired() if self._filesystem.inspect_path(spec).state is StatusPathState.MISSING
+        )
+
+    def status(self) -> LayoutReport:
+        """Inspect every desired path and the database's filesystem without changing disk.
+
+        Returns:
+            LayoutReport: Each path with what was found, and whether snapshots are available.
+        """
+        database = self._paths.data / PATH_POSTGRES_DATA_DIR
+        return LayoutReport(
+            roots=self._paths,
+            entries=tuple((spec, self._filesystem.inspect_path(spec)) for spec in self.desired()),
+            database_filesystem=self._filesystem.filesystem_type(database),
+            supports_snapshots=self._filesystem.supports_snapshots(database),
         )
