@@ -1,9 +1,12 @@
-"""Decide which folders make up a LychD installation; `LayoutService` is the entry point."""
+"""Decide which folders make up a LychD installation and create them; `LayoutService` is the entry point."""
+
+from pathlib import Path
 
 from lychd.system.constants import (
     PATH_ANIMATORS_DIR,
     PATH_COMPOSITIONS_DIR,
     PATH_CORE_DIR,
+    PATH_INSTALL_RECORD,
     PATH_LAB_DIR,
     PATH_PORTALS_DIR,
     PATH_POSTGRES_DATA_DIR,
@@ -12,22 +15,36 @@ from lychd.system.constants import (
     PATH_SOULSTONES_DIR,
 )
 from lychd.system.layout.filesystems.base import Filesystem
-from lychd.system.layout.schemas import DeleteScope, LayoutReport, PathSpec, StatusPathState, Storage
+from lychd.system.layout.record import add_to_record
+from lychd.system.layout.schemas import (
+    DeleteScope,
+    InstallPathOutcome,
+    InstallReport,
+    LayoutReport,
+    PathResult,
+    PathSpec,
+    RecordEntry,
+    StatusPathState,
+    Storage,
+)
+from lychd.system.layout.seeding import NoSeeder, Seeder
 from lychd.system.paths import SystemPaths
 
 
 class LayoutService:
     """Platform-neutral view of the installation layout for one user's resolved roots."""
 
-    def __init__(self, filesystem: Filesystem, paths: SystemPaths) -> None:
+    def __init__(self, filesystem: Filesystem, paths: SystemPaths, *, seeder: Seeder | None = None) -> None:
         """Bind the service to a platform adapter and resolved roots.
 
         Args:
             filesystem (Filesystem): Adapter that does all disk access.
             paths (SystemPaths): Config, data and cache roots, as `get_paths()` returns them.
+            seeder (Seeder | None): Writes default files after install; None writes nothing.
         """
         self._filesystem = filesystem
         self._paths = paths
+        self._seeder = seeder or NoSeeder()
 
     def desired(self) -> tuple[PathSpec, ...]:
         """List every folder of the layout, parents before children, without touching disk.
@@ -76,3 +93,40 @@ class LayoutService:
             database_filesystem=self._filesystem.filesystem_type(database),
             supports_snapshots=self._filesystem.supports_snapshots(database),
         )
+
+    def install(self) -> InstallReport:
+        """Create the missing layout as the current user, record what was created, then run the seeder.
+
+        Existing paths are reported and never recorded. A blocked path skips the paths below it;
+        finished work is kept, and a rerun inspects disk again and completes the rest.
+
+        Returns:
+            InstallReport: One result per desired path, then the seeder's results.
+
+        Raises:
+            RecordError: The install record is damaged, so it was not overwritten.
+            OSError: The install record cannot be written.
+        """
+        results: list[PathResult] = []
+        created: list[RecordEntry] = []
+        blocked: list[Path] = []
+        for spec in self.desired():
+            inspection = self._filesystem.inspect_path(spec)
+            failed_parent = next((path for path in blocked if path in spec.path.parents), None)
+            if failed_parent:
+                result = PathResult(spec.path, InstallPathOutcome.BLOCKED, f"skipped: {failed_parent.name}/ is blocked")
+            elif inspection.state is StatusPathState.PRESENT:
+                result = PathResult(spec.path, InstallPathOutcome.ALREADY_PRESENT)
+            elif inspection.state is StatusPathState.BLOCKED:
+                result = PathResult(spec.path, InstallPathOutcome.BLOCKED, inspection.reason)
+            else:
+                result = self._filesystem.ensure_path(spec)
+            if result.outcome is InstallPathOutcome.BLOCKED:
+                blocked.append(spec.path)
+            if result.outcome is InstallPathOutcome.CREATED and result.device is not None and result.inode is not None:
+                created.append(RecordEntry(spec.path, spec.storage, spec.scope, result.device, result.inode))
+            results.append(result)
+        if created:
+            add_to_record(self._paths.config / PATH_INSTALL_RECORD, created)
+        results += self._seeder.seed(self._paths)
+        return InstallReport(self._paths, tuple(results))

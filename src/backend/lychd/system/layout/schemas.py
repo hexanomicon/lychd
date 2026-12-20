@@ -102,6 +102,25 @@ class LayoutReport:
 
 
 @dataclass(frozen=True, slots=True)
+class PathResult:
+    """What an install step did to one path.
+
+    Attributes:
+        path (Path): The path acted on.
+        outcome (InstallPathOutcome): The result shown for this path.
+        reason (str | None): Why the path is blocked, or None when it is not.
+        device (int | None): Device of a path this step created, for the install record.
+        inode (int | None): Inode of a path this step created, for the install record.
+    """
+
+    path: Path
+    outcome: InstallPathOutcome
+    reason: str | None = None
+    device: int | None = None
+    inode: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RecordEntry:
     """One path in the install record: proof that LychD created it.
 
@@ -120,3 +139,16 @@ class RecordEntry:
     device: int
     inode: int
     created_by: str = "user"
+
+
+@dataclass(frozen=True, slots=True)
+class InstallReport:
+    """What `install` did, path by path.
+
+    Attributes:
+        roots (SystemPaths): Roots the layout was resolved against.
+        results (tuple[PathResult, ...]): One result per desired path, parents first, then the seeder's results.
+    """
+
+    roots: SystemPaths
+    results: tuple[PathResult, ...]
