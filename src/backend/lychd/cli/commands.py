@@ -1,8 +1,9 @@
-"""Define the help and config-path commands shared by LychD and Litestar."""
+"""Define the help, config-path and status commands shared by LychD and Litestar."""
 
 import click
 
 from lychd.__about__ import __version__
+from lychd.cli.status import status
 from lychd.config.constants import APP_NAME
 
 
@@ -20,7 +21,7 @@ def config_path() -> None:
     click.echo(get_config_path())
 
 
-COMMANDS: tuple[click.Command, ...] = (config_path, show_help)
+COMMANDS: tuple[click.Command, ...] = (config_path, show_help, status)
 
 
 @click.group(commands=COMMANDS, invoke_without_command=True, help=f"{APP_NAME} command-line interface.")
