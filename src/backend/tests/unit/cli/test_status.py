@@ -55,7 +55,8 @@ def test_status_exits_1_when_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyP
 def test_render_tree_with_and_without_colour() -> None:
     """The tree groups the shared macOS root once, and colour only adds ANSI codes around labels."""
     support = Path("/Users/user/Library/Application Support/lychd")
-    roots = paths.SystemPaths(support, support, Path("/Users/user/Library/Caches/lychd"))
+    cache = Path("/Users/user/Library/Caches/lychd")
+    roots = paths.SystemPaths(support, support, cache)
     report = LayoutService(GenericFilesystem(), roots).status()
 
     plain = render_status(report, color=False)
@@ -73,7 +74,7 @@ def test_render_tree_with_and_without_colour() -> None:
         "└── postgres/",
         "    ├── data/                                  Missing",
         "    └── snapshots/                             Missing",
-        "/Users/user/Library/Caches/lychd               Missing",
+        f"{cache!s:<47}Missing",  # str() so Windows separators match
     ]
     assert plain.endswith("10 missing\n\nDatabase filesystem: unknown · snapshots not available")
     assert "\x1b[" not in plain
