@@ -3,11 +3,11 @@
 from pathlib import Path
 from typing import Protocol
 
-from lychd.system.layout.schemas import PathInspection, PathSpec
+from lychd.system.layout.schemas import PathInspection, PathResult, PathSpec
 
 
 class Filesystem(Protocol):
-    """Read-only disk access for the layout; later PRs add the methods that change disk."""
+    """Disk access for the layout; every change to disk goes through here."""
 
     def inspect_path(self, spec: PathSpec) -> PathInspection:
         """Report what is at a desired path without changing disk or following symlinks.
@@ -17,6 +17,17 @@ class Filesystem(Protocol):
 
         Returns:
             PathInspection: Present, missing, or blocked with a reason.
+        """
+        ...
+
+    def ensure_path(self, spec: PathSpec) -> PathResult:
+        """Create a missing desired path; safe to repeat, and never takes over what is already there.
+
+        Args:
+            spec (PathSpec): The desired path.
+
+        Returns:
+            PathResult: Created with its device and inode, already present, or blocked with a reason.
         """
         ...
 
