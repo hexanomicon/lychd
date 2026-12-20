@@ -8,6 +8,7 @@ from typing import Final
 
 # Codex
 PATH_LYCHD_TOML: Final[Path] = Path("lychd.toml")
+PATH_INSTALL_RECORD: Final[Path] = Path(".lychd-install.toml")
 PATH_RUNES_DIR: Final[Path] = Path("runes")
 PATH_ANIMATORS_DIR: Final[Path] = PATH_RUNES_DIR / "animators"
 PATH_SOULSTONES_DIR: Final[Path] = PATH_ANIMATORS_DIR / "soulstones"

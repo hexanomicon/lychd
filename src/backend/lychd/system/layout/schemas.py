@@ -99,3 +99,24 @@ class LayoutReport:
     entries: tuple[tuple[PathSpec, PathInspection], ...]
     database_filesystem: str | None
     supports_snapshots: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RecordEntry:
+    """One path in the install record: proof that LychD created it.
+
+    Attributes:
+        path (Path): Absolute path LychD created.
+        storage (Storage): How the path was created.
+        scope (DeleteScope): The uninstall option that removes it.
+        device (int): Device at creation, checked before anything is removed.
+        inode (int): Inode at creation, checked before anything is removed.
+        created_by (str): `user`, or `admin` once admin steps exist.
+    """
+
+    path: Path
+    storage: Storage
+    scope: DeleteScope
+    device: int
+    inode: int
+    created_by: str = "user"
