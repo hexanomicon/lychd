@@ -20,7 +20,7 @@ icon: material/cube-outline
 
 ## Decision
 
-For R1, each Soulstone Animator can run natively or in a container. Vessel and PostgreSQL always run in containers, rootless Podman on Linux, including during development. Switching Vessel leaves the database in place if its endpoint stays reachable. To move PostgreSQL itself, see [Layout](13-layout.md#shared-layout).
+For R1, each Soulstone Animator can run natively or in a container. Vessel and PostgreSQL always run in containers, rootless Podman on Linux, including during development. To move PostgreSQL itself, see [Layout](13-layout.md#shared-layout).
 
 ### Networking
 

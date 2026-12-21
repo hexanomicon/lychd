@@ -43,7 +43,7 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 | Crypt | `postgres/snapshots/` | Database snapshots, kept on the same filesystem as `postgres/data/` |
 | Cache | The cache root itself | Rebuildable artifacts |
 
-Changing how Vessel runs can reuse the same workspace and database endpoint. Moving PostgreSQL itself can reuse its data directory if the old server has stopped, the new server can access the complete cluster, and its version and storage format are compatible. For example, a native server may need a [backup and restore](07-snapshots.md#decision) to move data out of a volume inside Podman Machine.
+Changing how Vessel runs can reuse the same workspace and database endpoint. Moving PostgreSQL itself can reuse its data directory if the old server has stopped, the new server can access the complete cluster, and its version and storage format are compatible. For example, a server on another machine may need a [backup and restore](07-snapshots.md#decision) to move data out of a volume inside Podman Machine.
 
 For R1, `lychd.system.constants` defines shared relative paths as `PATH_*` constants typed `Final[Path]`. Derive child paths from their parents, such as `PATH_RUNES_DIR`. Platform modules supply the OS defaults. `get_paths()` resolves the user’s roots at call time and returns a `SystemPaths` instance that also provides the settings file and runes directory paths.
 
@@ -58,7 +58,7 @@ lychd/           # host controls the directory entries
 └── shared/      # content made available to Vessel
 ```
 
-For R3, the default deployment gives Vessel read-only access to the active `lychd.toml` and `runes/` and protects their parent directories against replacement. In optional writable mode, Vessel can write the Codex it consumes. A native deployment enforces the same boundary through a separate OS identity with filesystem permissions or a sandbox. Keep `shared/` writable where Vessel needs it. [Configuration modes](12-configuration.md#configuration-modes)
+For R3, the default deployment gives Vessel read-only access to the active `lychd.toml` and `runes/` and protects their parent directories against replacement. In optional writable mode, Vessel can write the Codex it consumes. Keep `shared/` writable where Vessel needs it. [Configuration modes](12-configuration.md#configuration-modes)
 
 The administrative CLI and Updater belong to the host’s protected installation in both modes. Protect their entry points, the code and dependencies they load, and the parent directories that control replacement. The editable `core/` mirror is a workspace for proposing code changes. Installed administrative commands load their code from the protected installation. [Administrative CLI](19-cli.md#administrative-commands) · [Release approval](25-hitl.md#installing-releases)
 
