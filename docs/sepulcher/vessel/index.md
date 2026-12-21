@@ -46,7 +46,7 @@ Vessel runs from a locally built image, and the same image runs the preparation 
 
 ## Open questions
 
-- Does a native Vessel exist at all, and how does the sandbox fit? Patrik is deciding both, so this page leaves them out.
+- Does a native Vessel exist at all, and how does the sandbox fit? The plan is nono with Landlock plus a separate proxy container, and no internet for Vessel or any other container unless the config allows it. Patrik is working out the rest, so this page leaves it out.
 - Which credential files does Vessel read, who creates them, and how do the bootstrap, table owner and runtime roles each get theirs?
 - If no `lychd.toml` is found in the mounted Codex directory, does Vessel refuse to start? The proposal is to refuse, since there is no longer a defaults-only start.
 - How long may a Core replacement wait for active jobs, and what happens at the deadline? The upgrade is deferred, the blocking job is reported and the old release keeps serving.

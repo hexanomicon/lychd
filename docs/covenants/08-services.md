@@ -53,7 +53,7 @@ Prefer Podman Quadlets for managed containers. On Linux, the host’s systemd ow
 
 ### Vessel image
 
-The Containerfile builds one image for Vessel for R1, on the machine that runs it. Its base image is pinned by digest, and a builder stage installs the locked dependencies with the `server` extra so the final stage carries no build tools. The image holds no secret and no `lychd.toml`, and it includes the license and the third-party notices of the packages it ships.
+The Containerfile builds one image for Vessel for R1, on the machine that runs it. Its base image is pinned by digest, and a builder stage installs the locked dependencies with the `server` extra so the final stage carries no build tools. The image holds no secret and no `lychd.toml`, and it must start without any outside network access, and it includes the license and the third-party notices of the packages it ships.
 
 The image sets a numeric non-root user so a plain container run works, and the deployment definition maps the host user over it. Vessel rejects UID 0. The image cannot rely on a home directory or a writable application directory. The deployment definition references the approved output digest of the local image and never pulls at startup, so a missing image fails with a clear message.
 
