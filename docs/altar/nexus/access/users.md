@@ -39,7 +39,7 @@ From top to bottom, the view shows:
 | Column | Content |
 | --- | --- |
 | User | The name, **You** for the current user, and the sign-in name. |
-| Sigils | Each Sigil the user holds, with its end date. |
+| Sigils | **Owner** for an Owner, and each Sigil the user holds, with its end date. |
 | Status | The state of the user, described below. |
 | Last seen | The last request from any of the user's devices, or the expiry of an unused sign-in link. |
 
@@ -62,7 +62,7 @@ With only the owner, Users shows one row and **Only you can use this instance**,
 - **Who can reach Altar** — this computer, the Tether peers admitted to Altar, and the local network, each **Open** or **Closed**. Reaching Altar is not access, because every device still signs in.
 - **Sign out other devices** — ends every session except the one in use.
 
-The Owner Sigil shows that the last Owner cannot be suspended or removed and that the host can issue a new Owner sign-in link. [One owner](index.md#one-owner)
+The Owner role shows that the last Owner cannot be suspended or removed and that the host can issue a recovery code. [One owner](index.md#one-owner)
 
 ## Selected user
 
@@ -71,8 +71,8 @@ The Owner Sigil shows that the last Owner cannot be suspended or removed and tha
 Selecting a row opens the Inspector in the right panel without changing anything. From top to bottom, it shows:
 
 1. **Identity** — the name, the Rune path, and the status.
-2. **Sigils** — each Sigil, when and by whom it was given, and its end date.
-3. **Can do** — the combined access by Altar area. The user sees the same list under **My access**.
+2. **Sigils** — the Owner role if given, and each Sigil, when and by whom it was given, and its end date.
+3. **Can do** — the combined access by Altar area, in the layout of a Sigil's [Allows](sigils.md#selected-sigil) list. The user sees the same list under **My access**.
 4. **Signed in on** — each device by browser and system, how it connects (this computer or a named Tether peer), its last activity, and **Sign out**.
 5. **Recent changes** — the latest access changes for this user, who made each, and whether it is **Applied** or **Staged**.
 6. **Actions** — **Edit Sigils**, **New sign-in link**, and **Suspend**. The suspend confirmation also offers removal.
@@ -85,7 +85,7 @@ The right panel keeps the tabs Altar uses everywhere, so the Bridge conversation
 
 1. **Add user** opens the dialog.
 2. The name is shown in Altar. The sign-in name uses lowercase letters, digits, and single hyphens, is unique on the instance, and names the user's Rune, so it stays fixed.
-3. The Sigils list offers every Sigil with a one-line summary. The dialog disables a Sigil that the acting user may not give, as described in [Who may give a Sigil](sigils.md#who-may-give-a-sigil).
+3. The Sigils list offers every Sigil with a one-line summary, and **Owner** above them, which only an Owner can choose. The dialog disables a Sigil that the acting user may not give, as described in [Who may give a Sigil](sigils.md#who-may-give-a-sigil).
 4. **Until** sets an optional end date for the chosen Sigils. On that date, the access ends without host approval.
 5. **After this change** describes what the user will be able to do and whether the new user is staged or saved.
 6. **Stage change** in locked mode, or **Save** in writable mode, submits the change.

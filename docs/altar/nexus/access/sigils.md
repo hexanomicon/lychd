@@ -1,6 +1,6 @@
 ---
 title: Sigils
-description: Nexus design for Sigils, the named sets of permissions a user holds. Covers the Sigil list, the sixteen permissions by Altar area and which built-in Sigil includes each, limiting a permission to named workflows or projects, which permissions the Paths, Execution, Soulstones, Portals, Users, and Sigils views check, how built-in Sigils change with releases, the Inspector for a selected Sigil, creating and editing a custom Sigil with immediate removals and staged additions, who may give a Sigil, refused requests, and open questions.
+description: Nexus design for Sigils, the named sets of permissions a user holds. Covers the Sigil list, the sixteen permissions by Altar area and which default Sigil includes each, limiting a permission to named workflows or projects, which permissions the Paths, Execution, Soulstones, Portals, Users, and Sigils views check, the Owner role and the editable default Sigils, the Inspector for a selected Sigil, creating and editing a custom Sigil with immediate removals and staged additions, who may give a Sigil, refused requests, and open questions.
 icon: material/draw-pen
 ---
 
@@ -9,7 +9,7 @@ icon: material/draw-pen
 > _On your mark._
 
 !!! summary "Introduction"
-    A Sigil is a named set of permissions. LychD ships four built-in Sigils, and a user with **Manage access** can create custom Sigils from a copy. [Users](users.md) shows who holds which Sigil, and this page defines what each one allows. Changes follow [Changing access](index.md#changing-access).
+    A Sigil is a named set of permissions. Setup creates three default Sigils, **Operator**, **Member**, and **Viewer**, and a user with **Manage access** can edit them or create more. **Owner** is a role, not a Sigil. A **major** permission covers a whole Altar area, such as **Run workflows**. A **minor** permission limits a major one to named items, such as running only the Release review workflow. [Users](users.md) shows who holds which Sigil, and this page defines what each one allows. Changes follow [Changing access](index.md#changing-access).
 
 !!! note "Design draft"
     The mockups show the planned view. See [Current API](index.md#current-api) for what exists now.
@@ -20,7 +20,7 @@ People open Sigils to:
 
 - check what a Sigil allows before giving it
 - find which Sigil includes a permission, for example switching Soulstones
-- create a narrower Sigil for one job, such as approving releases
+- create a narrower Sigil, such as one that runs some workflows but not others, or only approves releases
 - remove a permission from everyone who holds a Sigil
 
 From Sigils, the reader goes to [Users](users.md) to give a Sigil or to see who holds it. Any user with **View Nexus** can view Sigils. Changing them requires **Manage access**.
@@ -32,7 +32,7 @@ From Sigils, the reader goes to [Users](users.md) to give a Sigil or to see who 
 From top to bottom, the view shows:
 
 1. **Header** — when Nexus captured the snapshot and the Codex mode.
-2. **Built in** — the Sigils that ship with LychD. **Owner** is marked **Fixed**.
+2. **Defaults** — Operator, Member, and Viewer, created at setup.
 3. **Custom** — the Sigils created on this instance, with **New Sigil**.
 
 | Column | Content |
@@ -44,30 +44,32 @@ From top to bottom, the view shows:
 
 ## Permissions
 
-| Area | Permission | Allows | Owner | Operator | Member | Viewer |
-| --- | --- | --- | --- | --- | --- | --- |
-| Bridge | **Use Bridge** | Converse and start runs from a conversation. | ✓ | ✓ | ✓ | — |
-| Atlas | **View projects** | Open projects and their history. | ✓ | ✓ | ✓ | ✓ |
-| Atlas | **Edit projects** | Create and change projects. | ✓ | — | — | — |
-| Loom | **View workflows** | Open workflows and their revisions. | ✓ | ✓ | ✓ | ✓ |
-| Loom | **Run workflows** | Start a workflow. A run can request the Soulstone switch its steps need, which waits for active work to finish. | ✓ | ✓ | ✓ | — |
-| Loom | **Edit workflows** | Create and change workflows. | ✓ | — | — | — |
-| Loom | **Approve steps** | Approve or decline a step that waits for a person. | ✓ | ✓ | — | — |
-| Orb | **View all runs** | See the runs of every user. Without it, a user sees only their own runs. | ✓ | ✓ | — | ✓ |
-| Nexus | **View Nexus** | Open Nexus and view Sigils without changing anything. | ✓ | ✓ | — | ✓ |
-| Nexus | **Edit sandbox** | Change Paths and Execution. | ✓ | ✓ | — | — |
-| Nexus | **Edit Animators** | Add, edit, and remove Soulstones and Portals. | ✓ | ✓ | — | — |
-| Nexus | **Switch Soulstones** | Switch or stop any Soulstone from Nexus after active work finishes. | ✓ | ✓ | — | — |
-| Nexus | **Force switch** | Interrupt active work during a switch. | ✓ | — | — | — |
-| Nexus | **Manage access** | Open Users and change users and Sigils. | ✓ | — | — | — |
-| Nexus | **Edit A2A** | Change peers and what this instance shares with them. | ✓ | — | — | — |
-| Applications | **Use applications** | Open applications such as Scavenger and Atelier. | ✓ | ✓ | ✓ | — |
+The table lists the major permissions. A minor permission names its items after the major one, such as **Run workflows**: Release review, Update docs. [Minor permissions](#minor-permissions)
 
-**Owner** includes all 16 permissions, **Operator** 11, **Member** 5, and **Viewer** 4.
+| Area | Permission | Allows | Operator | Member | Viewer |
+| --- | --- | --- | --- | --- | --- |
+| Bridge | **Use Bridge** | Converse and start runs from a conversation. | ✓ | ✓ | — |
+| Atlas | **View projects** | Open projects and their history. | ✓ | ✓ | ✓ |
+| Atlas | **Edit projects** | Create and change projects. | — | — | — |
+| Loom | **View workflows** | Open workflows and their revisions. | ✓ | ✓ | ✓ |
+| Loom | **Run workflows** | Start a workflow. A run can request the Soulstone switch its steps need, which waits for active work to finish. | ✓ | ✓ | — |
+| Loom | **Edit workflows** | Create and change workflows. | — | — | — |
+| Loom | **Approve steps** | Approve or decline a step that waits for a person. | ✓ | — | — |
+| Orb | **View all runs** | See the runs of every user. Without it, a user sees only their own runs. | ✓ | — | ✓ |
+| Nexus | **View Nexus** | Open Nexus and view Sigils without changing anything. | ✓ | — | ✓ |
+| Nexus | **Edit sandbox** | Change Paths and Execution. | ✓ | — | — |
+| Nexus | **Edit Animators** | Add, edit, and remove Soulstones and Portals. | ✓ | — | — |
+| Nexus | **Switch Soulstones** | Switch or stop any Soulstone from Nexus after active work finishes. | ✓ | — | — |
+| Nexus | **Force switch** | Interrupt active work during a switch. | — | — | — |
+| Nexus | **Manage access** | Open Users and change users and Sigils. | — | — | — |
+| Nexus | **Edit A2A** | Change peers and what this instance shares with them. | — | — | — |
+| Applications | **Use applications** | Open applications such as Scavenger and Atelier. | ✓ | ✓ | — |
 
-### Named items
+An Owner has all 16 major permissions. By default, **Operator** includes 11, **Member** 5, and **Viewer** 4.
 
-In a custom Sigil, an Atlas permission can cover only named projects and a Loom permission only named workflows. For example, **Release approver** allows **Approve steps** only in the Release review workflow. Built-in Sigils always cover whole areas, and every other permission covers its whole area.
+### Minor permissions
+
+In a custom Sigil, an Atlas permission can cover only named projects and a Loom permission only named workflows. For example, **Release approver** allows **Approve steps** only in the Release review workflow. Every workflow, including the built-in workflows LychD ships, has its own minor permissions, and the Loom Inspector shows their names so that a Sigil can include them. The default Sigils start with only major permissions. Atlas and Loom get minor permissions first, and other areas follow, as [Named items](#open-questions) describes.
 
 ### Where Nexus checks them
 
@@ -82,11 +84,13 @@ In a custom Sigil, an Atlas permission can cover only named projects and a Loom 
 
 A view hides an action that the user may not take, and Vessel checks the permission again when the request arrives. Hiding a button only spares the user a refusal.
 
-### Built-in Sigils
+### Owner and default Sigils
 
-Built-in Sigils ship with LychD rather than as Runes in the Codex, so no Codex edit can change them. **Owner** can never be edited or deleted, and the last user who holds it cannot lose it.
+**Owner** is a protected role on the user, not a Sigil. An Owner has every Altar permission, including permissions that later releases add, so the role has no permission checklist. The last Owner cannot be suspended, removed, or lose the role, and making a user an Owner follows the [configuration modes](../../../covenants/12-configuration.md#configuration-modes) like any other addition.
 
-A LychD release can add a permission to a built-in Sigil, for example when a new view needs one. The release passes through [release approval](../../../covenants/25-hitl.md#installing-releases) on the host, and its notes name the change. A custom Sigil keeps exactly the permissions it has, and a new permission reaches it only when someone edits it.
+Setup creates **Operator**, **Member**, and **Viewer** as Runes in `runes/access/sigils/`. They are edited like custom Sigils, and upgrades keep local edits.
+
+A release never changes an existing Sigil. Its notes name any new permission, and a user with **Manage access** adds it where needed.
 
 ## Selected Sigil
 
@@ -94,18 +98,18 @@ A LychD release can add a permission to a built-in Sigil, for example when a new
 
 Selecting a row opens the Inspector without changing anything. From top to bottom, it shows:
 
-1. **Identity** — the name, the Rune path or **Ships with LychD**, and the status.
-2. **Allows** — the permissions grouped by area, with any named items.
-3. **Not included** — the permissions it lacks, so the reader can choose another Sigil or a copy to edit.
-4. **Held by** — each holder and when the Sigil was given.
-5. **Built in** — for a built-in Sigil, how releases change it.
-6. **Actions** — **Copy as custom Sigil**, and for a custom Sigil also **Edit** and **Remove**.
+1. **Identity** — the name, the Rune path, and the status.
+2. **Allows** — one heading per area with its icon and color, folded by default. An unfolded area shows one permission per line without repeating the area name, and a minor permission lists its items on the lines below it. The section scrolls when the list is long, and dragging its edge makes it taller.
+3. **Held by** — each holder, when the Sigil was given, and its end date if set. The list scrolls when many people hold the Sigil.
+4. **Actions** — **Edit**, **Copy**, and **Remove**.
+
+The Inspector shows no list of missing permissions. A Sigil only allows, so anything outside **Allows** is denied, and with minor permissions such a list would grow with every workflow and project.
 
 ## Creating and editing
 
 ![Edit Docs editor dialog adding Approve steps on the Update docs workflow and removing Use applications, with a preview saying the removal takes effect now for Ivo and the addition is staged](../../../assets/altar/nexus/sigils-edit.png)
 
-**New Sigil** and **Copy as custom Sigil** open the editor with a copy of an existing Sigil. **Edit** opens the same editor for a custom Sigil.
+**New Sigil** and **Copy** open the editor with a copy of an existing Sigil. **Edit** opens the same editor for any Sigil, defaults included.
 
 | Field | Content |
 | --- | --- |
@@ -117,7 +121,7 @@ Selecting a row opens the Inspector without changing anything. From top to botto
 
 ### Who may give a Sigil
 
-Giving a Sigil, editing one, or adding a permission requires **Manage access**. In addition, the acting user must hold every permission the Sigil will include, and only an Owner can give **Owner**. A user with **Manage access** therefore cannot give anyone, including themselves, more than they already have.
+Giving a Sigil, editing one, or adding a permission requires **Manage access**. In addition, the acting user must hold every permission the Sigil will include, and only an Owner can make another user an Owner. A user with **Manage access** therefore cannot give anyone, including themselves, more than they already have.
 
 ### Refused requests
 
@@ -125,22 +129,23 @@ Giving a Sigil, editing one, or adding a permission requires **Manage access**. 
 | --- | --- |
 | Name already used | Sigil names are unique. The message links to the existing Sigil. |
 | Permission the acting user does not hold | Only permissions the acting user also holds can be added. |
-| Edit or remove a built-in Sigil | Built-in Sigils ship with LychD. **Copy as custom Sigil** creates an editable copy. |
 | No permission selected | A Sigil needs at least one permission. |
 
 ## Additions to the earlier mockups
 
 - **Permissions in plain words** replace scope strings such as `altar:read`.
-- **One table** answers what each built-in Sigil allows.
-- **Not included** shows what a Sigil lacks before it is given.
-- **Named items** let a custom Sigil cover one workflow or project.
-- **Copies instead of edits** keep built-in Sigils the same on every instance.
+- **One table** answers what each default Sigil allows.
+- **Minor permissions** let a custom Sigil cover one workflow or project.
+- **Owner as a role** — an Owner has every permission without a checklist.
+- **Editable defaults** — setup creates Operator, Member, and Viewer as Runes, and upgrades keep local edits.
 - **Where Nexus checks them** lists the permission each Nexus view needs to open and to change.
 
 ## Open questions
 
 1. **Granularity** — Are 16 permissions enough? Should each application declare its own permissions instead of sharing **Use applications**?
-2. **Named items** — Should other permissions name items, such as one folder in Paths or one Soulstone?
+2. **Named items** — Should other permissions name items, such as one folder in Paths or one Soulstone? (Answer: yes, every area with named items gets minor permissions. Which areas follow Atlas and Loom, and in what order, is still open.)
 3. **A2A** — Which permissions will the A2A views need besides **Edit A2A**?
-4. **Release changes** — Should a release that adds a permission to a built-in Sigil ask an Owner first?
+4. **Release changes** — Should a release that adds a permission to a built-in Sigil ask an Owner first? (Answer: a release no longer changes Sigils. Owners get a new permission at once, and a user with **Manage access** adds it to other Sigils where needed.)
 5. **Viewer and Nexus** — Should **Viewer** include **View Nexus**, which shows folder paths and model endpoints?
+6. **Exceptions** — Should a major permission allow exceptions, such as running every workflow except one? Today a Sigil only allows, so a user's access is the sum of their Sigils. Exceptions would add deny rules like the nested rules in [Paths](../sandbox/paths.md#open-questions).
+7. **Role Sigils** — Should LychD ship default Sigils for its built-in workflows and applications, such as an SDLC runner or an Atelier worker? (Answer: later, once those workflows ship.)

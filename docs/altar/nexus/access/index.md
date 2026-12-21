@@ -1,6 +1,6 @@
 ---
 title: Access
-description: Nexus design for who can use a LychD instance and what each person may do. Covers how Users and Sigils relate, the built-in Sigils, the single-owner case, the rule that the Codex sets the most access while Nexus can reduce it at once, what saving does in locked and writable Codex modes, who sees a change and when, what happens to running work when access ends, what Access adds to the Nexus Overview, open questions, and the bearer tokens that protect Nexus today.
+description: Nexus design for who can use a LychD instance and what each person may do. Covers how Users and Sigils relate, the Owner role and default Sigils, the single-owner case, the rule that the Codex sets the most access while Nexus can reduce it at once, what saving does in locked and writable Codex modes, who sees a change and when, what happens to running work when access ends, what Access adds to the Nexus Overview, open questions, and the bearer tokens that protect Nexus today.
 icon: material/account-key-outline
 ---
 
@@ -31,22 +31,22 @@ Access opens from the **Access** row of the [Overview](../index.md) or from the 
 | | User | Sigil |
 | --- | --- | --- |
 | What it is | A person who can sign in | A named set of permissions |
-| Where it is kept | One Rune per user in `runes/access/users/` | One Rune per custom Sigil in `runes/access/sigils/`. Built-in Sigils ship with LychD. [Shared layout](../../../covenants/13-layout.md#shared-layout) |
-| What it holds | A name, a sign-in name, and Sigils, each with an optional end date | Permissions, each on a whole Altar area or on named items |
+| Where it is kept | One Rune per user in `runes/access/users/` | One Rune per Sigil in `runes/access/sigils/`, including the defaults setup creates. [Shared layout](../../../covenants/13-layout.md#shared-layout) |
+| What it holds | A name, a sign-in name, the Owner role if given, and Sigils, each with an optional end date | Permissions, each on a whole Altar area or on named items |
 | Kept outside the Codex | Sign-in credentials and signed-in devices | Nothing |
 
-- A user's access is the sum of that user's Sigils. A Sigil only allows. Nothing in a Sigil forbids, and suspension is the only way to block a user who holds Sigils.
+- A user's access is the sum of that user's Sigils. An Owner has every permission. A Sigil only allows. Nothing in a Sigil forbids, and suspension is the only way to block a user who holds Sigils.
 - A user without a Sigil can sign in and see only Settings.
 - A Sigil that nobody holds allows nothing.
 - An A2A peer, a Tether device, and a LychD service are not users. A device admitted through [Tether](../../../sepulcher/aspects/tether.md) can reach Altar, and the person using it still signs in.
 
-LychD ships four built-in Sigils: **Owner** for the person who installed LychD and anyone trusted equally, **Operator** for running the instance, **Member** for using it, and **Viewer** for looking without changing anything. [Sigils](sigils.md#permissions) lists what each allows.
+**Owner** is a role, not a Sigil, for the person who installed LychD and anyone trusted equally. Setup also creates three default Sigils, which can be edited: **Operator** for running the instance, **Member** for using it, and **Viewer** for looking without changing anything. [Owner and default Sigils](sigils.md#owner-and-default-sigils)
 
 ## One owner
 
-Installation creates the first user and gives that user the **Owner** Sigil. Most instances start with this one person, so Access must be useful before anyone else joins. For a single owner, Access is a security check rather than a list of people: it shows which devices are signed in, where Altar can be reached, and what sharing would allow. [Users](users.md#one-owner) shows this view.
+Installation creates the first user and makes that user an Owner. Most instances start with this one person, so Access must be useful before anyone else joins. For a single owner, Access is a security check rather than a list of people: it shows which devices are signed in, where Altar can be reached, and what sharing would allow. [Users](users.md#one-owner) shows this view.
 
-The last user with **Owner** cannot be suspended, removed, or lose the Sigil. If the owner is locked out, an authorized operator runs `lychd recovery` on the host. The command prints a short-lived, single-use code and keeps only its hash, expiry, and target Owner in protected host storage. The owner enters the code in Altar, Vessel forwards it to the host for verification, and the host invalidates it once redeemed. Vessel cannot issue or verify a code on its own.
+The last user with **Owner** cannot be suspended, removed, or lose the role. If the owner is locked out, an authorized operator runs `lychd recovery` on the host. The command prints a short-lived, single-use code and keeps only its hash, expiry, and target Owner in protected host storage. The owner enters the code in Altar, Vessel forwards it to the host for verification, and the host invalidates it once redeemed. Vessel cannot issue or verify a code on its own.
 
 ## Changing access
 
@@ -123,7 +123,7 @@ The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under P
 - **Signed-in devices** and **where Altar can be reached** — the information a single owner needs most.
 - **Immediate reductions** — ending access never waits for the host.
 - **End dates** — temporary access ends without anyone remembering to remove it.
-- **Built-in and custom Sigils** — built-in Sigils follow LychD releases, while custom Sigils change only when edited.
+- **Owner role and editable defaults** — an Owner has every permission, and every Sigil, defaults included, changes only when edited.
 
 ## Open questions
 
