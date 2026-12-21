@@ -6,7 +6,7 @@ icon: material/account-key-outline
 
 # :material-account-key-outline: Access
 
-> _Each hand that crosses the circle bears its mark._
+> _Ask and it shall be given to you._
 
 !!! summary "Introduction"
     A [User](users.md) is a person who can sign in to this instance. A [Sigil](sigils.md) is a named set of permissions. Each user holds one or more Sigils and may do whatever any of them allows. Access shows both views and changes them through the Codex, but any reduction of access takes effect at once.
