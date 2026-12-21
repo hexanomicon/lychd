@@ -6,7 +6,7 @@ icon: material/draw-pen
 
 # :material-draw-pen: Sigils
 
-> _A mark grants only what was drawn into it._
+> _On your mark._
 
 !!! summary "Introduction"
     A Sigil is a named set of permissions. LychD ships four built-in Sigils, and a user with **Manage access** can create custom Sigils from a copy. [Users](users.md) shows who holds which Sigil, and this page defines what each one allows. Changes follow [Changing access](index.md#changing-access).
