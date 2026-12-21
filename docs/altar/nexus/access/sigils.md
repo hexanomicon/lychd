@@ -50,14 +50,14 @@ From top to bottom, the view shows:
 | Atlas | **View projects** | Open projects and their history. | ✓ | ✓ | ✓ | ✓ |
 | Atlas | **Edit projects** | Create and change projects. | ✓ | — | — | — |
 | Loom | **View workflows** | Open workflows and their revisions. | ✓ | ✓ | ✓ | ✓ |
-| Loom | **Run workflows** | Start a workflow. | ✓ | ✓ | ✓ | — |
+| Loom | **Run workflows** | Start a workflow. A run can request the Soulstone switch its steps need, which waits for active work to finish. | ✓ | ✓ | ✓ | — |
 | Loom | **Edit workflows** | Create and change workflows. | ✓ | — | — | — |
 | Loom | **Approve steps** | Approve or decline a step that waits for a person. | ✓ | ✓ | — | — |
 | Orb | **View all runs** | See the runs of every user. Without it, a user sees only their own runs. | ✓ | ✓ | — | ✓ |
 | Nexus | **View Nexus** | Open Nexus and view Sigils without changing anything. | ✓ | ✓ | — | ✓ |
 | Nexus | **Edit sandbox** | Change Paths and Execution. | ✓ | ✓ | — | — |
 | Nexus | **Edit Animators** | Add, edit, and remove Soulstones and Portals. | ✓ | ✓ | — | — |
-| Nexus | **Switch Soulstones** | Switch or stop a Soulstone after active work finishes. | ✓ | ✓ | — | — |
+| Nexus | **Switch Soulstones** | Switch or stop any Soulstone from Nexus after active work finishes. | ✓ | ✓ | — | — |
 | Nexus | **Force switch** | Interrupt active work during a switch. | ✓ | — | — | — |
 | Nexus | **Manage access** | Open Users and change users and Sigils. | ✓ | — | — | — |
 | Nexus | **Edit A2A** | Change peers and what this instance shares with them. | ✓ | — | — | — |

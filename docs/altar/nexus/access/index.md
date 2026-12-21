@@ -46,7 +46,7 @@ LychD ships four built-in Sigils: **Owner** for the person who installed LychD a
 
 Installation creates the first user and gives that user the **Owner** Sigil. Most instances start with this one person, so Access must be useful before anyone else joins. For a single owner, Access is a security check rather than a list of people: it shows which devices are signed in, where Altar can be reached, and what sharing would allow. [Users](users.md#one-owner) shows this view.
 
-The last user with **Owner** cannot be suspended, removed, or lose the Sigil. If the owner is locked out, the host issues a new Owner sign-in link through the host CLI, which Vessel cannot do on its own.
+The last user with **Owner** cannot be suspended, removed, or lose the Sigil. If the owner is locked out, an authorized operator runs `lychd recovery` on the host. The command prints a short-lived, single-use code and keeps only its hash, expiry, and target Owner in protected host storage. The owner enters the code in Altar, Vessel forwards it to the host for verification, and the host invalidates it once redeemed. Vessel cannot issue or verify a code on its own.
 
 ## Changing access
 
@@ -128,14 +128,13 @@ The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under P
 ## Open questions
 
 1. **Sigil meaning** — Earlier designs used Sigil for the authority record attached to one request. These pages use it for the named set of permissions a user holds. The meaning needs confirmation, and the [Lexicon](../../../lexicon/inner-tongue.md) and [Ward](../../../sepulcher/aspects/ward.md) must match it.
-2. **Sign-in** — Should users sign in with passkeys, passwords, or both? How does the first Owner sign in after installation?
-(Answer: We keeping passwords only for now)
-3. **Content** — Can an Owner read other users' conversations and results, or only manage their access?
-4. **Removed users' content** — When a user is removed, are that user's conversations and results kept, handed to another user, or deleted?
-5. **Recovery** — Which host command issues a new Owner sign-in link, and what must the host operator prove to use it?
-6. **Remote owners** — In locked mode, adding a user needs someone at the host. Should the [future browser approval](../../../covenants/25-hitl.md#future-browser-approval) cover access changes?
-7. **Reload** — Additions reach Vessel at its next start. Should Vessel reload access while running, as [Paths](../sandbox/paths.md#open-questions) also asks?
-8. **Sessions** — How long does a device stay signed in, and does inactivity sign it out?
+2. **Sign-in** — Should users sign in with passkeys, passwords, or both? How does the first Owner sign in after installation? (Answer: passwords only for now. The first Owner's sign-in is still open.)
+3. **Content** — Can an Owner read other users' conversations and results, or only manage their access? (Answer: the host operator can always read them from the database, so Access cannot hide them. Whether Altar shows them to an Owner is deferred.)
+4. **Removed users' content** — When a user is removed, are that user's conversations and results kept, handed to another user, or deleted? (Answer: kept. Removal deactivates the user, and the content stays with that user. It can be archived or deleted later.)
+5. **Recovery** — Which host command issues a new Owner sign-in link, and what must the host operator prove to use it? (Answer: `lychd recovery` prints a single-use code, as described in [One owner](#one-owner). Which host accounts may run it is still open.)
+6. **Remote owners** — In locked mode, adding a user needs someone at the host. Should the [future browser approval](../../../covenants/25-hitl.md#future-browser-approval) cover access changes? (Answer: no. In locked mode, access changes are approved only through the host CLI, because browser approval would add a privileged web surface. Remote access management works only in writable mode for now. Browser approval for access would need its own security design in which the host verifies the exact change.)
+7. **Reload** — Additions reach Vessel at its next start. Should Vessel reload access while running, as [Paths](../sandbox/paths.md#open-questions) also asks? (Answer: yes, by default. To shrink the attack surface, the operator can configure Vessel to apply additions only at restart. The risk is smaller than a writable Codex but of the same kind.)
+8. **Sessions** — How long does a device stay signed in, and does inactivity sign it out? (Answer: configurable. The operator sets the session length and the inactivity timeout. The defaults are still open.)
 9. **Power loss** — The changes in [Changing access](#changing-access) that take effect at once, such as a sign-out or a suspension, must still hold after a power cut. If the host loses power after a change takes effect but before Vessel records it, the device or user could regain access at the next start. Should Vessel record each change before it applies it?
 
 ## Current API

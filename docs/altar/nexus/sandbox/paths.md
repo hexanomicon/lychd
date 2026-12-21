@@ -163,7 +163,7 @@ The earlier Nexus mockups had no Paths screen. The Overview Inspector summarised
 
 ## Open questions
 
-1. **Reload** — Vessel reads the lists at startup. Should it reload grants while running, so that an applied change needs no restart?
+1. **Reload** — Vessel reads the lists at startup. Should it reload grants while running, so that an applied change needs no restart? (Answer: yes, by default. The operator can configure Vessel to apply changes only at restart, as [Access](../access/index.md#open-questions) describes.)
 2. **Profiles** — the configuration has one global pair of lists, while [Sandbox](index.md) describes rules per service and job profile. Should Paths add a profile selector now or later?
 3. **Widening access** — should sharing a folder read-write, or widening its access, need host approval even when the Codex is writable?
 4. **LychD folders** — the API does not report them yet. Which folders belong in the group? Can the Magus change `models_dir` here or only on the host?

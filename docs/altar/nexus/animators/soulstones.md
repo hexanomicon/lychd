@@ -82,7 +82,7 @@ During the switch, a banner shows the current step, the rows show **Stopping** a
 
 If the connection drops during a switch, Nexus asks Reactor for the Soulstone's state instead of sending the request again.
 
-A run can also request a switch within its existing grants. Its entry in **Recent switches** names the run and links to [Orb](../../orb/index.md).
+A workflow run can also request the switch its steps need. **Run workflows** allows this without **Switch Soulstones**, because only a user with **Edit workflows** chooses which Soulstone a step uses. The switch waits for active work to finish, and its entry in **Recent switches** names the run and links to [Orb](../../orb/index.md).
 
 **Stop** uses the same drain and confirmation, with nothing started afterwards.
 
