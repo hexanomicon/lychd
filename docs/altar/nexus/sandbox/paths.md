@@ -61,7 +61,7 @@ Selecting a row opens the Inspector in the right panel. Selecting a row only sho
 2. **What it allows** — the consequence in plain words, including access inherited from or overridden by a parent folder.
 3. **Enforcement** — one row for each layer (Vessel checks, Coffin, Container) and when it was last checked.
 4. **Source** — the setting that holds the rule (`library_sources` or `work_sources`) and when Vessel loaded it.
-5. **Used by** — the Vessel service and jobs. Today every job inherits Vessel’s folders. Per-profile rules would appear here.
+5. **Used by** — the Vessel service, running jobs, and Loom workflows that need the folder. Today every job inherits Vessel’s folders, so this shows only Vessel.
 6. **Actions** — **Make read only** or **Make read and write**, **Open in Files**, and **Stop sharing**.
 
 A LychD folder shows the same information without actions, plus one sentence on why LychD keeps it fixed.
@@ -108,7 +108,10 @@ Nexus disables the button and explains the refusal next to the field:
 
 The **Stop sharing** confirmation shows the folder’s access before and after the change. If a parent folder stays shared, the folder remains reachable through it, and the dialog says so. The Magus can also remove a **Missing** folder.
 
-Withdrawing access affects running jobs. A job keeps running only if the launcher can verify that the withdrawn access is gone. Otherwise, the launcher stops the job and its descendants. [Withdrawing access](../../../sepulcher/processes.md#withdrawing-access) · [Job lifetime](../../../sepulcher/processes.md#job-lifetime)
+Withdrawing access can stop work, so the confirmation lists what depends on the folder:
+
+- **Running jobs** that use it. A job keeps running only if the launcher can verify that the withdrawn access is gone. Otherwise, the launcher stops the job and its descendants. [Withdrawing access](../../../sepulcher/processes.md#withdrawing-access) · [Job lifetime](../../../sepulcher/processes.md#job-lifetime)
+- **Loom workflows** with steps that need it. Stopping a job does not stop its workflow from starting it again, so Loom marks those steps as unavailable until the Magus changes the workflow or shares the folder again.
 
 ## Saving
 
@@ -170,6 +173,7 @@ The earlier Nexus mockups had no Paths screen. The Overview Inspector summarised
 8. **Draft lifecycle** — how does Nexus learn that the host applied or refused a draft? Can one Magus discard another Magus’s staged change?
 9. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both?
 10. **Bridge** — should a conversation choose from the shared folders, so that Paths sets the limit and Bridge picks within it?
+11. **Workflow folders** — the withdrawal warning and **Used by** need Loom steps to declare the folders they use. How does a step declare one, and does Loom check it before a run?
 
 ## Current API
 
