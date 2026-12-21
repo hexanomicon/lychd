@@ -20,7 +20,7 @@ icon: material/cube-outline
 
 ## Decision
 
-For R1, Vessel, PostgreSQL, and each Soulstone Animator can run natively or in a container. The Linux default for Vessel is a rootless container. Switching Vessel leaves the database in place if its endpoint stays reachable. To move PostgreSQL itself, see [Layout](13-layout.md#shared-layout).
+For R1, each Soulstone Animator can run natively or in a container. Vessel and PostgreSQL always run in containers, rootless Podman on Linux, including during development. Switching Vessel leaves the database in place if its endpoint stays reachable. To move PostgreSQL itself, see [Layout](13-layout.md#shared-layout).
 
 ### Networking
 
@@ -28,8 +28,6 @@ Vessel connects directly to PostgreSQL and to each Soulstone’s model API. Set 
 
 | Vessel | PostgreSQL or Soulstone on the same machine | Address used by Vessel |
 | --- | --- | --- |
-| Native | Native | Host loopback, e.g. `127.0.0.1:5432`. |
-| Native | Container | Publish the service port on host loopback. With `-p 127.0.0.1:15432:5432`, Vessel connects to `127.0.0.1:15432`. |
 | Container | Native | Use the host address reachable from Vessel’s network, e.g. `http://host.containers.internal:8000`. The service must accept connections over that route. |
 | Container | Container | On a shared Podman network with DNS, use the service alias and container port, e.g. `postgres:5432` or `http://soulstone-a:8000`. No host port is needed. |
 
@@ -52,6 +50,14 @@ The installer’s registration interface installs service definitions and config
 Managed containers for Vessel, PostgreSQL, and Animators follow this service lifecycle. A dedicated [Tomb](../sepulcher/tombs.md) follows its job’s lifecycle. Their adapters can share the translation of mounts and networking. A job inside Vessel’s existing container has its own execution scope under the existing container limits. [Job lifetime](../sepulcher/processes.md#job-lifetime) · [Backend packages](11-backend.md#runtime-packages)
 
 Prefer Podman Quadlets for managed containers. On Linux, the host’s systemd owns the units. On macOS and Windows, one systemd instance in the running Podman Machine can supervise multiple containers. The workload images do not need their own systemd. The host Reactor coordinates [switches across service managers](../sepulcher/reactor.md#switching-soulstones). [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html) · [Podman Machine](https://docs.podman.io/en/latest/markdown/podman-machine-init.1.html)
+
+### Vessel image
+
+The Containerfile builds one image for Vessel for R1, on the machine that runs it. Its base image is pinned by digest, and a builder stage installs the locked dependencies with the `server` extra so the final stage carries no build tools. The image holds no secret and no `lychd.toml`, and it includes the license and the third-party notices of the packages it ships.
+
+The image sets a numeric non-root user so a plain container run works, and the deployment definition maps the host user over it. Vessel rejects UID 0. The image cannot rely on a home directory or a writable application directory. The deployment definition references the approved output digest of the local image and never pulls at startup, so a missing image fails with a clear message.
+
+The deployment definition publishes `server.port` on host loopback and mounts the Codex read-only. Credentials arrive as files. One image runs both the long-running Vessel and the short-lived preparation step through different commands, so the code and its migrations always match. [Vessel](../sepulcher/vessel/index.md#starting)
 
 ### Deployment definitions
 
