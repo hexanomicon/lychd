@@ -135,6 +135,7 @@ The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under P
 6. **Remote owners** — In locked mode, adding a user needs someone at the host. Should the [future browser approval](../../../covenants/25-hitl.md#future-browser-approval) cover access changes?
 7. **Reload** — Additions reach Vessel at its next start. Should Vessel reload access while running, as [Paths](../sandbox/paths.md#open-questions) also asks?
 8. **Sessions** — How long does a device stay signed in, and does inactivity sign it out?
+9. **Power loss** — The changes in [Changing access](#changing-access) that take effect at once, such as a sign-out or a suspension, must still hold after a power cut. If the host loses power after a change takes effect but before Vessel records it, the device or user could regain access at the next start. Should Vessel record each change before it applies it?
 
 ## Current API
 
