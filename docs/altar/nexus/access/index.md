@@ -129,6 +129,7 @@ The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under P
 
 1. **Sigil meaning** — Earlier designs used Sigil for the authority record attached to one request. These pages use it for the named set of permissions a user holds. The meaning needs confirmation, and the [Lexicon](../../../lexicon/inner-tongue.md) and [Ward](../../../sepulcher/aspects/ward.md) must match it.
 2. **Sign-in** — Should users sign in with passkeys, passwords, or both? How does the first Owner sign in after installation?
+(Answer: We keeping passwords only for now)
 3. **Content** — Can an Owner read other users' conversations and results, or only manage their access?
 4. **Removed users' content** — When a user is removed, are that user's conversations and results kept, handed to another user, or deleted?
 5. **Recovery** — Which host command issues a new Owner sign-in link, and what must the host operator prove to use it?
