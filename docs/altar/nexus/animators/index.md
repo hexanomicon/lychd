@@ -1,6 +1,6 @@
 ---
 title: Animators
-description: Nexus design for the models LychD can use. Covers what Soulstones (local model engines) and Portals (remote providers) share and where they differ, the readiness and configuration labels both views use, what Animators add to the Nexus Overview, the difference between editing a Rune and switching a running Soulstone, what saving does, who sees a change and when, and the Rune schema that exists today.
+description: The models LychD can use, local Soulstones and remote Portals, and how editing a Rune differs from switching a running Soulstone.
 icon: material/lightning-bolt-outline
 ---
 

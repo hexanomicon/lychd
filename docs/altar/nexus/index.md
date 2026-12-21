@@ -1,6 +1,6 @@
 ---
 title: Nexus
-description: The operator’s view of a Vessel instance. Introduces Sandbox (which folders and commands Vessel and its jobs may use), Animators (which local and remote models can answer), and Access (who can use the instance and what each person may do). Covers the planned overview and its security status, the file preview endpoint, and the token for the read-only Sandbox API.
+description: The operator’s view of a Vessel instance, its security status, and the entry to Sandbox, Animators, and Access.
 icon: material/lan
 ---
 

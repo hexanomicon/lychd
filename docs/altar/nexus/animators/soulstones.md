@@ -1,6 +1,6 @@
 ---
 title: Soulstones
-description: Nexus design for local model engines. Covers the Soulstone list grouped by shared GPU, the Inspector for a selected Soulstone, switching which Soulstone holds the GPU and what happens to active work, adding a Soulstone and editing its model file, port, and GPU, the fields only the host can change, what saving needs, other states such as a missing model file or an unreachable Reactor, and open questions.
+description: The local model engines on this machine, how Nexus switches which one holds a GPU, and how it adds or edits one.
 icon: material/campfire
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Sigils
-description: Nexus design for Sigils, the named sets of permissions a user holds. Covers the Sigil list, the sixteen permissions by Altar area and which default Sigil includes each, limiting a permission to named workflows or projects, which permissions the Paths, Execution, Soulstones, Portals, Users, and Sigils views check, the Owner role and the editable default Sigils, the Inspector for a selected Sigil, creating and editing a custom Sigil with immediate removals and staged additions, who may give a Sigil, refused requests, and open questions.
+description: The permissions a user can hold, which ones the default Sigils include, and how Nexus creates and edits a Sigil.
 icon: material/draw-pen
 ---
 
@@ -31,9 +31,10 @@ From Sigils, the reader goes to [Users](users.md) to give a Sigil or to see who 
 
 From top to bottom, the view shows:
 
-1. **Header** — when Nexus captured the snapshot and the Codex mode.
-2. **Defaults** — Operator, Member, and Viewer, created at setup.
-3. **Custom** — the Sigils created on this instance, with **New Sigil**.
+1. **Defaults** — Operator, Member, and Viewer, created at setup.
+2. **Custom** — the Sigils created on this instance, with **New Sigil**.
+
+The snapshot time, the Codex mode, and staged changes appear in the Nexus sidebar, as in [Users](users.md#user-list).
 
 | Column | Content |
 | --- | --- |

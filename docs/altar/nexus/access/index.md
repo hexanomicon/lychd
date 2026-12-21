@@ -1,6 +1,6 @@
 ---
 title: Access
-description: Nexus design for who can use a LychD instance and what each person may do. Covers how Users and Sigils relate, the Owner role and default Sigils, the single-owner case, the rule that the Codex sets the most access while Nexus can reduce it at once, what saving does in locked and writable Codex modes, who sees a change and when, what happens to running work when access ends, what Access adds to the Nexus Overview, open questions, and the bearer tokens that protect Nexus today.
+description: Who can use a LychD instance and what each person may do, how access is added through the Codex or reduced at once, and what happens to running work when access ends.
 icon: material/account-key-outline
 ---
 
@@ -32,7 +32,7 @@ Access opens from the **Access** row of the [Overview](../index.md) or from the 
 | --- | --- | --- |
 | What it is | A person who can sign in | A named set of permissions |
 | Where it is kept | One Rune per user in `runes/access/users/` | One Rune per Sigil in `runes/access/sigils/`, including the defaults setup creates. [Shared layout](../../../covenants/13-layout.md#shared-layout) |
-| What it holds | A name, a sign-in name, the Owner role if given, and Sigils, each with an optional end date | Permissions, each on a whole Altar area or on named items |
+| What it holds | A name, a sign-in name, an optional note, the Owner role if given, and Sigils, each with an optional end date | Permissions, each on a whole Altar area or on named items |
 | Kept outside the Codex | Sign-in credentials and signed-in devices | Nothing |
 
 - A user's access is the sum of that user's Sigils. An Owner has every permission. A Sigil only allows. Nothing in a Sigil forbids, and suspension is the only way to block a user who holds Sigils.
@@ -70,7 +70,7 @@ Vessel stores each immediate reduction in its database. The reduction stays in f
 
 | Codex mode | Additions | Reductions |
 | --- | --- | --- |
-| **Locked** (default) | Vessel adds the change to the deployment's draft under `shared/`. The row shows **Staged**, and a banner counts the staged changes. | Take effect at once. Vessel also stages the Codex edit, and the row shows **Suspended**, or **Removed** with **Staged**, until the host applies the draft. |
+| **Locked** (default) | Vessel adds the change to the deployment's draft under `shared/`. The row shows **Staged**, and the Nexus sidebar counts the staged changes. | Take effect at once. Vessel also stages the Codex edit, and the row shows **Suspended**, or **Removed** with **Staged**, until the host applies the draft. |
 | **Writable** | Vessel validates the change and writes it to the Codex. The row shows **Restart required** until Vessel loads it. | Take effect at once, and Vessel writes the Codex edit at the same time. |
 
 In locked mode, the host operator applies the draft with the [Updater](../../../covenants/12-configuration.md#applying-a-staged-edit), which installs every staged change together, including staged changes from Paths and the Animators views. If the host operator discards a staged removal, the immediate reduction stays in force until someone lifts it, so discarding a draft never restores access by itself.

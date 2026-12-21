@@ -1,6 +1,6 @@
 ---
 title: Portals
-description: Nexus design for remote model providers. Covers the Portal list, the Inspector for a selected Portal, how a key is referenced by name and never shown, the direct and proxy routes, the notice that requests leave the machine, checking a connection, adding and editing a Portal, what saving needs, other states such as a missing or rejected key or an unreachable proxy, and open questions.
+description: The remote model providers LychD can call, how Nexus keeps their keys hidden, and how it adds, edits, or checks one.
 icon: material/cloud-arrow-up-outline
 ---
 

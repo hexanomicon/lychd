@@ -1,6 +1,6 @@
 ---
 title: Users
-description: Nexus design for the people who can sign in to a LychD instance. Covers the user list, its header and statuses, the single-owner view, the Inspector for a selected user with Sigils, combined access, signed-in devices, and recent changes, adding a user and creating a one-time sign-in link, suspending or removing a user and signing out a device with immediate effect, refused requests, other states, and open questions.
+description: The people who can sign in to a LychD instance, their signed-in devices, and how Nexus adds, suspends, or removes them.
 icon: material/account-multiple-outline
 ---
 
@@ -31,14 +31,14 @@ From Users, the reader goes to [Sigils](sigils.md) to see what a Sigil allows, t
 
 From top to bottom, the view shows:
 
-1. **Header** — when Nexus captured the snapshot, the Codex mode, and **Reach**, which says where Altar accepts connections: this computer, Tether peers, or the local network.
-2. **Draft banner** — shown while access changes are staged. It counts them and links to **Review draft**.
-3. **People** — one row per user, with the current user first and the others by name.
-4. **Add user** — opens the form described in [Adding a user](#adding-a-user).
+1. **Title** — **Users**, with **Add user** beside it, which opens the form described in [Adding a user](#adding-a-user).
+2. **List** — one row per user, with the current user first and the others by name. No section heading repeats the title.
+
+The Nexus sidebar shows when Nexus captured the snapshot, the Codex mode, and a count of staged changes that opens **Review draft**. Where Altar accepts connections appears in the Network row of the [Overview](../index.md#security-status), and for a single owner in [One owner](#one-owner).
 
 | Column | Content |
 | --- | --- |
-| User | The name, **You** for the current user, and the sign-in name. |
+| User | The name, and below it **You** for the current user or the user's note if set. The sign-in name appears in the Inspector. |
 | Sigils | **Owner** for an Owner, and each Sigil the user holds, with its end date. |
 | Status | The state of the user, described below. |
 | Last seen | The last request from any of the user's devices, or the expiry of an unused sign-in link. |
@@ -70,7 +70,7 @@ The Owner role shows that the last Owner cannot be suspended or removed and that
 
 Selecting a row opens the Inspector in the right panel without changing anything. From top to bottom, it shows:
 
-1. **Identity** — the name, the Rune path, and the status.
+1. **Identity** — the name, the sign-in name, the note, the Rune path, and the status.
 2. **Sigils** — the Owner role if given, and each Sigil, when and by whom it was given, and its end date.
 3. **Can do** — the combined access by Altar area, in the layout of a Sigil's [Allows](sigils.md#selected-sigil) list. The user sees the same list under **My access**.
 4. **Signed in on** — each device by browser and system, how it connects (this computer or a named Tether peer), its last activity, and **Sign out**.
@@ -84,7 +84,7 @@ The right panel keeps the tabs Altar uses everywhere, so the Bridge conversation
 ![Add a user dialog with the name Ravi, the Member Sigil selected among five Sigils, no end date, and a preview saying the new user is staged until the host applies the draft](../../../assets/altar/nexus/users-add.png)
 
 1. **Add user** opens the dialog.
-2. The name is shown in Altar. The sign-in name uses lowercase letters, digits, and single hyphens, is unique on the instance, and names the user's Rune, so it stays fixed.
+2. The name is shown in Altar. The sign-in name uses lowercase letters, digits, and single hyphens, is unique on the instance, and names the user's Rune, so it stays fixed. An optional note, such as a team or a role, appears under the name in the list.
 3. The Sigils list offers every Sigil with a one-line summary, and **Owner** above them, which only an Owner can choose. The dialog disables a Sigil that the acting user may not give, as described in [Who may give a Sigil](sigils.md#who-may-give-a-sigil).
 4. **Until** sets an optional end date for the chosen Sigils. On that date, the access ends without host approval.
 5. **After this change** describes what the user will be able to do and whether the new user is staged or saved.
@@ -131,10 +131,10 @@ Nexus disables **Suspend** and explains why for the last Owner and for the actin
 | State | What Users shows |
 | --- | --- |
 | Only the owner | The view in [One owner](#one-owner). |
-| Codex writable | Additions show **Restart required**. The header shows **Writable** with a warning that links to the [Overview](../index.md#security-status). |
+| Codex writable | Additions show **Restart required**. The sidebar shows **Writable** with a warning that links to the [Overview](../index.md#security-status). |
 | Sign-in link expired | The user stays **Invited**, **Last seen** says **Link expired**, and **New sign-in link** creates another. |
 | Draft refused | Additions show **Out of date**. Reductions stay in force and show **Out of date** next to **Suspended** or **Removed**. |
-| Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
+| Refresh failed | The sidebar keeps the last capture time and adds **Could not refresh**. |
 
 ## Additions to the earlier mockups
 
