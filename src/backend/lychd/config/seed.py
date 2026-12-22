@@ -11,13 +11,13 @@ from pydantic import BaseModel
 from lychd.config.runes.animation import PortalConfig, SoulstoneConfig
 from lychd.config.settings import SettingsDocument
 from lychd.config.toml import render_template
-from lychd.system.constants import PATH_LYCHD_TOML, PATH_PORTAL_RUNES_DIR, PATH_RUNES_DIR, PATH_SOULSTONE_RUNES_DIR
+from lychd.system.constants import PATH_LYCHD_TOML, PATH_PORTALS_DIR, PATH_SOULSTONES_DIR
 
 # The example runes lack required values. The loader reads only *.toml, so they stay inactive until renamed.
 SEEDS: Final[dict[Path, type[BaseModel]]] = {
     PATH_LYCHD_TOML: SettingsDocument,
-    PATH_RUNES_DIR / PATH_SOULSTONE_RUNES_DIR / "soulstone.toml.example": SoulstoneConfig,
-    PATH_RUNES_DIR / PATH_PORTAL_RUNES_DIR / "portal.toml.example": PortalConfig,
+    PATH_SOULSTONES_DIR / "soulstone.toml.example": SoulstoneConfig,
+    PATH_PORTALS_DIR / "portal.toml.example": PortalConfig,
 }
 """Schema documented by each starter file, keyed by its path under the Codex."""
 

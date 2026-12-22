@@ -19,16 +19,16 @@ from lychd.config.settings import SettingsDocument
 from lychd.config.unique import validate_unique_fields
 from lychd.system.constants import (
     PATH_LYCHD_TOML,
-    PATH_PORTAL_RUNES_DIR,
+    PATH_PORTALS_DIR,
     PATH_RUNES_DIR,
-    PATH_SOULSTONE_RUNES_DIR,
+    PATH_SOULSTONES_DIR,
 )
 
 RUNE_SCHEMAS: Final[dict[Path, type[RuneConfig]]] = {
-    PATH_SOULSTONE_RUNES_DIR: SoulstoneConfig,
-    PATH_PORTAL_RUNES_DIR: PortalConfig,
+    PATH_SOULSTONES_DIR: SoulstoneConfig,
+    PATH_PORTALS_DIR: PortalConfig,
 }
-"""Rune schema for each directory under runes/, which also covers the folders nested in it."""
+"""Rune schema for each rune directory, relative to the Codex, which also covers the folders nested in it."""
 
 
 class CodexError(ValueError):
@@ -135,18 +135,18 @@ def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
     # Merged values by file. A parent has a shorter path than its children, so it comes first.
     merged: dict[Path, dict[str, object] | None] = {}
     for path in sorted(_rune_files(runes_dir, problems), key=lambda item: (len(item.parts), item)):
-        relative = path.relative_to(runes_dir)
-        source = (PATH_RUNES_DIR / relative).as_posix()
+        relative = PATH_RUNES_DIR / path.relative_to(runes_dir)
+        source = relative.as_posix()
         kind = next((kind for kind in RUNE_SCHEMAS if kind in relative.parents), None)
         if kind is None:
-            known = ", ".join(sorted((PATH_RUNES_DIR / kind).as_posix() + "/" for kind in RUNE_SCHEMAS))
+            known = ", ".join(sorted(kind.as_posix() + "/" for kind in RUNE_SCHEMAS))
             problems.append(f"{source}: not in a rune directory. Move it into one of {known}")
             continue
         data = _parse(path, source, problems)
         if data is not None and relative.parent != kind:
             parent = relative.parent.with_name(relative.parent.name + ".toml")
             if parent not in merged:
-                problems.append(f"{source}: its parent rune {(PATH_RUNES_DIR / parent).as_posix()} does not exist")
+                problems.append(f"{source}: its parent rune {parent.as_posix()} does not exist")
                 data = None
             elif (inherited := merged[parent]) is None:
                 problems.append(f"{source}: not checked, because its parent rune cannot be read")
