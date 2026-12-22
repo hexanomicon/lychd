@@ -128,18 +128,6 @@ Nexus checks a form as the operator fills it in, and Vessel checks the Rune agai
 | Bridge users | When the Animator is **Ready** after the change | Replies in progress finish. New messages wait until a chat model is **Ready**. |
 | Running jobs and runs | They keep the active configuration until Vessel restarts. | Work on the outgoing Soulstone drains first. A run that needs it waits. |
 
-## Additions to the earlier mockups
-
-The earlier Nexus mockups listed **Capabilities** and **Transitions** under Operations, and the Overview Inspector summarized inference as **Ready**. These additions make the views follow what the operator edits and what the host does:
-
-- **Animators group** — Soulstones and Portals replace the model rows of Capabilities. Under A2A, Capabilities now describes what the instance offers to peers.
-- **Switches in place** — a switch appears where it starts, in the Soulstones banner and the Inspector, instead of a separate Transitions view.
-- **One row per Animator** — matches the Rune the operator edits and the ID Reactor switches.
-- **Separate chips** — a staged edit cannot hide whether a model answers.
-- **Unknown stays Unknown** — an old check never reads as a working model.
-- **No Animator configured** — a new installation gets a next step instead of an empty summary.
-- **Default badge** — shows which Animator Bridge depends on before a switch stops it.
-
 ## Open questions
 
 1. **Default** — Where does the Bridge default live: a Codex setting, an operator preference, or each conversation? Can a Portal be the default?

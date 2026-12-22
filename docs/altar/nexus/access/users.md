@@ -136,15 +136,6 @@ Nexus disables **Suspend** and explains why for the last Owner and for the actin
 | Draft refused | Additions show **Out of date**. Reductions stay in force and show **Out of date** next to **Suspended** or **Removed**. |
 | Reactor unreachable | Reactor reports changes, so Users keeps the last known state, shows **Reactor Unreachable** in the sidebar, and cannot confirm that a change took effect. |
 
-## Additions to the earlier mockups
-
-- **Can do** shows the combined access of one user, matching **My access**, instead of a list of separate grants.
-- **Signed in on** gives every device its own **Sign out**.
-- **Statuses** for staged, invited, suspended, and removed users show what is in force and what waits for the host.
-- **One-time sign-in links** keep passwords out of Nexus.
-- **Suspend before remove** offers an immediate step that can be reversed.
-- **Work that stopped** keeps the consequences of ending access next to the user.
-
 ## Open questions
 
 1. **Activity** — Should the Inspector list recent sign-ins with their source, or does that belong in a separate audit view?

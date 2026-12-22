@@ -127,16 +127,6 @@ Rune edits follow [Saving](index.md#saving). For a Portal:
 | Proxy not configured | **Through proxy** is disabled in the form. |
 | Reactor unreachable | Reactor reports changes, so Portals keeps the last known state, shows **Reactor Unreachable** in the header, and cannot confirm that a change took effect. |
 
-## Additions to the earlier mockups
-
-The earlier Nexus mockups listed a Portal as a read-only row with an unknown state. These additions let the operator manage it without seeing a key:
-
-- **Route and Key columns** show who holds each key and whether it exists, without its value.
-- **The egress notice** says plainly that requests leave the machine and that spending is not capped.
-- **Check connection** turns **Not checked** into a real result when the operator asks for one.
-- **Proxy status in the header** explains why every proxy Portal is **Unreachable** at once.
-- **The route choice when adding** puts the decision about key custody in front of the operator.
-
 ## Open questions
 
 1. **Model list** — Should a Portal Rune list the models it may use, so that new models from a provider are not used without review?

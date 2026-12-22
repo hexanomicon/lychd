@@ -112,18 +112,6 @@ Access adds only warnings to the [security status](../index.md#security-status).
 
 A dot beside Users in the sidebar marks a staged reduction or an expired sign-in link.
 
-## Additions to the earlier mockups
-
-The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under People and access. IAM listed each grant with its action, object, and role. These changes follow from making a Sigil the thing an owner gives:
-
-- **Sigils replace roles and grants** — a reader compares a few named Sigils instead of following a grant per action and object. The Inspector of a user still shows the combined result under **Can do**.
-- **Colleagues moves out** — operators of other instances are not users of this one. They belong with the A2A peers.
-- **One owner** — a single-person instance gets a security check instead of an empty directory.
-- **Signed-in devices** and **where Altar can be reached** — the information a single owner needs most.
-- **Immediate reductions** — ending access never waits for the host.
-- **End dates** — temporary access ends without anyone remembering to remove it.
-- **Owner role and editable defaults** — an Owner has every permission, and every Sigil, defaults included, changes only when edited.
-
 ## Open questions
 
 1. **Sigil meaning** — Earlier designs used Sigil for the authority record attached to one request. These pages use it for the named set of permissions a user holds. The meaning needs confirmation, and the [Lexicon](../../../lexicon/inner-tongue.md) and [Ward](../../../sepulcher/aspects/ward.md) must match it.

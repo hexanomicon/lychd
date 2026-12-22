@@ -137,15 +137,6 @@ Rune edits follow [Saving](index.md#saving). For a Soulstone:
 | Start failed | **Failed** with the reason from Reactor and **View log**. Reactor leaves the Soulstone it stopped offline. [Switching Soulstones](../../../sepulcher/reactor.md#switching-soulstones) |
 | Placement unavailable | **Unavailable** when the host has no launcher for the Soulstone's placement. The message links to [Execution](../sandbox/execution.md). |
 
-## Additions to the earlier mockups
-
-- **Share one GPU** shows which Soulstones a switch stops before the operator starts one.
-- **The switch confirmation** names the work that must finish and warns when the Bridge default stops.
-- **Recent switches** keeps each switch next to the Soulstone it changed.
-- **Fields set on the host** stay visible but locked, so the operator knows where to change them.
-- **The GPU memory note** admits that LychD does not check whether a larger model fits.
-- **The empty state** turns model files already in the models folder into a first step.
-
 ## Open questions
 
 1. **Conflicts** — Where are conflicts declared? `[lychd].alliances` names groups that may run together, but no Rune field places a Soulstone in a group yet.

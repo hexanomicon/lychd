@@ -51,10 +51,12 @@ The table lists the major permissions. A minor permission names its items after 
 | --- | --- | --- | --- | --- | --- |
 | Bridge | **Use Bridge** | Converse and start runs from a conversation. | ✓ | ✓ | — |
 | Atlas | **View projects** | Open projects and their history. | ✓ | ✓ | ✓ |
-| Atlas | **Edit projects** | Create and change projects. | — | — | — |
+| Atlas | **Create projects** | Create new projects. | — | — | — |
+| Atlas | **Edit projects** | Change existing projects. | — | — | — |
 | Loom | **View workflows** | Open workflows and their revisions. | ✓ | ✓ | ✓ |
 | Loom | **Run workflows** | Start a workflow. A run can request the Soulstone switch its steps need, which waits for active work to finish. | ✓ | ✓ | — |
-| Loom | **Edit workflows** | Create and change workflows. | — | — | — |
+| Loom | **Create workflows** | Create new workflows. | — | — | — |
+| Loom | **Edit workflows** | Change existing workflows. | — | — | — |
 | Loom | **Approve steps** | Approve or decline a step that waits for a person. | ✓ | — | — |
 | Orb | **View all runs** | See the runs of every user. Without it, a user sees only their own runs. | ✓ | — | ✓ |
 | Nexus | **View Nexus** | Open Nexus and view Sigils without changing anything. | ✓ | — | ✓ |
@@ -66,11 +68,11 @@ The table lists the major permissions. A minor permission names its items after 
 | Nexus | **Edit A2A** | Change peers and what this instance shares with them. | — | — | — |
 | Applications | **Use applications** | Open applications such as Scavenger and Atelier. | ✓ | ✓ | — |
 
-An Owner has all 16 major permissions. By default, **Operator** includes 11, **Member** 5, and **Viewer** 4.
+An Owner has all 18 major permissions. By default, **Operator** includes 11, **Member** 5, and **Viewer** 4.
 
 ### Minor permissions
 
-In a custom Sigil, an Atlas permission can cover only named projects and a Loom permission only named workflows. For example, **Release approver** allows **Approve steps** only in the Release review workflow. Every workflow, including the built-in workflows LychD ships, has its own minor permissions, and the Loom Inspector shows their names so that a Sigil can include them. The default Sigils start with only major permissions. Atlas and Loom get minor permissions first, and other areas follow, as [Named items](#open-questions) describes.
+In a custom Sigil, a minor permission nests under its major one: **View projects** and **Edit projects** can cover only named projects, and **View workflows**, **Run workflows**, **Edit workflows**, and **Approve steps** only named workflows. In Orb, **View all runs** can cover only the runs of named workflows, so a user sees every run of those workflows and no others. **Create projects** and **Create workflows** have no minor permissions, because the item does not exist yet. The creator of a project or workflow can view and edit it. For example, **Release approver** allows **Approve steps** only in the Release review workflow. Every workflow, including the built-in workflows LychD ships, has its own minor permissions, and the Loom Inspector shows their names so that a Sigil can include them. The default Sigils start with only major permissions. Atlas and Loom get minor permissions first, and other areas follow, as [Named items](#open-questions) describes.
 
 ### Where Nexus checks them
 
@@ -132,19 +134,10 @@ Giving a Sigil, editing one, or adding a permission requires **Manage access**. 
 | Permission the acting user does not hold | Only permissions the acting user also holds can be added. |
 | No permission selected | A Sigil needs at least one permission. |
 
-## Additions to the earlier mockups
-
-- **Permissions in plain words** replace scope strings such as `altar:read`.
-- **One table** answers what each default Sigil allows.
-- **Minor permissions** let a custom Sigil cover one workflow or project.
-- **Owner as a role** — an Owner has every permission without a checklist.
-- **Editable defaults** — setup creates Operator, Member, and Viewer as Runes, and upgrades keep local edits.
-- **Where Nexus checks them** lists the permission each Nexus view needs to open and to change.
-
 ## Open questions
 
-1. **Granularity** — Are 16 permissions enough? Should each application declare its own permissions instead of sharing **Use applications**?
-2. **Named items** — Should other permissions name items, such as one folder in Paths or one Soulstone? (Answer: yes, every area with named items gets minor permissions. Which areas follow Atlas and Loom, and in what order, is still open.)
+1. **Granularity** — Are 18 permissions enough? Should each application declare its own permissions instead of sharing **Use applications**? (Answer: granularity comes from minor permissions nested under the major ones, such as viewing or editing only named projects or workflows, rather than from more major permissions. Creating is separate from editing. Whether each application declares its own permissions is still open.)
+2. **Named items** — Should other permissions name items, such as one folder in Paths or one Soulstone? (Answer: yes, every area with named items gets minor permissions. Orb follows Loom, because its runs belong to workflows. Which other areas follow, and in what order, is still open.)
 3. **A2A** — Which permissions will the A2A views need besides **Edit A2A**?
 4. **Release changes** — Should a release that adds a permission to a built-in Sigil ask an Owner first? (Answer: a release no longer changes Sigils. Owners get a new permission at once, and a user with **Manage access** adds it to other Sigils where needed.)
 5. **Viewer and Nexus** — Should **Viewer** include **View Nexus**, which shows folder paths and model endpoints?

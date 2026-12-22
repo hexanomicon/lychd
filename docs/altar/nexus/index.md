@@ -24,9 +24,6 @@ If the active Codex changed after the draft was staged, the Updater refuses it a
 
 ## Instance overview
 
-!!! note "Earlier mockups"
-    The mockups on this page show the earlier groups, **Operations** and **People and access**. [Animators](animators/index.md#additions-to-the-earlier-mockups) and [Access](access/index.md#additions-to-the-earlier-mockups) explain what replaces them.
-
 ![Instance overview](../../assets/altar/nexus/instance-overview.png)
 
 ### Security status
