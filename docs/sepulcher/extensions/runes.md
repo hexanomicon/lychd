@@ -77,7 +77,7 @@ A Soulstone with an `image` runs in a container registered by `lychd bind`. With
 `lychd.config.codex.load_codex` reads `lychd.toml` and every Rune as one configuration. It ignores environment overrides, so the result describes what the files declare. It reports every problem in every file at once, each naming the file and setting:
 
 - a file that cannot be read or is not valid TOML,
-- a setting that fails its schema, including unknown keys,
+- a setting that fails its schema, including unknown keys in any table,
 - a Rune outside the known directories,
 - a nested Rune whose parent is missing or unreadable,
 - an Animator name used twice,
@@ -99,7 +99,7 @@ If any file is invalid, bind changes nothing and lists every problem. Warnings, 
 
 ### Registration on Linux
 
-Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.config/containers/systemd/lychd/`. It swaps the whole directory and reloads the systemd user manager. A marker file proves ownership, so bind refuses a directory it did not create. It also refuses to run while another file in the search path has the name of a generated one, because Podman would silently use only one of them. The generated files need Podman 5.2 or newer for `NetworkAlias`. Podman searches subdirectories since 4.7.
+Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.config/containers/systemd/lychd/`. The search path can be a symbolic link, but not a mount point. It swaps the whole directory and reloads the systemd user manager. A marker file proves ownership, so bind refuses a directory it did not create. It also refuses to run while another file in the search path has the name of a generated one, because Podman would silently use only one of them. The generated files need Podman 5.2 or newer for `NetworkAlias`. Podman searches subdirectories since 4.7.
 
 | Event | Result |
 | --- | --- |
@@ -113,7 +113,7 @@ Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.c
 | Service | Published on host loopback | Notes |
 | --- | --- | --- |
 | `lychd-vessel` | `server.port` | Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Receives the application key as a Podman secret. For field-based PostgreSQL connections, it also receives the password secret. It reaches managed PostgreSQL at `postgres:5432`, whatever `host` and `port` say. |
-| `lychd-postgres` | `server.database.port` | Stores data in the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/` on Linux, which a native PostgreSQL can also use. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads its password from the secret named by `server.database.password_secret`. Other containers reach it as `postgres:5432`. |
+| `lychd-postgres` | `server.database.port` | Stores data in `cluster/` under the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/cluster/` on Linux, with any image version. A new major version refuses the old cluster until the operator upgrades it. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads its password from a file that holds the secret named by `server.database.password_secret`. Other containers reach it as `postgres:5432`. |
 | `lychd-soulstone-<name>` | The Rune's `port`, if set | Mounts the Rune's `mounts`, or `lychd.models_dir` (`~/models` by default) read-only at `/models`. Other containers reach it by its `name` on `container_port`. |
 
 Every generated resource carries the label `app=lychd`. The files contain no `[Install]` section, so registration does not configure autostart. [Service integration](../../covenants/08-services.md#integration)

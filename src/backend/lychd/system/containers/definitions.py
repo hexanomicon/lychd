@@ -71,6 +71,26 @@ class SecretEnv:
 
 
 @dataclass(frozen=True)
+class SecretFile:
+    """A secret from the engine's secret store, mounted as a file.
+
+    Attributes:
+        name (str): Name of the stored secret.
+    """
+
+    name: str
+
+    @property
+    def path(self) -> str:
+        """Locate the file inside the container.
+
+        Returns:
+            str: Podman's default path for a mounted secret.
+        """
+        return f"/run/secrets/{self.name}"
+
+
+@dataclass(frozen=True)
 class ContainerService:
     """One managed container and everything needed to start it.
 
@@ -81,7 +101,7 @@ class ContainerService:
         args (tuple[str, ...]): Arguments passed to the image's entry point.
         ports (tuple[PublishedPort, ...]): Ports published on the host.
         mounts (tuple[Mount, ...]): Host paths and volumes mounted into the container.
-        secrets (tuple[SecretEnv, ...]): Secrets passed in as environment variables.
+        secrets (tuple[SecretEnv | SecretFile, ...]): Secrets passed in as environment variables or files.
         environment (Mapping[str, str]): Plain environment variables.
         devices (tuple[str, ...]): Host devices or CDI device names.
         aliases (tuple[str, ...]): Names other containers on the network use to reach it.
@@ -97,7 +117,7 @@ class ContainerService:
     args: tuple[str, ...] = ()
     ports: tuple[PublishedPort, ...] = ()
     mounts: tuple[Mount, ...] = ()
-    secrets: tuple[SecretEnv, ...] = ()
+    secrets: tuple[SecretEnv | SecretFile, ...] = ()
     environment: Mapping[str, str] = field(default_factory=dict[str, str])
     devices: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()

@@ -10,7 +10,7 @@ from lychd.config.codex import Codex
 from lychd.config.runes.animation import SoulstoneConfig
 from lychd.config.runes.base import RuneConfig
 from lychd.config.settings import LychdSettings, SettingsDocument
-from lychd.system.containers.definitions import Mount, PublishedPort, SecretEnv
+from lychd.system.containers.definitions import Mount, PublishedPort, SecretEnv, SecretFile
 from lychd.system.containers.deployment import CONTAINER_LISTEN_HOST, build_deployment
 from lychd.system.paths import SystemPaths
 
@@ -65,11 +65,12 @@ def test_managed_postgres_gets_volume_secret_and_vessel_password() -> None:
     postgres, vessel = deployment.services
     assert postgres.ports == (PublishedPort(15432, 5432),)
     assert postgres.mounts == (Mount(str(PATHS.data / "postgres" / "data"), "/var/lib/postgresql", ("Z",)),)
+    assert postgres.environment["POSTGRES_PASSWORD_FILE"] == "/run/secrets/lychd_db_password"  # noqa: S105 - a path
     # Not <mount>/data, where images before PostgreSQL 18 put a volume of their own.
     assert postgres.environment["PGDATA"] == "/var/lib/postgresql/cluster"
     assert postgres.keep_user
     assert postgres.container_user == 999
-    assert postgres.secrets == (SecretEnv("lychd_db_password", "POSTGRES_PASSWORD"),)
+    assert postgres.secrets == (SecretFile("lychd_db_password"),)
     assert SecretEnv("lychd_db_password", "SERVER__DATABASE__PASSWORD") in vessel.secrets
     assert deployment.volumes == ()
     assert any(note.endswith("Run lychd install before starting PostgreSQL.") for note in deployment.notes)
@@ -110,7 +111,7 @@ def test_managed_postgres_does_not_force_a_vessel_password(connection: dict[str,
 
     postgres, vessel = build_deployment(_codex(settings), PATHS).services
 
-    assert postgres.secrets == (SecretEnv("lychd_db_password", "POSTGRES_PASSWORD"),)
+    assert postgres.secrets == (SecretFile("lychd_db_password"),)
     assert vessel.secrets == (SecretEnv("lychd_app_secret_key", "SERVER__WEB__SECRET_KEY"),)
 
 

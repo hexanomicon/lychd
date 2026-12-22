@@ -19,6 +19,7 @@ from lychd.system.containers.definitions import (
     Mount,
     PublishedPort,
     SecretEnv,
+    SecretFile,
 )
 from lychd.system.paths import SystemPaths
 
@@ -99,6 +100,7 @@ def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
     Returns:
         ContainerService: PostgreSQL on the host data folder, published on host loopback.
     """
+    password = SecretFile(database.password_secret)
     return ContainerService(
         id=POSTGRES_ID,
         description="LychD PostgreSQL",
@@ -106,8 +108,13 @@ def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
         ports=(PublishedPort(database.port, POSTGRES_PORT),),
         # Z gives the folder a private SELinux label; without SELinux it has no effect.
         mounts=(Mount(str(data_dir), POSTGRES_DATA, ("Z",)),),
-        secrets=(SecretEnv(database.password_secret, "POSTGRES_PASSWORD"),),
-        environment={"POSTGRES_USER": database.user, "POSTGRES_DB": database.database, "PGDATA": POSTGRES_CLUSTER},
+        secrets=(password,),
+        environment={
+            "POSTGRES_USER": database.user,
+            "POSTGRES_DB": database.database,
+            "PGDATA": POSTGRES_CLUSTER,
+            "POSTGRES_PASSWORD_FILE": password.path,
+        },
         aliases=(POSTGRES_ALIAS,),
         keep_user=True,
         container_user=POSTGRES_UID,

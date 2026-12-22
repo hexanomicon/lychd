@@ -53,3 +53,4 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
     assert '-m "/m/a\\x20b" $$HOME 5%%' in result.stdout
     assert "-v %h/models:/models:ro" in result.stdout
     assert "--userns keep-id:uid=999,gid=999" in result.stdout
+    assert "--secret lychd_db_password,type=mount" in result.stdout
