@@ -134,7 +134,7 @@ Nexus disables **Suspend** and explains why for the last Owner and for the actin
 | Codex writable | Additions show **Restart required**. The sidebar shows **Writable** with a warning that links to the [Overview](../index.md#security-status). |
 | Sign-in link expired | The user stays **Invited**, **Last seen** says **Link expired**, and **New sign-in link** creates another. |
 | Draft refused | Additions show **Out of date**. Reductions stay in force and show **Out of date** next to **Suspended** or **Removed**. |
-| Refresh failed | The sidebar keeps the last capture time and adds **Could not refresh**. |
+| Reactor unreachable | Reactor reports changes, so Users keeps the last known state, shows **Reactor Unreachable** in the sidebar, and cannot confirm that a change took effect. |
 
 ## Additions to the earlier mockups
 

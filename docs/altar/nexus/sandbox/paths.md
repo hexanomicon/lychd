@@ -51,7 +51,6 @@ Beyond the row statuses, the whole view can be in one of these states:
 | --- | --- |
 | Codex writable | The Settings row shows **Read and write**, with a warning that links to the Overview. |
 | Reactor unreachable | Reactor reports changes, so Paths keeps the last known state, shows **Reactor Unreachable** in the header, and cannot confirm that a change took effect. |
-| No Nexus operator token | Paths cannot load and explains that it needs the [Nexus operator token](../index.md#sandbox-api). |
 
 The **Kept by LychD** group lists:
 

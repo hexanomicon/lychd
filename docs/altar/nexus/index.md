@@ -42,13 +42,7 @@ The host reports effective permissions and process isolation. Nexus labels setti
 | Credentials | Show all known managed credential types, the services that can access them, and where that access is granted, such as a runtime environment, a credential mount, or a proxy. Show metadata only. Warn when required isolation is absent. Mark access that the host cannot verify as **Unverified**. [Credential access](../../covenants/09-security.md#credential-access) |
 | Host installation | Flag a Reactor or administrative CLI installation that Vessel can modify as a serious failure. Keep the distinction visible between an editable source mirror and the protected code that runs on the host. A proposed update goes through host confirmation before activation. [Protected installation](../../covenants/13-layout.md#protected-installation) · [Approval](../../covenants/25-hitl.md#decision) |
 
-[Animators](animators/index.md#overview-summary) and [Access](access/index.md#overview-summary) describe what their views add to this status, including the **Network** and **Egress** areas.
-
-## Capabilities inspector
-
-![Capabilities inspector](../../assets/altar/nexus/capabilities-inspector.png)
-
-The **Inference** row summarizes the [Animators](animators/index.md#overview-summary). A planned **Access** row summarizes [users and where Altar can be reached](access/index.md#overview-summary).
+[Animators](animators/index.md#security-status) and [Access](access/index.md#security-status) describe what their views add to this status, including the **Network** and **Egress** areas.
 
 ## File preview
 

@@ -125,7 +125,7 @@ Rune edits follow [Saving](index.md#saving). For a Portal:
 | Key rejected | **Failed** with the reason from the provider. |
 | Proxy unreachable | **Proxy Unreachable** in the header. Portals that use the proxy show **Unreachable**. Direct Portals are unaffected. |
 | Proxy not configured | **Through proxy** is disabled in the form. |
-| Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
+| Reactor unreachable | Reactor reports changes, so Portals keeps the last known state, shows **Reactor Unreachable** in the header, and cannot confirm that a change took effect. |
 
 ## Additions to the earlier mockups
 

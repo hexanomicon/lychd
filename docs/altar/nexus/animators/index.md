@@ -24,7 +24,7 @@ The operator opens Animators to:
 - find out why a model does not answer
 - check which providers can receive data from this machine and how their keys are held
 
-The operator reaches Animators from the **Inference** row of the [Overview](../index.md#capabilities-inspector) or from the Nexus sidebar. From a Soulstone, the operator goes to [Paths](../sandbox/paths.md) for the models folder, to [Bridge](../../bridge/index.md) to use a model, or to [Orb](../../orb/index.md) for a run that waits on a switch. From a Portal, the operator goes to the [security status](../index.md#security-status) for credential warnings.
+The operator reaches Animators from the Nexus sidebar or from a warning in the [security status](../index.md#security-status). From a Soulstone, the operator goes to [Paths](../sandbox/paths.md) for the models folder, to [Bridge](../../bridge/index.md) to use a model, or to [Orb](../../orb/index.md) for a run that waits on a switch. From a Portal, the operator goes to the [security status](../index.md#security-status) for credential warnings.
 
 ## Soulstones and Portals
 
@@ -82,14 +82,13 @@ A second chip appears when the Rune is not simply active. It uses the words of [
 
 Readiness and configuration status stay separate, so a Soulstone can be **Ready** with a **Staged** change. A dot beside Soulstones or Portals in the sidebar marks an Animator that is **Failed**, is **Missing** something, or raises a security warning.
 
-## Overview summary
+## Security status
 
-The **Inference** row in the Overview Inspector shows the number of Soulstones and Portals, the default Animator and its readiness, and the most serious state among the others. With no Animator, it reads **No Animator configured** and links to **Add Soulstone**. A new installation starts in this state, and Bridge cannot answer until it changes.
+Animators add only warnings to the [security status](../index.md#security-status), with the detail next to the affected setting. Counts and readiness stay in Animators.
 
-Protections belong in the [security status](../index.md#security-status), with the detail next to the affected setting:
-
-| Area | What Animators add |
+| Area | Warning |
 | --- | --- |
+| Inference | **No Animator configured**, with a link to **Add Soulstone**. A new installation starts in this state, and Bridge cannot answer until it changes. |
 | Credentials | Each Portal key with its consumer and route, without its value. A direct Portal whose key untrusted jobs could read is a warning. [Credential access](../../../covenants/09-security.md#credential-access) |
 | Network | A warning for a Soulstone port published beyond loopback. [Network access](../../../covenants/09-security.md#network-access) |
 | Host installation | A warning for a Soulstone image that is not pinned by digest. [Deployment definitions](../../../covenants/08-services.md#deployment-definitions) |
@@ -123,7 +122,7 @@ Nexus checks a form as the operator fills it in, and Vessel checks the Rune agai
 | Who | After a Rune edit | During a Soulstone switch |
 | --- | --- | --- |
 | The operator who acted | Immediately, as **Staged**, **Restart required**, or **Awaiting host** | Immediately, as a progress banner |
-| Other operators with Nexus access | At their next refresh. All operators share one draft per deployment. | At their next refresh, as the same banner. A second switch on the same GPU waits. |
+| Other operators with Nexus access | Immediately, through a live event from Vessel. All operators share one draft per deployment. | Immediately, as the same banner. A second switch on the same GPU waits. |
 | Vessel | At its next start with the applied Codex | At once. New work goes to the incoming Soulstone once it is **Ready**. |
 | Reactor and the service manager | When the host installs the new service definition | Throughout the switch |
 | Bridge users | When the Animator is **Ready** after the change | Replies in progress finish. New messages wait until a chat model is **Ready**. |
@@ -146,7 +145,7 @@ The earlier Nexus mockups listed **Capabilities** and **Transitions** under Oper
 1. **Default** — Where does the Bridge default live: a Codex setting, an operator preference, or each conversation? Can a Portal be the default?
 2. **Freshness** — How often does Nexus check readiness, and when does a check stop counting as fresh?
 3. **Change history** — Should one Nexus history list staged drafts and switches together, or does each view keep its own?
-4. **Naming** — The Overview Inspector is titled Capabilities while A2A also has Capabilities. Should the Overview rename its panel?
+4. **Naming** — The Overview Inspector is titled Capabilities while A2A also has Capabilities. Should the Overview rename its panel? (Answer: the Overview no longer has this panel. It shows only the security status, so the name belongs to A2A.)
 
 ## Current API
 

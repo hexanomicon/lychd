@@ -76,7 +76,7 @@ After confirmation, Reactor switches in four steps:
 
 ![Soulstones during a switch, with a banner at the step Starting qwen-coder, qwen Stopped, qwen-coder Starting, and the switch request in the Inspector](../../../assets/altar/nexus/soulstones-switching.png)
 
-During the switch, a banner shows the current step, the rows show **Stopping** and **Starting**, and the Inspector of the incoming Soulstone shows the request. Other operators see the same banner after their next refresh. A second switch on the same GPU waits until the first one ends.
+During the switch, a banner shows the current step, the rows show **Stopping** and **Starting**, and the Inspector of the incoming Soulstone shows the request. Other operators see the same banner at once, through a live event from Vessel. A second switch on the same GPU waits until the first one ends.
 
 **Interrupt active work** skips the drain. It needs a separate force grant for the affected models, which only the local operator holds by default.
 
@@ -136,7 +136,6 @@ Rune edits follow [Saving](index.md#saving). For a Soulstone:
 | Active work did not finish | The banner reports the outgoing Soulstone as busy. It stays **Ready**, and nothing starts. |
 | Start failed | **Failed** with the reason from Reactor and **View log**. Reactor leaves the Soulstone it stopped offline. [Switching Soulstones](../../../sepulcher/reactor.md#switching-soulstones) |
 | Placement unavailable | **Unavailable** when the host has no launcher for the Soulstone's placement. The message links to [Execution](../sandbox/execution.md). |
-| Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
 
 ## Additions to the earlier mockups
 

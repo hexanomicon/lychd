@@ -35,7 +35,7 @@ Access opens from the Nexus sidebar. From a user, the reader goes to that user's
 | What it holds | A name, a sign-in name, an optional note, the Owner role if given, and Sigils, each with an optional end date | Permissions, each on a whole Altar area or on named items |
 | Kept outside the Codex | Sign-in credentials and signed-in devices | Nothing |
 
-- A user's access is the sum of that user's Sigils. An Owner has every permission. A Sigil only allows. Nothing in a Sigil forbids, and suspension is the only way to block a user who holds Sigils.
+- Access is denied by default. A user's access is the sum of that user's Sigils. An Owner has every permission. A Sigil only allows. Nothing in a Sigil forbids, and suspension is the only way to block a user who holds Sigils.
 - A user without a Sigil can sign in and see only Settings.
 - A Sigil that nobody holds allows nothing.
 - An A2A peer, a Tether device, and a LychD service are not users. A device admitted through [Tether](../../../sepulcher/aspects/tether.md) can reach Altar, and the person using it still signs in.
@@ -64,28 +64,25 @@ The Codex sets the most access anyone can have, and Nexus can reduce it at once.
 
 A reduction cannot raise anyone's access, so it needs no host approval even if code running in Vessel is compromised. An addition is how a compromised Vessel could grant itself power, so additions follow the [configuration modes](../../../covenants/12-configuration.md#configuration-modes) and need [human approval](../../../covenants/09-security.md#requirements) in the default locked mode.
 
-Vessel stores each immediate reduction in its database. The reduction stays in force across restarts until the Codex matches it or someone with **Manage access** lifts it. Lifting is safe for the same reason as reducing: it never exceeds what the Codex allows. One save can do both. [Editing a custom Sigil](sigils.md#creating-and-editing) removes one permission at once and stages an added one.
+Vessel keeps each immediate reduction in memory, with no database. In the same save it stages the Codex edit in locked mode or writes it in writable mode. After a restart, Vessel reapplies the reductions found in the draft, so a reduction stays in force until the host applies or discards the draft, or someone with **Manage access** lifts it. Lifting is safe for the same reason as reducing: it never exceeds what the Codex allows. One save can do both. [Editing a custom Sigil](sigils.md#creating-and-editing) removes one permission at once and stages an added one.
 
 ## Saving
 
-| Codex mode | Additions | Reductions |
-| --- | --- | --- |
-| **Locked** (default) | Vessel adds the change to the deployment's draft under `shared/`. The row shows **Staged**, and the Nexus sidebar counts the staged changes. | Take effect at once. Vessel also stages the Codex edit, and the row shows **Suspended**, or **Removed** with **Staged**, until the host applies the draft. |
-| **Writable** | Vessel validates the change and writes it to the Codex. The row shows **Restart required** until Vessel loads it. | Take effect at once, and Vessel writes the Codex edit at the same time. |
-
-In locked mode, the host operator applies the draft with the [Updater](../../../covenants/12-configuration.md#applying-a-staged-edit), which installs every staged change together, including staged changes from Paths and the Animators views. If the host operator discards a staged removal, the immediate reduction stays in force until someone lifts it, so discarding a draft never restores access by itself.
+Additions follow [Saving changes](../index.md#saving-changes). Reductions are the one exception: they take effect at once, as described above, and the row shows **Suspended**, or **Removed** with **Staged**, until the host applies the draft.
 
 Nexus checks a form as it is filled in, and Vessel checks the request again when it saves, including whether the acting user may give what the change adds.
+
+Vessel applies access changes one at a time. If two users with **Manage access** suspend or remove each other at the same moment, the first change applies and Vessel refuses the second, because its sender no longer has access. The last Owner can never be suspended or removed, so this race cannot leave the instance without an Owner.
 
 ### Who sees a change
 
 | Who | After an addition | After a reduction |
 | --- | --- | --- |
 | The user who acted | Immediately, as **Staged** or **Restart required** | Immediately, as **Suspended**, **Removed**, or a shorter **Can do** list |
-| Other users with **Manage access** | At their next refresh. All of them share one draft per deployment. | At their next refresh |
-| The affected user | After Vessel loads the applied Codex. New areas appear at the next page load. | At the next request. A signed-out device returns to sign-in, and open pages hide what is no longer allowed. |
-| Vessel | At its next start with the applied Codex | At once |
-| Running work | At the run's next action, which checks current access | As described in [Running work when access ends](#running-work-when-access-ends) |
+| Other users with **Manage access** | Immediately, through a live event from Vessel. All of them share one draft per deployment. | Immediately, through a live event from Vessel |
+| The affected user | Once Vessel reloads the applied Codex. New areas appear at once, through a live event from Vessel. | At the next request. A signed-out device returns to sign-in, and open pages hide what is no longer allowed. |
+| Vessel | When it reloads the applied Codex, or at its next start in restart-only mode | At once |
+| Running work | At the run's next action, which checks current access. A workflow step that Loom marked unavailable stays unavailable for the rest of the run. | As described in [Running work when access ends](#running-work-when-access-ends) |
 
 ## Running work when access ends
 
@@ -104,11 +101,11 @@ When a user loses only some access, a run continues while the remaining Sigils a
 
 Before a reduction takes effect, the confirmation lists the runs it will stop and the Loom workflows that need the removed access, and asks the acting user to confirm, as in [Paths](../sandbox/paths.md#changing-or-withdrawing-access). Loom then marks those workflows as unavailable for that user. Most workflows need no particular Sigil, so this is rare. A workflow that depends on an A2A peer stops working when the peer is removed, which is not a Sigil change.
 
-## Overview summary
+## Security status
 
-The **Access** row in the Overview Inspector shows the number of users and Owners, any suspended users, any staged access changes, and where Altar can be reached. With only the owner, it reads **1 user · only you**.
+Access adds only warnings to the [security status](../index.md#security-status). Counts of users and Sigils stay in Users and Sigils.
 
-| Area | What Access adds to the [security status](../index.md#security-status) |
+| Area | Warning |
 | --- | --- |
 | Network | Where Altar accepts connections: this computer, Tether peers, or the local network. A warning when Altar accepts connections from the local network. [Network access](../../../covenants/09-security.md#network-access) |
 | Configuration | A notice for each reduction that is in force but not yet in the Codex, because the Codex and the active access differ until the host applies the draft. |
@@ -138,6 +135,7 @@ The earlier Nexus mockups grouped **Colleagues**, **Users**, and **IAM** under P
 7. **Reload** — Additions reach Vessel at its next start. Should Vessel reload access while running, as [Paths](../sandbox/paths.md#open-questions) also asks? (Answer: yes, by default. To shrink the attack surface, the operator can configure Vessel to apply additions only at restart. The risk is smaller than a writable Codex but of the same kind.)
 8. **Sessions** — How long does a device stay signed in, and does inactivity sign it out? (Answer: configurable. The operator sets the session length and the inactivity timeout. The defaults are still open.)
 9. **Power loss** — The changes in [Changing access](#changing-access) that take effect at once, such as a sign-out or a suspension, must still hold after a power cut. If the host loses power after a change takes effect but before Vessel records it, the device or user could regain access at the next start. Should Vessel record each change before it applies it?
+10. **Dynamic runs** — When access is added during a run, should a dynamic run be able to route to workflow steps that were unavailable when it started, if the workflow is configured to allow it? (Answer: deferred. For now an unavailable step stays unavailable until the next run.)
 
 ## Current API
 
