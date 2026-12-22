@@ -9,7 +9,7 @@ icon: material/transit-connection-variant
 > _Set each vessel on the shore it knows._
 
 !!! summary "Introduction"
-    These examples use rootless Podman and systemd on Linux. The operator puts the selected settings in the file reported by `lychd config-path`. See [Startup](startup.md) for what bind does and when the services actually start.
+    These examples use rootless Podman and systemd on Linux. The operator puts the selected settings in `lychd.toml`, normally `~/.config/lychd/lychd.toml`. See [Startup](startup.md) for what bind does and when the services actually start.
 
 | Setup | Vessel runs in | PostgreSQL runs in | Address from Vessel |
 | --- | --- | --- | --- |

@@ -13,7 +13,7 @@ icon: material/play-box-outline
 
 ## The first approved configuration
 
-For the current manual flow, the operator prepares and reviews `lychd.toml` and any Runes before saving them to the Codex. On Linux, `lychd config-path` resolves the active path, normally `~/.config/lychd/lychd.toml`. Credentials belong in the runtime’s environment or Podman’s secret store, not in that file. The [configuration covenant](../covenants/12-configuration.md) describes the protected approval and activation flow; `bind` does not implement that approval.
+For the current manual flow, the operator prepares and reviews `lychd.toml` and any Runes before saving them to the Codex. On Linux, the active file is normally `~/.config/lychd/lychd.toml`. Credentials belong in the runtime’s environment or Podman’s secret store, not in that file. The [configuration covenant](../covenants/12-configuration.md) describes the protected approval and activation flow; `bind` does not implement that approval.
 
 `lychd bind` checks the files together and registers launch definitions only for managed containers. An invalid file leaves the registered services intact. The current Vessel container definition mounts the Codex read-only. See [Runes](../sepulcher/extensions/runes.md#binding) for generated files and naming.
 

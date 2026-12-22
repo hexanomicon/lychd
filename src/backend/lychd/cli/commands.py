@@ -103,7 +103,7 @@ def _register(files: Mapping[str, str], *, dry_run: bool, force_stop: bool) -> N
         click.ClickException: The platform is unsupported, the command runs as root, services are
             running, or registration fails.
     """
-    from lychd.cli.status import Status, echo_tree
+    from lychd.cli.output import Status, echo_tree
     from lychd.system.paths import get_paths
     from lychd.system.services.registration import Change, RegistrationError, ServicesRunningError
     from lychd.system.services.systemd import SystemdRegistrar
@@ -163,7 +163,7 @@ def _show_animators(codex: Codex) -> None:
     Args:
         codex (Codex): Validated settings and runes.
     """
-    from lychd.cli.status import Status, echo_tree
+    from lychd.cli.output import Status, echo_tree
     from lychd.config.runes.animation import AnimatorConfig, SoulstoneConfig
     from lychd.system.containers.deployment import soulstone_id
 

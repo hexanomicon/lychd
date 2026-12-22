@@ -13,10 +13,9 @@ description: Detailed recipe how to install and init the lich.
 
 ## Binding the Runes
 
-After editing `lychd.toml` or a Rune, the Magus registers the managed containers as services. [Runes](sepulcher/extensions/runes.md#binding) describes what bind generates and how it recovers from a failure.
+After editing `lychd.toml` or a Rune in the [Codex](covenants/13-layout.md#user-directories), the Magus registers the managed containers as services. [Runes](sepulcher/extensions/runes.md#binding) describes what bind generates and how it recovers from a failure.
 
 ```sh
-lychd config-path      # locate lychd.toml; the runes/ directory sits beside it
 lychd bind --dry-run   # validate everything and show the plan
 lychd bind             # register the services with the systemd user manager
 lychd unbind           # stop and unregister them again
