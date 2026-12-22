@@ -77,7 +77,7 @@ Selecting a row opens the Inspector in the right panel without changing anything
 5. **Recent changes** — the latest access changes for this user, who made each, and whether it is **Applied** or **Staged**.
 6. **Actions** — **Edit Sigils**, **New sign-in link**, and **Suspend**. The suspend confirmation also offers removal.
 
-The right panel keeps the tabs Altar uses everywhere, so the Bridge conversation stays one click away. Keyboard and narrow-window behavior follow [Paths](../sandbox/paths.md#selected-folder).
+The right panel keeps the tabs Altar uses everywhere, so the Bridge conversation stays one click away. Keyboard and narrow-window behavior follow [Paths](../sandbox/paths.md#selected-path).
 
 ## Adding a user
 
