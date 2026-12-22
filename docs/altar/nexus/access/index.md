@@ -9,7 +9,7 @@ icon: material/account-key-outline
 > _Ask and it shall be given to you._
 
 !!! summary "Introduction"
-    A [User](users.md) is a person who can sign in to this instance. A [Sigil](sigils.md) is a named set of permissions. Each user holds one or more Sigils and may do whatever any of them allows. Access shows both views and changes them through the Codex, but any reduction of access takes effect at once.
+    Access decides who can use this instance and what each person may do, through [Users](users.md) and [Sigils](sigils.md). Changes go through the Codex, but any reduction of access takes effect at once.
 
 !!! note "Design draft"
     The mockups show the planned views. Today LychD has no user accounts. See [Current API](#current-api) for what protects Nexus now.
@@ -24,7 +24,7 @@ People open Access to:
 - check what a Sigil allows before giving it
 - find out why a request was refused
 
-Access opens from the **Access** row of the [Overview](../index.md) or from the Nexus sidebar. From a user, the reader goes to that user's Sigils, and from a Sigil, to the users who hold it. Each user sees their own access under **My access** in [Settings](../../settings.md). [Orb](../../orb/index.md) shows the runs that stopped when access ended. [Paths](../sandbox/paths.md) and the [Animators](../animators/index.md) views check the permissions that [Sigils](sigils.md#where-nexus-checks-them) lists.
+Access opens from the Nexus sidebar. From a user, the reader goes to that user's Sigils, and from a Sigil, to the users who hold it. Each user sees their own access under **My access** in [Settings](../../settings.md). [Orb](../../orb/index.md) shows the runs that stopped when access ended. [Paths](../sandbox/paths.md) and the [Animators](../animators/index.md) views check the permissions that [Sigils](sigils.md#where-nexus-checks-them) lists.
 
 ## Users and Sigils
 
@@ -101,6 +101,8 @@ A run acts for the user who started it. Before each action, such as a tool call,
 [Orb](../../orb/index.md) shows each of these runs as **Stopped · Access removed**, with who ended the access and when. Nothing restarts when access returns, so the user starts the work again.
 
 When a user loses only some access, a run continues while the remaining Sigils allow each action. The first refused action stops the run and names the missing permission. The user's conversations and results are kept.
+
+Before a reduction takes effect, the confirmation lists the runs it will stop and the Loom workflows that need the removed access, and asks the acting user to confirm, as in [Paths](../sandbox/paths.md#changing-or-withdrawing-access). Loom then marks those workflows as unavailable for that user. Most workflows need no particular Sigil, so this is rare. A workflow that depends on an A2A peer stops working when the peer is removed, which is not a Sigil change.
 
 ## Overview summary
 

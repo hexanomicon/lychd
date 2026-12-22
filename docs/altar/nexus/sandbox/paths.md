@@ -31,7 +31,7 @@ The Vessel container enforces the list, so a shared path is the boundary. A nati
 
 | Column | Content |
 | --- | --- |
-| Path | The name and the configured path. A path that ends in `/` (`\` on Windows) is a directory, and any other path is a file. `~` is the home directory of the account Vessel runs as. |
+| Path | The name and the configured path. A path that ends in `/` (`\` on Windows) is a directory, and any other path is a file. `~` is the home directory of the account Vessel runs as. When the mount path differs from the host path, it follows the host path after `→`. |
 | Access | **Read only**, **Read and write** |
 | Mounted in | Every container that can reach the path: Vessel, a Soulstone's Tomb by name and class, or PostgreSQL for its data directory. |
 | Status | The state of the rule, described below. |
@@ -49,10 +49,8 @@ Beyond the row statuses, the whole view can be in one of these states:
 
 | State | What Paths shows |
 | --- | --- |
-| No operator paths | The operator group says that Vessel can use only its workspace, and shows **Share path**. The LychD group stays visible. |
-| Lists set by environment | The variable’s name and a lock in the operator group. **Share path** is disabled. |
 | Codex writable | The Settings row shows **Read and write**, with a warning that links to the Overview. |
-| Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
+| Reactor unreachable | Reactor reports changes, so Paths keeps the last known state, shows **Reactor Unreachable** in the header, and cannot confirm that a change took effect. |
 | No Nexus operator token | Paths cannot load and explains that it needs the [Nexus operator token](../index.md#sandbox-api). |
 
 The **Kept by LychD** group lists:
@@ -93,7 +91,7 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 
 1. **Share path** opens the dialog.
 2. The Magus types a path or browses to a path. A containerized Vessel cannot see host paths that are not mounted into it, so the picker asks Reactor to list them through a [host grant](../../../covenants/10-privilege.md#decision). Reactor lists only what the OS account that runs Vessel can read. It marks paths that are already shared and LychD paths, and shows hidden directories only on request.
-3. The Magus chooses the access. **Read only** is the default.
+3. The Magus chooses the access. **Read only** is the default. **Mount as** sets the path inside containers. It defaults to the same path as on the host and can be edited.
 4. **After this change** describes the resulting access in plain words, including inherited access and whether the change will be staged or saved.
 5. **Stage change** in locked mode, or **Save** in writable mode, submits the change. Next to the button, a colored icon and one line state the outcome: **The Codex is locked, so this change is staged** or **The Codex is writable, so this change is saved**.
 
@@ -151,8 +149,8 @@ Saving follows [Saving changes](../index.md#saving-changes).
 6. **Nested rules** — a read-write path inside a read-only parent is useful. Should a read-only rule inside a read-write parent be refused as having no effect, or be allowed as a deliberate narrowing? (Answer: allowed. The rule on the nearer path overrides its parent in both directions, so a read-only path inside a read-write parent is a deliberate narrowing.)
 7. **Picker scope** — the picker can show path names anywhere Vessel can list them. Should it be limited to the home directory and mounted volumes? (Answer: the picker lists through Reactor, limited to what the OS account that runs Vessel can read, as [Sharing a path](#sharing-a-path) describes.)
 8. **Draft lifecycle** — how does Nexus learn that the host applied or refused a draft? Can one Magus discard another Magus’s staged change? (Answer: Reactor watches the Codex and `shared/` and tells Vessel when a draft is applied, as [When a change takes effect](../../../covenants/12-configuration.md#when-a-change-takes-effect) describes. Any Magus with **Edit sandbox** can discard any staged Paths change, because the draft is shared by the instance.)
-9. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both?
-10. **Bridge** — should a conversation choose from the shared paths, so that Paths sets the limit and Bridge picks within it?
+9. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both? (Answer: the host path. Containers mount a path at the same location by default, and a row shows the mount path only when **Mount as** changed it.)
+10. **Bridge** — should a conversation choose from the shared paths, so that Paths sets the limit and Bridge picks within it? (Answer: no. Every path allowed in Paths binds every operation, and a conversation cannot narrow or change the set.)
 11. **Workflow paths** — the withdrawal warning and **Used by** need Loom steps to declare the paths they use. How does a step declare one, and does Loom check it before a run?
 
 ## Current API
