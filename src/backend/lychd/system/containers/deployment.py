@@ -1,7 +1,7 @@
 """Derive the managed containers from a loaded Codex.
 
-build_deployment is the entry point. It adds Vessel when server.container is set, PostgreSQL when
-server.database.managed is set, and one container per Soulstone rune that names an image.
+build_deployment is the entry point. It adds PostgreSQL, Vessel, and one container per Soulstone rune
+that names an image.
 """
 
 from pathlib import Path
@@ -16,6 +16,7 @@ from lychd.system.constants import PATH_POSTGRES_DATA_DIR
 from lychd.system.containers.definitions import (
     ContainerService,
     Deployment,
+    DeploymentError,
     Mount,
     PublishedPort,
     SecretEnv,
@@ -39,6 +40,10 @@ CONTAINER_CONFIG_HOME: Final = "/config"
 # Inside its own network namespace, a container must listen on its interface to be reachable.
 CONTAINER_LISTEN_HOST: Final = "0.0.0.0"  # noqa: S104
 MODELS_TARGET: Final = "/models"
+# Addresses that mean the PostgreSQL container, as seen from the host or from another container.
+LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", POSTGRES_ALIAS})
+# Over TCP, because the temporary server that prepares a new database listens only on a socket.
+POSTGRES_READY: Final = 'pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
 
 def soulstone_id(name: str) -> str:
@@ -62,19 +67,20 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
 
     Returns:
         Deployment: The services in start order, with notes for the operator.
+
+    Raises:
+        DeploymentError: The Codex asks for a database other than the PostgreSQL that bind runs.
     """
-    notes: list[str] = []
-    services: list[ContainerService] = []
     settings = codex.settings
     database = settings.server.database
+    if problems := _other_database(database):
+        raise DeploymentError(problems)
 
-    if database.managed:
-        data_dir = paths.data / PATH_POSTGRES_DATA_DIR
-        services.append(_postgres(database, data_dir))
-        if not data_dir.is_dir():
-            notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
-    if settings.server.container:
-        services.append(_vessel(settings, paths))
+    data_dir = paths.data / PATH_POSTGRES_DATA_DIR
+    services = [_postgres(database, data_dir), _vessel(settings, paths)]
+    notes: list[str] = []
+    if not data_dir.is_dir():
+        notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
 
     for rune in codex.runes_of(SoulstoneConfig):
         # Reactor runs a Soulstone without an image natively.
@@ -90,8 +96,30 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
     return Deployment(NETWORK, (), tuple(services), tuple(notes))
 
 
+def _other_database(database: DatabaseSettings) -> list[str]:
+    """Find settings that point Vessel away from the PostgreSQL container.
+
+    Ignoring them would start Vessel on an empty database without a word.
+
+    Args:
+        database (DatabaseSettings): The [server.database] table.
+
+    Returns:
+        list[str]: One message per setting.
+    """
+    advice = "lychd bind always runs PostgreSQL itself. Remove this setting."
+    problems: list[str] = []
+    if database.url is not None:
+        problems.append(f"lychd.toml: server.database.url: {advice}")
+    if database.profile == "memory":
+        problems.append(f"lychd.toml: server.database.profile: {advice}")
+    if database.host not in LOCAL_HOSTS:
+        problems.append(f"lychd.toml: server.database.host: {database.host!r} is another server. {advice}")
+    return problems
+
+
 def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
-    """Describe the managed PostgreSQL container.
+    """Describe the PostgreSQL container.
 
     Args:
         database (DatabaseSettings): Image, role, database name, password secret and host port.
@@ -118,6 +146,7 @@ def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
         aliases=(POSTGRES_ALIAS,),
         keep_user=True,
         container_user=POSTGRES_UID,
+        ready_command=POSTGRES_READY,
     )
 
 
@@ -138,28 +167,27 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     mounts = [Mount(str(paths.config), f"{CONTAINER_CONFIG_HOME}/{APP_NAME}", ("ro",))]
     mounts.extend(Mount(str(path), str(path), ("ro",)) for path in settings.lychd.library_sources)
     mounts.extend(Mount(str(path), str(path)) for path in settings.lychd.work_sources)
-    secrets = [SecretEnv(server.web.secret_key_secret, "SERVER__WEB__SECRET_KEY")]
+    secrets = (
+        SecretEnv(server.web.secret_key_secret, "SERVER__WEB__SECRET_KEY"),
+        SecretEnv(server.database.password_secret, "SERVER__DATABASE__PASSWORD"),
+    )
     # The listener comes from Litestar's run command, which reads these variables, not [server].
     environment = {
         "XDG_CONFIG_HOME": CONTAINER_CONFIG_HOME,
         "LITESTAR_HOST": CONTAINER_LISTEN_HOST,
         "LITESTAR_PORT": str(server.port),
+        # host and port in lychd.toml are the address on the host. Containers reach PostgreSQL by its
+        # alias and internal port instead, and environment variables override the file.
+        "SERVER__DATABASE__HOST": POSTGRES_ALIAS,
+        "SERVER__DATABASE__PORT": str(POSTGRES_PORT),
     }
-    # A URL carries its own credentials; otherwise the password stays out of the Codex in a secret.
-    if server.database.uses_connection_fields:
-        secrets.append(SecretEnv(server.database.password_secret, "SERVER__DATABASE__PASSWORD"))
-        if server.database.managed:
-            # host and port in lychd.toml are the address on the host. Containers reach PostgreSQL by
-            # its alias and internal port instead, and environment variables override the file.
-            environment["SERVER__DATABASE__HOST"] = POSTGRES_ALIAS
-            environment["SERVER__DATABASE__PORT"] = str(POSTGRES_PORT)
     return ContainerService(
         id=VESSEL_ID,
         description="LychD Vessel",
         image=server.web.image,
         ports=(PublishedPort(server.port, server.port),),
         mounts=tuple(mounts),
-        secrets=tuple(secrets),
+        secrets=secrets,
         environment=environment,
         aliases=(VESSEL_ALIAS,),
         keep_user=True,

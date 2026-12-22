@@ -58,9 +58,11 @@ def bind(*, dry_run: bool, force_stop: bool) -> None:
 
     paths = get_paths()
     codex, problems = read_codex(paths.config)
-    deployment = build_deployment(codex, paths)
     files: dict[str, str] = {}
+    notes: tuple[str, ...] = ()
     try:
+        deployment = build_deployment(codex, paths)
+        notes = deployment.notes
         files = QuadletWriter().render(deployment)
     except DeploymentError as error:
         problems.extend(error.problems)
@@ -71,7 +73,7 @@ def bind(*, dry_run: bool, force_stop: bool) -> None:
 
     _register(files, dry_run=dry_run, force_stop=force_stop)
     _show_animators(codex)
-    for note in deployment.notes:
+    for note in notes:
         click.echo(f"Warning: {note}", err=True)
 
 

@@ -157,7 +157,7 @@ def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPat
 
     assert result.exit_code == 0, result.output
     assert [sorted(files) for files in registrar.applied] == [
-        ["lychd-soulstone-boxed.container", "lychd-vessel.container", "lychd.network"]
+        ["lychd-postgres.container", "lychd-soulstone-boxed.container", "lychd-vessel.container", "lychd.network"]
     ]
     assert "lychd-vessel.container → lychd-vessel.service: registered" in result.stdout
     assert "boxed: Quadlet lychd-soulstone-boxed.container" in result.stdout
@@ -183,6 +183,25 @@ def test_dry_run_applies_nothing(registrar: FakeRegistrar, command: str) -> None
 
 
 @pytest.mark.unit
+def test_bind_changes_nothing_for_another_database(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+    """Report an external database beside other problems, and register nothing.
+
+    Args:
+        layout (paths.SystemPaths): The isolated layout.
+        registrar (FakeRegistrar): Records the applied sets.
+    """
+    layout.config.mkdir(parents=True, exist_ok=True)
+    layout.config_file.write_text('[server.database]\nhost = "db.example"\n', encoding="utf-8")
+
+    result = CliRunner().invoke(commands.cli, ["bind"])
+
+    assert result.exit_code == 1
+    assert "Nothing was changed." in result.stderr
+    assert "server.database.host: 'db.example' is another server" in result.stderr
+    assert registrar.applied == []
+
+
+@pytest.mark.unit
 @pytest.mark.usefixtures("layout")
 def test_bind_refuses_running_services_until_forced(registrar: FakeRegistrar) -> None:
     """Explain how to stop the services, and after a forced stop, how to start them again.
@@ -198,12 +217,12 @@ def test_bind_refuses_running_services_until_forced(registrar: FakeRegistrar) ->
     forced = CliRunner().invoke(commands.cli, ["bind", "--force-stop"])
 
     assert refused.exit_code == 1
-    assert "systemctl --user stop lychd-vessel.service" in refused.stderr
+    assert "systemctl --user stop lychd-postgres.service lychd-vessel.service" in refused.stderr
     assert "--force-stop" in refused.stderr
     assert "The real run would refuse" in preview.stdout
     assert forced.exit_code == 0, forced.output
     assert len(registrar.applied) == 1
-    assert "systemctl --user start lychd-vessel.service" in forced.stdout
+    assert "systemctl --user start lychd-postgres.service lychd-vessel.service" in forced.stdout
 
 
 @pytest.mark.unit

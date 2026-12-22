@@ -138,12 +138,11 @@ def test_collisions_are_reported_beside_invalid_files(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("settings", "conflict"),
     [
-        ("[server.database]\nmanaged = true\nport = 8100\n", True),
-        ('[server.database]\nhost = "db.example"\nport = 8100\n', False),
+        ("[server.database]\nport = 8100\n", True),
         ("[vite]\nport = 8100\ndev_mode = true\n", True),
         ("[vite]\nport = 8100\n", False),
     ],
-    ids=["managed-database", "external-database", "vite-development", "vite-off"],
+    ids=["database", "vite-development", "vite-off"],
 )
 def test_only_host_listeners_reserve_ports(tmp_path: Path, settings: str, conflict: bool) -> None:  # noqa: FBT001
     """Compare a Soulstone's port with the ports this host really opens.
@@ -300,8 +299,8 @@ def test_relative_host_directories_are_rejected(tmp_path: Path, setting: str, va
     ("text", "key"),
     [
         ("[lych]", "lych"),
-        ("[server]\nnative = false", "server.native"),
-        ("[server.database]\nhosted = true", "server.database.hosted"),
+        ("[server]\ncontainer = false", "server.container"),
+        ("[server.database]\nmanaged = false", "server.database.managed"),
         ("[server.web]\npicture = 'x'", "server.web.picture"),
         ("[server.logging]\nverbosity = 'INFO'", "server.logging.verbosity"),
         ("[server.jobs]\nmax = 2", "server.jobs.max"),

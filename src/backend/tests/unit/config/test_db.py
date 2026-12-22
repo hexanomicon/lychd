@@ -15,23 +15,14 @@ def test_database_url_enables_postgres_without_a_profile() -> None:
 
 
 @pytest.mark.unit
-def test_managed_database_enables_postgres_from_connection_fields() -> None:
-    """Connect to managed PostgreSQL through the default fields without a profile."""
-    config = build_database_config(DatabaseSettings(managed=True))
-
-    assert config is not None
-    assert config.connection_string == "postgresql+asyncpg://lich@localhost:5432/lychd"
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize(
     ("settings", "expected"),
     [
         (DatabaseSettings(), False),
-        (DatabaseSettings(managed=True), True),
+        (DatabaseSettings(password="x"), True),  # noqa: S106
         (DatabaseSettings(host="db.example"), True),
         (DatabaseSettings(profile="postgres"), True),
-        (DatabaseSettings(profile="memory", managed=True), False),
+        (DatabaseSettings(profile="memory", host="db.example"), False),
         (DatabaseSettings(url="postgresql://lich@db.example/lychd"), False),
     ],
 )

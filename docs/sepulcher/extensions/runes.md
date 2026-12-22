@@ -81,7 +81,7 @@ A Soulstone with an `image` runs in a container registered by `lychd bind`. With
 - a Rune outside the known directories,
 - a nested Rune whose parent is missing or unreadable,
 - an Animator name used twice,
-- a host port that two listeners would open: Vessel, managed PostgreSQL, Soulstones that publish a port, and the Vite server in development mode. An external database endpoint and a container's internal port do not count.
+- a host port that two listeners would open: Vessel, PostgreSQL, Soulstones that publish a port, and the Vite server in development mode. A container's internal port does not count.
 
 Collisions are checked among the valid files even when another file has a problem.
 
@@ -91,7 +91,7 @@ Collisions are checked among the valid files even when another file has a proble
 
 `lychd bind` turns the validated Codex into registered services in three steps:
 
-1. `lychd.system.containers.deployment.build_deployment` derives engine-neutral `ContainerService` definitions: Vessel when `server.container` is true, PostgreSQL when `server.database.managed` is true, and each Soulstone with an `image`.
+1. `lychd.system.containers.deployment.build_deployment` derives engine-neutral `ContainerService` definitions: PostgreSQL, Vessel, and each Soulstone with an `image`. It rejects a database `url`, the `memory` profile, and a `host` on another machine, because Vessel always uses this PostgreSQL.
 2. A `DeploymentWriter` renders them for one engine. `quadlet.QuadletWriter` writes a `.container` file per service, a `lychd.network` file for the network they share, and a `.volume` file per named volume. A Compose writer can implement the same interface.
 3. A `ServiceRegistrar` from `lychd.system.services` registers the files. `systemd.SystemdRegistrar` is the Linux adapter.
 
@@ -112,8 +112,8 @@ Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.c
 
 | Service | Published on host loopback | Notes |
 | --- | --- | --- |
-| `lychd-vessel` | `server.port` | Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Receives the application key as a Podman secret. For field-based PostgreSQL connections, it also receives the password secret. It reaches managed PostgreSQL at `postgres:5432`, whatever `host` and `port` say. |
-| `lychd-postgres` | `server.database.port` | Stores data in `cluster/` under the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/cluster/` on Linux, with any image version. A new major version refuses the old cluster until the operator upgrades it. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads its password from a file that holds the secret named by `server.database.password_secret`. Other containers reach it as `postgres:5432`. |
+| `lychd-vessel` | `server.port` | Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Receives the application key and the database password as Podman secrets. It reaches PostgreSQL at `postgres:5432`, whatever `host` and `port` say. |
+| `lychd-postgres` | `server.database.port` | Stores data in `cluster/` under the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/cluster/` on Linux, with any image version. A new major version refuses the old cluster until the operator upgrades it. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads its password from a file that holds the secret named by `server.database.password_secret`. Other containers reach it as `postgres:5432`. Counts as started once it accepts connections, so `systemctl --user start` waits for that. |
 | `lychd-soulstone-<name>` | The Rune's `port`, if set | Mounts the Rune's `mounts`, or `lychd.models_dir` (`~/models` by default) read-only at `/models`. Other containers reach it by its `name` on `container_port`. |
 
 Every generated resource carries the label `app=lychd`. The files contain no `[Install]` section, so registration does not configure autostart. [Service integration](../../covenants/08-services.md#integration)

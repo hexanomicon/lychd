@@ -10,7 +10,7 @@ from lychd.config.codex import Codex
 from lychd.config.runes.animation import SoulstoneConfig
 from lychd.config.runes.base import RuneConfig
 from lychd.config.settings import LychdSettings, SettingsDocument
-from lychd.system.containers.definitions import Mount, PublishedPort, SecretEnv, SecretFile
+from lychd.system.containers.definitions import DeploymentError, Mount, PublishedPort, SecretEnv, SecretFile
 from lychd.system.containers.deployment import CONTAINER_LISTEN_HOST, build_deployment
 from lychd.system.paths import SystemPaths
 
@@ -33,99 +33,53 @@ def _codex(settings: Mapping[str, object] | None = None, **runes: RuneConfig) ->
 
 
 @pytest.mark.unit
-def test_defaults_declare_only_vessel() -> None:
-    """Containerize Vessel by default with the Codex read-only and the API on host loopback."""
+def test_defaults_declare_postgres_and_vessel() -> None:
+    """Run both in containers, with the Codex read-only and the API on host loopback."""
     deployment = build_deployment(_codex(), PATHS)
 
-    (vessel,) = deployment.services
-    assert vessel.id == "lychd-vessel"
+    postgres, vessel = deployment.services
+    assert (postgres.id, vessel.id) == ("lychd-postgres", "lychd-vessel")
     assert vessel.ports == (PublishedPort(7134, 7134),)
     assert vessel.mounts[0] == Mount(str(PATHS.config), "/config/lychd", ("ro",))
-    listener = {"LITESTAR_HOST": CONTAINER_LISTEN_HOST, "LITESTAR_PORT": "7134"}
-    assert vessel.environment == {"XDG_CONFIG_HOME": "/config", **listener}
-    assert vessel.secrets == (SecretEnv("lychd_app_secret_key", "SERVER__WEB__SECRET_KEY"),)
+    assert vessel.environment["LITESTAR_HOST"] == CONTAINER_LISTEN_HOST
+    assert vessel.environment["LITESTAR_PORT"] == "7134"
     assert deployment.volumes == ()
 
 
 @pytest.mark.unit
-def test_native_vessel_and_external_database_declare_nothing() -> None:
-    """Generate no containers when the operator runs everything natively."""
-    deployment = build_deployment(_codex({"server": {"container": False}}), PATHS)
-
-    assert deployment.services == ()
-
-
-@pytest.mark.unit
-def test_managed_postgres_gets_volume_secret_and_vessel_password() -> None:
-    """Run managed PostgreSQL on its own volume and hand Vessel the same password secret."""
-    settings = {"server": {"database": {"managed": True, "host": "postgres", "port": 15432}}}
+def test_postgres_keeps_its_data_and_password_out_of_the_container() -> None:
+    """Store the cluster on the host, read the password from a file, and report readiness."""
+    settings = {"server": {"database": {"port": 15432, "password_secret": "pg_pass"}}}
 
     deployment = build_deployment(_codex(settings), PATHS)
 
     postgres, vessel = deployment.services
     assert postgres.ports == (PublishedPort(15432, 5432),)
     assert postgres.mounts == (Mount(str(PATHS.data / "postgres" / "data"), "/var/lib/postgresql", ("Z",)),)
-    assert postgres.environment["POSTGRES_PASSWORD_FILE"] == "/run/secrets/lychd_db_password"  # noqa: S105 - a path
+    assert postgres.secrets == (SecretFile("pg_pass"),)
+    assert postgres.environment["POSTGRES_PASSWORD_FILE"] == "/run/secrets/pg_pass"  # noqa: S105 - a path
     # Not <mount>/data, where images before PostgreSQL 18 put a volume of their own.
     assert postgres.environment["PGDATA"] == "/var/lib/postgresql/cluster"
     assert postgres.keep_user
     assert postgres.container_user == 999
-    assert postgres.secrets == (SecretFile("lychd_db_password"),)
-    assert SecretEnv("lychd_db_password", "SERVER__DATABASE__PASSWORD") in vessel.secrets
-    assert deployment.volumes == ()
+    assert postgres.ready_command is not None
+    assert "-h 127.0.0.1" in postgres.ready_command
+    assert vessel.secrets == (
+        SecretEnv("lychd_app_secret_key", "SERVER__WEB__SECRET_KEY"),
+        SecretEnv("pg_pass", "SERVER__DATABASE__PASSWORD"),
+    )
     assert any(note.endswith("Run lychd install before starting PostgreSQL.") for note in deployment.notes)
 
 
 @pytest.mark.unit
-def test_external_postgres_password_reaches_container_vessel_as_a_secret() -> None:
-    """Keep an external server's password out of the Codex by handing Vessel the secret."""
-    settings = {"server": {"database": {"host": "host.containers.internal", "password_secret": "pg_pass"}}}
-
-    (vessel,) = build_deployment(_codex(settings), PATHS).services
-
-    assert SecretEnv("pg_pass", "SERVER__DATABASE__PASSWORD") in vessel.secrets
-
-
-@pytest.mark.unit
-def test_database_url_needs_no_password_secret() -> None:
-    """Leave the credentials to a configured URL and declare no password secret."""
-    settings = {"server": {"database": {"url": "postgresql://lich@db.example/lychd"}}}
-
-    (vessel,) = build_deployment(_codex(settings), PATHS).services
-
-    assert vessel.secrets == (SecretEnv("lychd_app_secret_key", "SERVER__WEB__SECRET_KEY"),)
-
-
-@pytest.mark.unit
-@pytest.mark.parametrize(
-    "connection",
-    [{"url": "postgresql://lich@db.example/lychd"}, {"profile": "memory"}],
-)
-def test_managed_postgres_does_not_force_a_vessel_password(connection: dict[str, str]) -> None:
-    """Supply PostgreSQL's own password without injecting it into Vessel unnecessarily.
-
-    Args:
-        connection (dict[str, str]): Vessel connection mode that does not use password fields.
-    """
-    settings = {"server": {"database": {"managed": True, "host": "postgres", **connection}}}
-
-    postgres, vessel = build_deployment(_codex(settings), PATHS).services
-
-    assert postgres.secrets == (SecretFile("lychd_db_password"),)
-    assert vessel.secrets == (SecretEnv("lychd_app_secret_key", "SERVER__WEB__SECRET_KEY"),)
-
-
-@pytest.mark.unit
 @pytest.mark.parametrize("address", [{}, {"host": "127.0.0.1", "port": 15432}, {"host": "postgres", "port": 15432}])
-def test_container_vessel_reaches_managed_postgres_on_the_network(address: dict[str, object]) -> None:
+def test_vessel_reaches_postgres_on_the_network(address: dict[str, object]) -> None:
     """Connect by alias and internal port, whatever address the host uses.
 
     Args:
         address (dict[str, object]): Host address of PostgreSQL in lychd.toml.
     """
-    settings = {"server": {"database": {"managed": True, **address}}}
-
-    postgres, vessel = build_deployment(_codex(settings), PATHS).services
+    postgres, vessel = build_deployment(_codex({"server": {"database": address}}), PATHS).services
 
     assert postgres.ports == (PublishedPort(int(str(address.get("port", 5432))), 5432),)
     assert vessel.environment["SERVER__DATABASE__HOST"] in postgres.aliases
@@ -133,32 +87,41 @@ def test_container_vessel_reaches_managed_postgres_on_the_network(address: dict[
 
 
 @pytest.mark.unit
-def test_external_postgres_address_is_not_overridden() -> None:
-    """Leave an operator-managed server's address to lychd.toml."""
-    settings = {"server": {"database": {"host": "db.example", "port": 6000}}}
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("url", "postgresql://lich:hidden@db.example/lychd"), ("profile", "memory"), ("host", "db.example")],
+)
+def test_other_databases_are_rejected(setting: str, value: str) -> None:
+    """Refuse to replace the database an operator configured with a new, empty one.
 
-    (vessel,) = build_deployment(_codex(settings), PATHS).services
+    Args:
+        setting (str): Setting in [server.database].
+        value (str): Value that selects another database.
+    """
+    codex = _codex({"server": {"database": {setting: value}}})
 
-    assert not any(name.startswith("SERVER__DATABASE__") for name in vessel.environment)
+    with pytest.raises(DeploymentError, match=rf"server\.database\.{setting}: ") as error:
+        build_deployment(codex, PATHS)
+
+    assert "hidden" not in str(error.value)
 
 
 @pytest.mark.unit
 def test_soulstones_with_and_without_images() -> None:
     """Containerize Soulstones that name an image, using the default mounts, and leave native ones to Reactor."""
-    settings = {"server": {"container": False}, "lychd": {"models_dir": "/srv/models"}}
+    settings = {"lychd": {"models_dir": "/srv/models"}}
     qwen = SoulstoneConfig(name="qwen", image=PINNED, port=8100, args=["-m", "/models/q.gguf"], devices=["/dev/dri"])
     native = SoulstoneConfig(name="native")
 
     deployment = build_deployment(_codex(settings, qwen=qwen, native=native), PATHS)
 
-    (service,) = deployment.services
-    assert service.id == "lychd-soulstone-qwen"
+    *_, service = deployment.services
+    assert [item.id for item in deployment.services] == ["lychd-postgres", "lychd-vessel", "lychd-soulstone-qwen"]
     assert service.ports == (PublishedPort(8100, 8000),)
     assert service.mounts == (Mount("/srv/models", "/models", ("ro",)),)
     assert service.args == ("-m", "/models/q.gguf")
     assert service.aliases == ("qwen",)
     assert not service.keep_user
-    assert deployment.notes == ()
 
 
 @pytest.mark.unit
@@ -187,12 +150,13 @@ def test_models_directory_may_be_under_home(settings: dict[str, object]) -> None
 
 @pytest.mark.unit
 def test_unpinned_images_are_noted() -> None:
-    """Warn about every image without a digest."""
-    deployment = build_deployment(_codex(), PATHS)
+    """Warn about each image without a digest, and not about the pinned one."""
+    deployment = build_deployment(_codex(qwen=SoulstoneConfig(name="qwen", image=PINNED)), PATHS)
 
-    assert deployment.notes == (
+    assert [note for note in deployment.notes if "not pinned" in note] == [
+        "lychd-postgres: image docker.io/pgvector/pgvector:pg19 is not pinned by digest (@sha256:...).",
         "lychd-vessel: image ghcr.io/hexanomicon/lychd:latest is not pinned by digest (@sha256:...).",
-    )
+    ]
 
 
 @pytest.mark.unit
@@ -220,7 +184,7 @@ def test_rune_mounts_replace_the_default() -> None:
     """Split host, container path and options of each specification."""
     rune = SoulstoneConfig(name="qwen", image=PINNED, mounts=["/a:/b", "/c:/d:ro,z"])
 
-    service = build_deployment(_codex({"server": {"container": False}}, qwen=rune), PATHS).services[0]
+    service = build_deployment(_codex({}, qwen=rune), PATHS).services[-1]
 
     assert service.mounts == (Mount("/a", "/b"), Mount("/c", "/d", ("ro", "z")))
 

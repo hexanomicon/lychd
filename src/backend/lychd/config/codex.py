@@ -212,7 +212,7 @@ def _rune_files(runes_dir: Path, problems: list[str]) -> list[Path]:
 def _port_conflicts(settings: SettingsDocument | None, runes: dict[str, RuneConfig]) -> list[str]:
     """Find host ports that more than one local listener would open.
 
-    An external database endpoint and a container's internal port open nothing on the host. The Vite
+    A container's internal port opens nothing on the host. The Vite
     port counts only in development mode.
 
     Args:
@@ -225,8 +225,7 @@ def _port_conflicts(settings: SettingsDocument | None, runes: dict[str, RuneConf
     owners: defaultdict[int, list[str]] = defaultdict(list)
     if settings is not None:
         owners[settings.server.port].append("lychd.toml: server.port")
-        if settings.server.database.managed:
-            owners[settings.server.database.port].append("lychd.toml: server.database.port")
+        owners[settings.server.database.port].append("lychd.toml: server.database.port")
         if settings.vite.dev_mode:
             owners[settings.vite.port].append("lychd.toml: vite.port")
     for source, rune in runes.items():

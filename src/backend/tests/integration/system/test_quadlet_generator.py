@@ -27,7 +27,7 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
         tmp_path (Path): Holds the generated files.
     """
     assert GENERATOR is not None
-    settings = SettingsDocument.model_validate({"server": {"database": {"managed": True, "host": "postgres"}}})
+    settings = SettingsDocument.model_validate({})
     rune = SoulstoneConfig(
         name="qwen", image="example.org/llama@sha256:1", port=8100, args=["-m", "/m/a b", "$HOME", "5%"]
     )
@@ -54,3 +54,4 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
     assert "-v %h/models:/models:ro" in result.stdout
     assert "--userns keep-id:uid=999,gid=999" in result.stdout
     assert "--secret lychd_db_password,type=mount" in result.stdout
+    assert "--sdnotify=healthy" in result.stdout
