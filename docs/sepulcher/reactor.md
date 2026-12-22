@@ -21,7 +21,7 @@ Vessel can prepare Reactor changes in its writable source mirror. The operator a
 
 Reactor either starts Vessel immediately or waits for the local operator to request it through the LychD CLI. If Reactor autostart is disabled, the CLI first asks the host service manager to start Reactor.
 
-For managed PostgreSQL, Reactor starts the database if needed and waits until it accepts connections before it starts Vessel. For an external database, the operator handles startup and Vessel connects to the configured URL.
+For managed PostgreSQL, Reactor starts the database if needed and waits until it accepts connections before it starts Vessel.
 
 ## Switching Soulstones
 

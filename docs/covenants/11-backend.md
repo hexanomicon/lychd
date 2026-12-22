@@ -13,15 +13,20 @@ icon: material/star-shooting-outline
 
 ## Requirements
 
-1. **Database-free startup** — the HTTP service must run with the memory profile.
+1. **Managed database** — Vessel requires the LychD-managed PostgreSQL and must never fall back to another storage mode.
 2. **Client compatibility** — changes to API requests and responses must be checked against Altar before merge.
 3. **Runtime ownership** — the domain checks workload permissions and limits. Runtime adapters apply the approved profile, own the processes they launch, and report which controls took effect.
+4. **Health** — liveness must not depend on the database, and a separate check must report whether the database answers and its schema is current.
 
 ## Decision
 
-Vessel's Litestar factory registers the database and [worker queue](14-workers.md#decision) only when PostgreSQL is configured (R1).
+Vessel's Litestar factory always registers the database and the [worker queue](14-workers.md#decision). A missing or invalid database setting stops startup with a message that names the setting, and no memory profile or external database replaces it (R1).
 
 Litestar generates OpenAPI from the registered routes. CI regenerates Altar's TypeScript declarations and type-checks the client against them (R2).
+
+### Health
+
+`GET /health` reports liveness and never touches the database, so a database outage does not make a supervisor stop Vessel (R4). A readiness route, `GET /health/ready`, answers 200 only when the database answers, the schema revision and required tables match, and the Ghoul is operational. Otherwise it answers 503 with one reason in Problem Details format, and the body never contains the connection URL or a password. The check reads state only: it never enqueues a job and never restarts anything. [Vessel](../sepulcher/vessel/index.md#alive-and-ready)
 
 ### Runtime packages
 
