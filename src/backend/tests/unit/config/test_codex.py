@@ -299,15 +299,15 @@ def test_relative_host_directories_are_rejected(tmp_path: Path, setting: str, va
 @pytest.mark.parametrize(
     ("text", "key"),
     [
-        ("[lycd]", "lycd"),
-        ("[server]\ncontainr = false", "server.containr"),
-        ("[server.database]\nmanagd = true", "server.database.managd"),
-        ("[server.web]\nimge = 'x'", "server.web.imge"),
-        ("[server.logging]\nlevl = 'INFO'", "server.logging.levl"),
+        ("[lych]", "lych"),
+        ("[server]\nnative = false", "server.native"),
+        ("[server.database]\nhosted = true", "server.database.hosted"),
+        ("[server.web]\npicture = 'x'", "server.web.picture"),
+        ("[server.logging]\nverbosity = 'INFO'", "server.logging.verbosity"),
         ("[server.jobs]\nmax = 2", "server.jobs.max"),
     ],
 )
-def test_misspelled_settings_are_problems(tmp_path: Path, text: str, key: str) -> None:
+def test_unknown_settings_are_problems(tmp_path: Path, text: str, key: str) -> None:
     """Report an unknown key in any table instead of registering services from defaults.
 
     Args:
