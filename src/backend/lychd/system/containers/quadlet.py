@@ -127,6 +127,12 @@ def _container_keys(
     for secret in service.secrets:
         delivery = "type=mount" if isinstance(secret, SecretFile) else f"type=env,target={secret.variable}"
         yield "Secret", f"{secret.name},{delivery}"
+    if service.ready_command is not None:
+        # The regular check alone first runs after its 30-second interval.
+        yield "HealthCmd", service.ready_command
+        yield "HealthStartupCmd", service.ready_command
+        yield "HealthStartupInterval", "1s"
+        yield "Notify", "healthy"
     yield "Label", label
     if service.args:
         yield "Exec", _exec(service, problems)
