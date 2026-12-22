@@ -26,8 +26,10 @@ NETWORK: Final = APP_NAME
 VESSEL_ID: Final = f"{APP_NAME}-vessel"
 POSTGRES_ID: Final = f"{APP_NAME}-postgres"
 POSTGRES_PORT: Final = 5432
-# PostgreSQL 18 and later images keep version-specific data directories under this path.
 POSTGRES_DATA: Final = "/var/lib/postgresql"
+# Images before PostgreSQL 18 declare a volume at <mount>/data, which would hide the host folder and be
+# deleted with the container. A fixed subdirectory keeps the cluster on the host with every version.
+POSTGRES_CLUSTER: Final = f"{POSTGRES_DATA}/cluster"
 # The postgres user in the official PostgreSQL images. Mapping the operator to it keeps the
 # database files owned by the operator on the host, where install, snapshots and uninstall see them.
 POSTGRES_UID: Final = 999
@@ -105,7 +107,7 @@ def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
         # Z gives the folder a private SELinux label; without SELinux it has no effect.
         mounts=(Mount(str(data_dir), POSTGRES_DATA, ("Z",)),),
         secrets=(SecretEnv(database.password_secret, "POSTGRES_PASSWORD"),),
-        environment={"POSTGRES_USER": database.user, "POSTGRES_DB": database.database},
+        environment={"POSTGRES_USER": database.user, "POSTGRES_DB": database.database, "PGDATA": POSTGRES_CLUSTER},
         aliases=(POSTGRES_ALIAS,),
         keep_user=True,
         container_user=POSTGRES_UID,

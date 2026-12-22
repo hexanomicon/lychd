@@ -4,15 +4,15 @@ SystemdRegistrar owns the lychd/ subdirectory of Podman's search path and nothin
 searches subdirectories since 4.7, and the generated NetworkAlias key needs 5.2.
 """
 
-import shutil
+import signal
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
-from typing import override
+from typing import Final, override
 
 from lychd.config.constants import APP_NAME
-from lychd.system.containers.output import check_owned, replace_directory
+from lychd.system.containers.output import check_owned, remove_directory, replace_directory
 from lychd.system.linux.constants import QUADLET_SEARCH_DIR
 from lychd.system.services.registration import (
     Change,
@@ -21,6 +21,9 @@ from lychd.system.services.registration import (
     ServiceRegistrar,
     ServicesRunningError,
 )
+
+QUADLET_SUFFIXES: Final = frozenset({".container", ".network", ".volume"})
+"""Kinds of file that bind generates."""
 
 
 def systemctl(arguments: Sequence[str]) -> str:
@@ -76,6 +79,8 @@ class SystemdRegistrar(ServiceRegistrar):
         """
         self.search_dir = config_home / QUADLET_SEARCH_DIR
         self.directory = self.search_dir / APP_NAME
+        # Renames need one filesystem, and the search directory may be a link to another one.
+        self._staging = self.search_dir.resolve().parent
         self._run = run
 
     @override
@@ -138,7 +143,8 @@ class SystemdRegistrar(ServiceRegistrar):
             FileExistsError: A file bind did not create is in the way.
             ServicesRunningError: A container is running and force_stop is False. Nothing was changed.
             RegistrationError: A service cannot stop, systemd did not load every Quadlet, or the
-                operator pressed Ctrl-C. The previous files are back in place.
+                operator pressed Ctrl-C. The previous files are back in place. Also raised before any
+                change if the search directory is a mount point.
             OSError: A file cannot be read, written or replaced.
         """
         plan = self.plan(files)
@@ -146,6 +152,11 @@ class SystemdRegistrar(ServiceRegistrar):
         containers = [item.service for item in plan if item.running and item.path.suffix == ".container"]
         if containers and not force_stop:
             raise ServicesRunningError(containers)
+        if self.search_dir.exists() and self.search_dir.stat().st_dev != self._staging.stat().st_dev:
+            message = (
+                f"{self.search_dir} is a separate filesystem from {self._staging}, so bind cannot swap files there."
+            )
+            raise RegistrationError(message)
         previous = self._registered()
         stopping = [item.service for item in plan if item.running]
         # Containers hold the network open, so it stops last.
@@ -185,11 +196,11 @@ class SystemdRegistrar(ServiceRegistrar):
         check_owned(self.directory)
         if not self.directory.is_dir():
             return {}
-        return {
-            path.name: path.read_text(encoding="utf-8")
-            for path in self.directory.iterdir()
-            if path.is_file() and not path.name.startswith(".")
-        }
+        files = [path for path in sorted(self.directory.iterdir()) if path.is_file() and not path.name.startswith(".")]
+        if strays := [path for path in files if path.suffix not in QUADLET_SUFFIXES]:
+            message = f"{', '.join(map(str, strays))} was not created by lychd bind and would be deleted. Move it away."
+            raise FileExistsError(message)
+        return {path.name: path.read_text(encoding="utf-8") for path in files}
 
     def _check_services(self, names: Sequence[str]) -> None:
         """Refuse services that systemd loaded from elsewhere, before anything could stop them.
@@ -234,11 +245,9 @@ class SystemdRegistrar(ServiceRegistrar):
             OSError: A file cannot be written, replaced or removed.
         """
         if files:
-            replace_directory(self.directory, files, self.search_dir.parent)
-            return
-        check_owned(self.directory)
-        if self.directory.exists():
-            shutil.rmtree(self.directory)
+            replace_directory(self.directory, files, self._staging)
+        else:
+            remove_directory(self.directory, self._staging)
 
     def _verify(self, files: Mapping[str, str]) -> None:
         """Check that systemd loaded every service from its file. A reload succeeds even if Podman rejects one.
@@ -257,6 +266,8 @@ class SystemdRegistrar(ServiceRegistrar):
     def _restore(self, previous: Mapping[str, str], stopped: Sequence[str]) -> list[str]:
         """Return to the previous definitions after a failure, continuing past further errors.
 
+        Ctrl-C is ignored until recovery ends, also by the systemctl processes it starts.
+
         Args:
             previous (Mapping[str, str]): Quadlets registered before the change.
             stopped (Sequence[str]): Services that were running and may have been stopped.
@@ -272,11 +283,15 @@ class SystemdRegistrar(ServiceRegistrar):
         if stopped:
             # A service can take minutes to become ready; recovery only requests the start.
             steps.append(lambda: self._run(["start", "--no-block", *stopped]))
-        for step in steps:
-            try:
-                step()
-            except (OSError, RegistrationError) as error:
-                problems.append(str(error))
+        handler = signal.signal(signal.SIGINT, signal.SIG_IGN)
+        try:
+            for step in steps:
+                try:
+                    step()
+                except (OSError, RegistrationError) as error:
+                    problems.append(str(error))
+        finally:
+            signal.signal(signal.SIGINT, handler)
         return problems
 
     def _show(self, service: str, name: str) -> str:

@@ -6,7 +6,9 @@ and enabling them is the service installer's job.
 """
 
 import unicodedata
+from collections import Counter
 from collections.abc import Iterable
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Final, override
 
 from lychd.config.constants import APP_NAME
@@ -51,7 +53,7 @@ class QuadletWriter(DeploymentWriter):
 
         Raises:
             DeploymentError: A value contains a control character, a mount path contains
-                whitespace, or an argument is empty or a lone semicolon. Quadlet cannot pass
+                whitespace or a colon, two mounts share a container path, or an argument is empty or a lone semicolon. Quadlet cannot pass
                 these through intact.
         """
         problems: list[str] = []
@@ -111,6 +113,12 @@ def _container_keys(
         yield "PublishPort", f"{host}:{port.host_port}:{port.container_port}"
     for mount in service.mounts:
         yield "Volume", _volume(mount, deployment.volumes, service.id, problems)
+    targets = Counter(str(PurePosixPath(mount.target)) for mount in service.mounts)
+    problems.extend(
+        f"{service.id}: {count} mounts use the container path {target}. Podman accepts one."
+        for target, count in targets.items()
+        if count > 1
+    )
     for device in service.devices:
         yield "AddDevice", device
     for name, value in service.environment.items():
@@ -151,7 +159,7 @@ def _volume(mount: Mount, volumes: tuple[str, ...], service_id: str, problems: l
         mount (Mount): Host path or named volume, container path and options.
         volumes (tuple[str, ...]): Named volumes defined by the deployment.
         service_id (str): Owning service, for messages.
-        problems (list[str]): Receives a message if a path contains whitespace.
+        problems (list[str]): Receives a message if a path contains whitespace or a colon.
 
     Returns:
         str: The Volume value.
@@ -160,6 +168,9 @@ def _volume(mount: Mount, volumes: tuple[str, ...], service_id: str, problems: l
     # Quadlet splits Volume values on whitespace, and quotes would become part of the path.
     if any(character.isspace() for character in mount.source + mount.target):
         problems.append(f"{service_id}: mount {mount.source}:{mount.target} has whitespace, which Quadlet cannot mount")
+    # A colon separates the fields. Podman itself accepts the one in a Windows drive.
+    if ":" in mount.source.removeprefix(PureWindowsPath(mount.source).drive) + mount.target:
+        problems.append(f"{service_id}: mount {mount.source}:{mount.target} has a colon in a path")
     return ":".join([source, mount.target, *([",".join(mount.options)] if mount.options else [])])
 
 

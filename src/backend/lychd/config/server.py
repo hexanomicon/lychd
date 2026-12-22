@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from lychd.config.constants import APP_NAME, DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
 from lychd.config.db import DatabaseSettings
@@ -13,6 +13,8 @@ from lychd.config.unique import HOST_PORT
 
 class WebSettings(BaseModel):
     """Web application metadata, CORS origins, and CSRF options."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     name: str = Field(default=APP_NAME, min_length=1, description="Application name shown as the OpenAPI title.")
     debug: bool = Field(default=False, description="Show detailed error pages and enable Litestar debug mode.")
@@ -56,6 +58,8 @@ class WebSettings(BaseModel):
 class LoggingSettings(BaseModel):
     """Log levels, output format, and fields extracted from requests and responses."""
 
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
     level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(
         default="INFO", description="Minimum level for application log records."
     )
@@ -81,6 +85,8 @@ class LoggingSettings(BaseModel):
 
 class ServerSettings(BaseModel):
     """Server listener, worker process options, and application component settings."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     host: str = Field(
         default=DEFAULT_SERVER_HOST,

@@ -121,7 +121,7 @@ class ViteSettings(BaseModel):
 class SettingsDocument(BaseModel):
     """Validate the root TOML tables of lychd.toml without consulting the filesystem or environment."""
 
-    model_config = ConfigDict(hide_input_in_errors=True)
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     server: ServerSettings = Field(default_factory=ServerSettings)
     lychd: LychdSettings = Field(default_factory=LychdSettings)

@@ -65,6 +65,8 @@ def test_managed_postgres_gets_volume_secret_and_vessel_password() -> None:
     postgres, vessel = deployment.services
     assert postgres.ports == (PublishedPort(15432, 5432),)
     assert postgres.mounts == (Mount(str(PATHS.data / "postgres" / "data"), "/var/lib/postgresql", ("Z",)),)
+    # Not <mount>/data, where images before PostgreSQL 18 put a volume of their own.
+    assert postgres.environment["PGDATA"] == "/var/lib/postgresql/cluster"
     assert postgres.keep_user
     assert postgres.container_user == 999
     assert postgres.secrets == (SecretEnv("lychd_db_password", "POSTGRES_PASSWORD"),)

@@ -47,6 +47,29 @@ def replace_directory(target: Path, files: Mapping[str, str], staging: Path) -> 
         shutil.rmtree(retired, ignore_errors=True)
 
 
+def remove_directory(target: Path, staging: Path) -> None:
+    """Remove a generated directory, or do nothing if it does not exist.
+
+    The directory leaves its place in one rename, so an interruption never leaves part of it there.
+
+    Args:
+        target (Path): Directory to remove.
+        staging (Path): Existing directory on the same filesystem, as for replace_directory.
+
+    Raises:
+        FileExistsError: The target holds files that lychd bind did not create.
+        OSError: The directory cannot be moved.
+    """
+    check_owned(target)
+    if not target.exists():
+        return
+    retired = Path(mkdtemp(dir=staging, prefix=f".{target.name}.old-"))
+    try:
+        target.replace(retired / target.name)
+    finally:
+        shutil.rmtree(retired, ignore_errors=True)
+
+
 def _check_names(files: Mapping[str, str]) -> None:
     """Accept only plain, visible file names.
 
@@ -81,11 +104,13 @@ def _swap(staged: Path, target: Path, staging: Path) -> Path | None:
         staged.replace(target)
         return None
     retired = Path(mkdtemp(dir=staging, prefix=f".{target.name}.old-"))
-    target.replace(retired / target.name)
+    previous = retired / target.name
     try:
+        target.replace(previous)
         staged.replace(target)
     except BaseException:
-        (retired / target.name).replace(target)
+        if previous.exists():
+            previous.replace(target)
         retired.rmdir()
         raise
     return retired

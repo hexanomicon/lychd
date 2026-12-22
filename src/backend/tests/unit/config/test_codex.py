@@ -293,3 +293,31 @@ def test_relative_host_directories_are_rejected(tmp_path: Path, setting: str, va
     assert len(problems) == 1
     assert setting in problems[0]
     assert "must be an absolute path" in problems[0]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("[lycd]", "lycd"),
+        ("[server]\ncontainr = false", "server.containr"),
+        ("[server.database]\nmanagd = true", "server.database.managd"),
+        ("[server.web]\nimge = 'x'", "server.web.imge"),
+        ("[server.logging]\nlevl = 'INFO'", "server.logging.levl"),
+        ("[server.jobs]\nmax = 2", "server.jobs.max"),
+    ],
+)
+def test_misspelled_settings_are_problems(tmp_path: Path, text: str, key: str) -> None:
+    """Report an unknown key in any table instead of registering services from defaults.
+
+    Args:
+        tmp_path (Path): Codex directory.
+        text (str): Contents of lychd.toml.
+        key (str): Setting that the problem names.
+    """
+    (tmp_path / "lychd.toml").write_text(text)
+
+    _, problems = read_codex(tmp_path)
+
+    assert len(problems) == 1
+    assert key in problems[0]

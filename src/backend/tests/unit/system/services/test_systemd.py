@@ -1,5 +1,6 @@
 """Verify that registration swaps Quadlets together and recovers from systemd failures."""
 
+import signal
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -324,3 +325,85 @@ def test_operator_files_block_registration(tmp_path: Path, systemd: FakeSystemd,
 
     assert mine.read_text() == "keep"
     assert systemd.calls == []
+
+
+@pytest.mark.unit
+def test_second_ctrl_c_does_not_stop_recovery(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Ignore Ctrl-C while the previous services come back, and react to it again afterwards.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+
+    def run(arguments: Sequence[str]) -> str:
+        """Press Ctrl-C whenever recovery starts a service.
+
+        Args:
+            arguments (Sequence[str]): systemctl arguments.
+
+        Returns:
+            str: The fake manager's answer.
+        """
+        if arguments[0] == "start":
+            signal.raise_signal(signal.SIGINT)
+        return systemd(arguments)
+
+    registrar = SystemdRegistrar(tmp_path, run)
+    registrar.apply(OLD, force_stop=False)
+    systemd.running = {"lychd-soulstone-qwen.service"}
+    systemd.fail, systemd.interrupt = "stop", True
+    handler = signal.getsignal(signal.SIGINT)
+
+    with pytest.raises(RegistrationError, match="The previous services are back"):
+        registrar.apply(NEW, force_stop=True)
+
+    assert systemd.calls[-1] == ["start", "--no-block", "lychd-soulstone-qwen.service"]
+    assert signal.getsignal(signal.SIGINT) is handler
+
+
+@pytest.mark.unit
+def test_stray_file_is_named_and_kept(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Refuse to delete a file of a kind bind never generates.
+
+    Args:
+        tmp_path (Path): Configuration home.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    registrar.apply(OLD, force_stop=False)
+    note = registrar.directory / "README"
+    note.write_text("keep")
+
+    with pytest.raises(FileExistsError, match="README was not created by lychd bind"):
+        registrar.apply(NEW, force_stop=True)
+
+    assert note.read_text() == "keep"
+
+
+@pytest.mark.unit
+def test_linked_search_directory_stages_beside_its_target(tmp_path: Path, systemd: FakeSystemd) -> None:
+    """Keep temporary files on the filesystem that a linked search directory points to.
+
+    Args:
+        tmp_path (Path): Configuration home, and the parent of the link's target.
+        systemd (FakeSystemd): Fake user manager.
+    """
+    target = tmp_path / "dotfiles" / "systemd"
+    target.mkdir(parents=True)
+    systemd.directory.parent.parent.mkdir()
+    try:
+        systemd.directory.parent.symlink_to(target, target_is_directory=True)
+    except OSError:
+        pytest.skip("this account cannot create symbolic links")
+    registrar = SystemdRegistrar(tmp_path, systemd)
+    # Nothing can be staged beside the link itself.
+    systemd.directory.parent.parent.chmod(0o500)
+    try:
+        registrar.apply(OLD, force_stop=False)
+        registrar.apply(NEW, force_stop=False)
+    finally:
+        systemd.directory.parent.parent.chmod(0o700)
+
+    assert _files(target / "lychd") == NEW
+    assert [path.name for path in target.parent.iterdir()] == ["systemd"]

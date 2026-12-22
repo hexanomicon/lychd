@@ -19,7 +19,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "db" / "migrations"
 class DatabaseSettings(BaseModel):
     """PostgreSQL connection and pool settings from [server.database]."""
 
-    model_config = ConfigDict(hide_input_in_errors=True)
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     profile: Literal["memory", "postgres"] | None = Field(
         default=None,

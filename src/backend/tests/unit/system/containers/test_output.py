@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from lychd.system.containers.output import MARKER, replace_directory
+from lychd.system.containers.output import MARKER, remove_directory, replace_directory
 
 
 @pytest.mark.unit
@@ -91,3 +91,58 @@ def test_symbolic_link_is_never_replaced(tmp_path: Path, *, exists: bool) -> Non
         replace_directory(target, {"a.container": "a"}, tmp_path)
 
     assert target.is_symlink()
+
+
+@pytest.mark.unit
+def test_interrupted_removal_leaves_nothing_behind_in_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Take the whole directory away before deleting any file in it.
+
+    Args:
+        tmp_path (Path): Parent of the output directory.
+        monkeypatch (pytest.MonkeyPatch): Interrupts the deletion.
+    """
+
+    def interrupt(*_: object, **__: object) -> None:
+        """Stand in for Ctrl-C during the deletion.
+
+        Raises:
+            KeyboardInterrupt: Always.
+        """
+        raise KeyboardInterrupt
+
+    target = tmp_path / "quadlet"
+    replace_directory(target, {"a.container": "a"}, tmp_path)
+    monkeypatch.setattr("shutil.rmtree", interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        remove_directory(target, tmp_path)
+
+    assert not target.exists()
+
+
+@pytest.mark.unit
+def test_failed_swap_leaves_no_temporary_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Clean up when the previous set cannot be moved aside.
+
+    Args:
+        tmp_path (Path): Parent of the output directory.
+        monkeypatch (pytest.MonkeyPatch): Makes every rename fail.
+    """
+
+    def fail(*_: object) -> None:
+        """Stand in for a rename across filesystems.
+
+        Raises:
+            OSError: Always.
+        """
+        raise OSError
+
+    target = tmp_path / "quadlet"
+    replace_directory(target, {"a.container": "a"}, tmp_path)
+    monkeypatch.setattr(Path, "replace", fail)
+
+    with pytest.raises(OSError):  # noqa: PT011 - the fake error has no message
+        replace_directory(target, {"a.container": "b"}, tmp_path)
+
+    assert [path.name for path in tmp_path.iterdir()] == ["quadlet"]
+    assert (target / "a.container").read_text() == "a"

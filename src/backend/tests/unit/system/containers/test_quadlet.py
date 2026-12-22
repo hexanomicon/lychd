@@ -104,11 +104,18 @@ def test_ipv6_host_address_is_bracketed() -> None:
     ("service", "reason"),
     [
         (ContainerService(id="s", description="s", image="i", mounts=(Mount("/my models", "/m"),)), "whitespace"),
+        (ContainerService(id="s", description="s", image="i", mounts=(Mount("/a:b", "/m"),)), "colon"),
+        (
+            ContainerService(
+                id="s", description="s", image="i", mounts=(Mount("/a", "/m", ("ro",)), Mount("/b", "/m/"))
+            ),
+            "2 mounts use the container path /m",
+        ),
         (ContainerService(id="s", description="line\nbreak", image="i"), "control characters"),
         (ContainerService(id="s", description="s", image="i", args=("a", "")), "argument ''"),
         (ContainerService(id="s", description="s", image="i", args=(";",)), "argument ';'"),
     ],
-    ids=["mount-space", "newline", "empty-argument", "lone-semicolon"],
+    ids=["mount-space", "mount-colon", "mount-target-twice", "newline", "empty-argument", "lone-semicolon"],
 )
 def test_values_quadlet_cannot_hold_are_rejected(service: ContainerService, reason: str) -> None:
     """Refuse values that would be split or would break the unit file.
