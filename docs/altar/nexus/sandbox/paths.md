@@ -22,9 +22,10 @@ From Paths, the Magus goes to [Execution](execution.md) to see which commands ca
 From top to bottom, the view shows:
 
 1. **Header** — when Nexus captured the snapshot, the Codex mode (**Locked** or **Writable**), and the enforcement state (**Verified**, **Unverified**, or **Unavailable**) from the [Sandbox](index.md) layers.
-2. **Enforcement banner** — shown when the list is not the effective boundary. A native Vessel without a [Coffin](../../../sepulcher/coffin.md#sandbox-modes) checks its own file operations against the list, but code it runs can read anything its OS account can read. The banner says so and links to Execution.
-3. **Shared by the operator** — the folders in `library_sources` and `work_sources`, sorted by path so that a nested folder sits under its parent.
-4. **Kept by LychD** — LychD’s own folders, which the Magus cannot edit here.
+2. **Shared by the operator** — the folders in `library_sources` and `work_sources`, sorted by path so that a nested folder sits under its parent.
+3. **Kept by LychD** — LychD’s own folders, which the Magus cannot edit here.
+
+The Vessel container enforces the list, so a shared folder is the boundary. A native Vessel without a [Coffin](../../../sepulcher/coffin.md#sandbox-modes) checks only its own file operations against the list, and code it runs can read anything its OS account can read. Paths shows no banner for this case.
 
 | Column | Content |
 | --- | --- |
@@ -34,12 +35,22 @@ From top to bottom, the view shows:
 
 | Status | Meaning |
 | --- | --- |
-| **Active** | Vessel loaded this rule at its last start and the folder exists. |
+| **Active** | Vessel has loaded this rule and the folder exists. |
 | **Missing** | The rule is active, but nothing exists at the path. The Magus can remove the rule or restore the folder. |
 | **Staged** / **Removal staged** | The change is in the locked-mode draft and is not active yet. |
-| **Restart required** | Writable mode saved the change to the Codex. Vessel applies it at its next start. |
+| **Restart required** | Writable mode saved the change, and the deployment applies changes only at restart. [Saving changes](../index.md#saving-changes) |
 | **Out of date** | The host refused the draft because the active Codex changed after it was staged. |
 | **Built in** | A LychD folder. Its access comes from the deployment, not from the Magus’s lists. |
+
+Beyond the row statuses, the whole view can be in one of these states:
+
+| State | What Paths shows |
+| --- | --- |
+| No operator folders | The operator group says that Vessel can use only its workspace, and shows **Share folder**. The LychD group stays visible. |
+| Lists set by environment | The variable’s name and a lock in the operator group. **Share folder** is disabled. |
+| Codex writable | The Settings row shows **Read and write**, with a warning that links to the Overview. |
+| Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
+| No Nexus operator token | Paths cannot load and explains that it needs the [Nexus operator token](../index.md#sandbox-api). |
 
 The **Kept by LychD** group lists:
 
@@ -81,17 +92,17 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 2. The Magus types a path or browses to a folder. The picker uses Vessel’s permissions to list folders. It marks folders that are already shared and LychD folders, and shows hidden folders only on request.
 3. The Magus chooses the access. **Read only** is the default.
 4. **After this change** describes the resulting access in plain words, including inherited access and whether the change will be staged or saved.
-5. **Stage change** in locked mode, or **Save** in writable mode, submits the change.
+5. **Stage change** in locked mode, or **Save** in writable mode, submits the change. Next to the button, a colored icon and one line state the outcome: **The Codex is locked, so this change is staged** or **The Codex is writable, so this change is saved**.
 
 If the Magus picks a folder that is already shared with the other access mode, the change switches its access. Vessel checks the request again when it saves. The checks in the dialog only give early feedback.
 
-### Refused requests
+### What cannot be shared
 
 ![Share a folder dialog refusing the managed database folder with an explanation and a disabled button](../../../assets/altar/nexus/paths-refused.png)
 
-Nexus disables the button and explains the refusal next to the field:
+The picker marks these folders and cannot select them, so the Magus never reaches an error. A typed path that matches one keeps the submit button disabled. The reasons:
 
-| Request | Explanation shown |
+| Choice | Why it is unavailable |
 | --- | --- |
 | Empty or relative path | Use an absolute path or one that begins with `~`. |
 | Nothing at the path | No folder exists at this path. |
@@ -115,46 +126,24 @@ Withdrawing access can stop work, so the confirmation lists what depends on the 
 
 ## Saving
 
-| Codex mode | What saving does | What the Magus sees |
-| --- | --- | --- |
-| **Locked** (default) | Vessel adds the change to the deployment’s draft under `shared/`. The active Codex stays the same. | The row shows **Staged**, a banner counts the staged changes, and **Review draft** opens the draft. |
-| **Writable** | Vessel validates the change and writes it to `lychd.toml`, keeping other settings and comments. | The row shows **Restart required** until Vessel loads the new rule. |
+Saving follows [Saving changes](../index.md#saving-changes).
 
 ![Paths with one staged addition and one staged removal, a banner counting two staged changes, and the Inspector showing the draft](../../../assets/altar/nexus/paths-pending.png)
-
-In locked mode:
-
-- The Magus applies the draft on the host with the [Updater](../../../covenants/12-configuration.md#applying-a-staged-edit). The Updater shows the diff, checks that the Codex has not changed since the draft was based on it, and installs every staged change together.
-- **Discard this change** removes one change from the draft.
-- If the active Codex changed after the draft was staged, the Updater refuses it and Nexus shows **Out of date**.
 
 ### Who sees a change, and when
 
 | Who | When the change reaches them |
 | --- | --- |
-| The Magus who saved | Immediately, as **Staged** or **Restart required**. |
-| Other Magi with Nexus access | At their next refresh. All Magi share one draft per deployment. |
-| Vessel’s own file checks | When Vessel starts with the applied Codex. Vessel reads the lists at startup. |
-| A Coffin or container | At the next launch of Vessel or the job. The layer shows **Unverified** until its launcher reports the applied revision. [Profiles](../../../sepulcher/processes.md#service-and-job-profiles) |
-| Running jobs | An added folder reaches a job only at its next launch. A withdrawn folder follows [Changing or withdrawing access](#changing-or-withdrawing-access). |
-| Bridge users | Once the folder is **Active**, conversations can use it. Staged folders are not available. |
-
-## Other states
-
-| State | What Paths shows |
-| --- | --- |
-| No operator folders | The operator group says that Vessel can use only its workspace, and shows **Share folder**. The LychD group stays visible. |
-| Lists set by environment | The variable’s name and a lock in the operator group. **Share folder** is disabled. |
-| Codex writable | The Settings row shows **Read and write**, with a warning that links to the Overview. |
-| Refresh failed | The header keeps the last capture time and adds **Could not refresh**. |
-| No Nexus operator token | Paths cannot load and explains that it needs the [Nexus operator token](../index.md#sandbox-api). |
+| The Magus who saved | Immediately, as **Staged**, or as saved in writable mode. |
+| Other people: Magi with **View Nexus** and Bridge users | Immediately in Nexus if their Sigils allow it. Bridge conversations can use a folder only once it is **Active**. |
+| Enforcement: Vessel's file checks, a Coffin or container, and running jobs | Once the change is applied. Vessel's checks follow its reload, or its next start in restart-only mode. A Coffin, a container, or a job gets the folder at its next launch, and the layer shows **Unverified** until its launcher reports the applied revision. A withdrawn folder follows [Changing or withdrawing access](#changing-or-withdrawing-access). [Profiles](../../../sepulcher/processes.md#service-and-job-profiles) |
 
 ## Additions to the earlier mockups
 
 The earlier Nexus mockups had no Paths screen. The Overview Inspector summarised the sandbox as **Ready**. These additions make the view honest about access:
 
 - **Kept by LychD** shows reach that the configured lists omit.
-- **The enforcement banner** prevents the list from reading like a guarantee on a native host without a Coffin. For the same reason, the Overview should report **Unverified** rather than **Ready** in that setup.
+- **Enforcement state** in the header keeps the list from reading like a guarantee when no layer is verified. For the same reason, the Overview should report **Unverified** rather than **Ready** on a native host without a Coffin.
 - **After this change** shows inherited access before saving, so a nested folder or a parent rule does not surprise the Magus.
 - **Staged** and the draft details show that saving in the default locked mode succeeded even though nothing is active yet.
 - **Missing** catches rules that point to deleted folders.
@@ -170,7 +159,7 @@ The earlier Nexus mockups had no Paths screen. The Overview Inspector summarised
 5. **Single files** — the earlier prototype could share a single file. Should Paths allow files, or folders only?
 6. **Nested rules** — a read-write folder inside a read-only parent is useful. Should a read-only rule inside a read-write parent be refused as having no effect, or be allowed as a deliberate narrowing?
 7. **Picker scope** — the picker can show folder names anywhere Vessel can list them. Should it be limited to the home directory and mounted volumes?
-8. **Draft lifecycle** — how does Nexus learn that the host applied or refused a draft? Can one Magus discard another Magus’s staged change?
+8. **Draft lifecycle** — how does Nexus learn that the host applied or refused a draft? Can one Magus discard another Magus’s staged change? (Answer: Reactor watches the Codex and `shared/` and tells Vessel when a draft is applied, as [When a change takes effect](../../../covenants/12-configuration.md#when-a-change-takes-effect) describes. Discarding another Magus’s change is still open.)
 9. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both?
 10. **Bridge** — should a conversation choose from the shared folders, so that Paths sets the limit and Bridge picks within it?
 11. **Workflow folders** — the withdrawal warning and **Used by** need Loom steps to declare the folders they use. How does a step declare one, and does Loom check it before a run?

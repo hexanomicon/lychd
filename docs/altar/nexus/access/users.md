@@ -47,8 +47,8 @@ The Nexus sidebar shows when Nexus captured the snapshot, the Codex mode, and a 
 | --- | --- |
 | **Active** | The user can sign in. |
 | **Invited** | A sign-in link exists and has not been used. |
-| **Staged** | The user is in the locked-mode draft and cannot sign in yet. |
-| **Restart required** | Writable mode saved the user to the Codex. Vessel applies it at its next start. |
+| **Staged** | The user is in the locked-mode draft. No sign-in link exists until the host applies the draft, and then the user becomes **Invited**. |
+| **Restart required** | Writable mode saved the user, and the deployment applies changes only at restart. [Saving changes](../index.md#saving-changes) |
 | **Suspended** | Access ended at once. The Codex still lists the user and the Sigils. |
 | **Removed** and **Staged** | Access ended at once, and the removal from the Codex is in the draft. |
 | **Out of date** | The host refused the draft because the active Codex changed after it was staged. A reduction stays in force. |
@@ -152,3 +152,4 @@ Nexus disables **Suspend** and explains why for the last Owner and for the actin
 3. **Link delivery** — Is copying the link enough, or should Vessel send it by email?
 4. **Devices** — Should users name their devices, and is there a limit per user?
 5. **Groups** — Should a Sigil be given to a group of users, or only to individual users?
+6. **Storage** — Each user is a Rune in the Codex, and every change goes through the draft or a write to the Codex. Does this file-based approach scale to many users and frequent changes, or should users move to the database while the Codex keeps only what needs host approval?

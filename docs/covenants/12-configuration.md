@@ -32,6 +32,12 @@ For the first version, the host stops Vessel before switching modes and starts a
 
 For R2, Altar saves preferences such as appearance in user-owned application state. An operation within an existing grant, such as selecting a permitted model by ID, uses that grant directly. Adding a host mount or increasing its access changes the deployment definition. [Model activation](10-privilege.md#model-activation)
 
+### When a change takes effect
+
+Vessel reloads the active Codex when it changes, so a saved or applied edit needs no restart. To shrink the attack surface, the operator can set restart-only in the protected deployment settings, beside the Codex mode, so that code running in Vessel cannot switch it off. A reload changes only what Vessel itself checks. A container mount, a Coffin, or a service definition takes effect at the next launch, or after host approval.
+
+Reactor watches the Codex, `shared/`, and the shared folders with the platform's file-change API: inotify on Linux, FSEvents on macOS, and `ReadDirectoryChangesW` on Windows. When a TOML file changes or the host applies a draft, Reactor tells Vessel over its socket, and Nexus updates without a refresh.
+
 ### Applying a staged edit
 
 For R3, Nexus keeps one editable draft per deployment so operators can collect changes before applying them. The first Updater operation is a small host CLI command. It copies the selected draft from `shared/` to protected storage, validates the candidate, and shows its diff against the active revision. The command handles the draft as data and resolves the destination from the protected deployment. After confirmation, it rechecks the base revision and installs the displayed copy as one operation. An invalid proposal, a declined confirmation, or a stale base leaves the active Codex in place. Nexus reads the active values separately from the draft. [Approval and activation](25-hitl.md#decision)

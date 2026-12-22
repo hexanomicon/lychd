@@ -11,6 +11,17 @@ icon: material/lan
 !!! summary "Introduction"
     Nexus is the operator’s view of a Vessel instance. It shows the active settings and which protections the host has verified. [Sandbox](sandbox/index.md) covers the folders and commands that Vessel and its jobs may use, [Animators](animators/index.md) the models that can answer, and [Access](access/index.md) the people who can use the instance.
 
+## Saving changes
+
+Every edit in Sandbox, Animators, and Access is a Codex edit, so the [configuration mode](../../covenants/12-configuration.md#configuration-modes) decides what saving does. Each section adds only its own exceptions.
+
+| Codex mode | What saving does | What the row shows |
+| --- | --- | --- |
+| **Locked** (default) | Vessel adds the change to the one draft per deployment under `shared/`. The active Codex stays the same until the host applies the draft with the [Updater](../../covenants/12-configuration.md#applying-a-staged-edit). | **Staged**. The Nexus sidebar counts staged changes and opens **Review draft**, where **Discard this change** removes one. |
+| **Writable** | Vessel validates the change and writes it to the Codex, keeping other settings and comments. | **Active** once Vessel reloads, or **Restart required** where the deployment applies changes only at restart. |
+
+If the active Codex changed after the draft was staged, the Updater refuses it and the rows show **Out of date**. [When a change takes effect](../../covenants/12-configuration.md#when-a-change-takes-effect)
+
 ## Instance overview
 
 !!! note "Earlier mockups"

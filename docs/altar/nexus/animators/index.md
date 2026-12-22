@@ -74,7 +74,7 @@ A second chip appears when the Rune is not simply active. It uses the words of [
 | Status | Meaning |
 | --- | --- |
 | **Staged** | The change is in the locked-mode draft and is not active yet. |
-| **Restart required** | Writable mode saved the change to the Codex. Vessel applies it at its next start. |
+| **Restart required** | Writable mode saved the change, and the deployment applies changes only at restart. [Saving changes](../index.md#saving-changes) |
 | **Awaiting host** | The Rune changed, but the host still runs the previously approved service definition. |
 | **Out of date** | The host refused the draft because the active Codex changed after it was staged. |
 | **Missing** | The Rune refers to a model file or a secret that does not exist. |
