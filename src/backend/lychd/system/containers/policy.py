@@ -6,19 +6,23 @@ lychd.toml need no approval.
 """
 
 from pathlib import Path
-from typing import Final
+from typing import Annotated, Final, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from lychd.config.codex import Codex, is_absent, parse_toml, validate_document
+from lychd.config.codex import Codex, read_document
 from lychd.config.runes.animation import SoulstoneConfig
-from lychd.config.settings import SettingsDocument
-from lychd.system.containers.definitions import Mount
+from lychd.config.server import ServerSettings
+from lychd.config.settings import LychdSettings
 from lychd.system.containers.deployment import soulstone_mounts
+from lychd.system.linux.constants import QUADLET_SEARCH_DIR
 from lychd.system.paths import SystemPaths
 
 # SELinux labels change neither the content nor the owner of a folder. Other options, such as U, do.
 _LABELS: Final = {"z", "Z"}
+
+type HostFolder = Annotated[Path, AfterValidator(Path.expanduser)]
+"""Approved host folder, which the operator may write with ~."""
 
 
 class Policy(BaseModel):
@@ -30,15 +34,29 @@ class Policy(BaseModel):
         default_factory=list,
         description="Container images. A name without a tag or digest approves every version of that image.",
     )
-    read_only: list[Path] = Field(
+    read_only: list[HostFolder] = Field(
         default_factory=list, description="Host folders that containers may read. Does not cover folders inside them."
     )
-    read_write: list[Path] = Field(
+    read_write: list[HostFolder] = Field(
         default_factory=list, description="Host folders that containers may change. Does not cover folders inside them."
     )
     secrets: list[str] = Field(default_factory=list, description="Names of Podman secrets that containers may read.")
     devices: list[str] = Field(default_factory=list, description="Host devices, written as in the Rune.")
     ports: list[int] = Field(default_factory=list, description="Host loopback ports that containers may listen on.")
+
+
+class _Folder(NamedTuple):
+    """A host folder that the Codex chooses for a container.
+
+    Attributes:
+        setting (str): Setting that asks for it.
+        source (str): Folder as written in the Codex.
+        read_only (bool): The container leaves the folder and its owner unchanged.
+    """
+
+    setting: str
+    source: str
+    read_only: bool
 
 
 def check_policy(codex: Codex, paths: SystemPaths) -> list[str]:
@@ -53,135 +71,59 @@ def check_policy(codex: Codex, paths: SystemPaths) -> list[str]:
             policy is the only problem reported, because nothing can be checked against it.
     """
     file = paths.policy_file
-    policy = Policy()
-    if not is_absent(file):
-        problems: list[str] = []
-        data = parse_toml(file, str(file), problems)
-        loaded = None if data is None else validate_document(data, Policy, str(file), problems)
-        if loaded is None:
-            return problems
-        policy = loaded
+    problems: list[str] = []
+    policy = read_document(file, Policy, str(file), problems)
+    if policy is None:
+        return problems
+    folders = _folders(codex)
     return [
         *(
             f"{setting}: {value!r} is not approved. To allow it, add it to {table} in {file}."
-            for setting, value, table in [*_settings(codex, policy), *_runes(codex, policy)]
+            for setting, value, table in [*_unapproved_values(codex, policy), *_unapproved_folders(folders, policy)]
         ),
-        *_exposed(codex, paths),
+        *_exposed(folders, paths),
     ]
 
 
-def _settings(codex: Codex, policy: Policy) -> list[tuple[str, str | int, str]]:
-    """List the values in lychd.toml that need approval.
+def _unapproved_values(codex: Codex, policy: Policy) -> list[tuple[str, str | int, str]]:
+    """List the images, secrets, ports and devices that need approval.
+
+    Each setting in lychd.toml may keep its own default. Runes have no approved defaults.
 
     Args:
-        codex (Codex): Settings to check.
+        codex (Codex): Settings and runes to check.
         policy (Policy): The operator's approvals.
 
     Returns:
         list[tuple[str, str | int, str]]: Setting, value and policy table of each unapproved value.
     """
-    server, default = codex.settings.server, SettingsDocument().server
-    missing: list[tuple[str, str | int, str]] = []
-    for setting, image, known in (
-        ("web.image", server.web.image, default.web.image),
-        ("database.image", server.database.image, default.database.image),
-    ):
-        if image != known and not _allows_image(policy, image):
-            missing.append((f"lychd.toml: server.{setting}", image, "images"))
-    for setting, secret, known in (
-        ("web.secret_key_secret", server.web.secret_key_secret, default.web.secret_key_secret),
-        ("database.password_secret", server.database.password_secret, default.database.password_secret),
-    ):
-        if secret not in {known, *policy.secrets}:
-            missing.append((f"lychd.toml: server.{setting}", secret, "secrets"))
-    for setting, port, known in (
-        ("port", server.port, default.port),
-        ("database.port", server.database.port, default.database.port),
-    ):
-        if port not in {known, *policy.ports}:
-            missing.append((f"lychd.toml: server.{setting}", port, "ports"))
-    missing.extend(
-        (setting, mount.source, table)
-        for setting, mount in _folders(codex)
-        if (table := _missing_folder(policy, mount)) is not None
-    )
-    return missing
-
-
-def _runes(codex: Codex, policy: Policy) -> list[tuple[str, str | int, str]]:
-    """List the images, devices and ports in Soulstone runes that need approval.
-
-    Args:
-        codex (Codex): Runes to check.
-        policy (Policy): The operator's approvals.
-
-    Returns:
-        list[tuple[str, str | int, str]]: Setting, value and policy table of each unapproved value.
-    """
-    missing: list[tuple[str, str | int, str]] = []
-    for source, rune in codex.runes.items():
-        if not isinstance(rune, SoulstoneConfig):
-            continue
-        if not _allows_image(policy, rune.image):
-            missing.append((f"{source}: image", rune.image, "images"))
-        if rune.port is not None and rune.port not in policy.ports:
-            missing.append((f"{source}: port", rune.port, "ports"))
-        missing.extend((f"{source}: devices", item, "devices") for item in rune.devices if item not in policy.devices)
-    return missing
-
-
-def _folders(codex: Codex) -> list[tuple[str, Mount]]:
-    """List every host folder that the Codex chooses for a container.
-
-    Args:
-        codex (Codex): Settings and runes that name folders.
-
-    Returns:
-        list[tuple[str, Mount]]: Each mount with the setting that asks for it.
-    """
-    lychd = codex.settings.lychd
-    folders = [("lychd.toml: lychd.library_sources", Mount(str(path), "", ("ro",))) for path in lychd.library_sources]
-    folders += [("lychd.toml: lychd.work_sources", Mount(str(path), "")) for path in lychd.work_sources]
-    for source, rune in codex.runes.items():
-        if isinstance(rune, SoulstoneConfig):
-            setting = "lychd.toml: lychd.models_dir" if rune.mounts is None else f"{source}: mounts"
-            folders += [(setting, mount) for mount in soulstone_mounts(rune, lychd.models_dir)]
-    # Several Soulstones can share models_dir.
-    return list(dict.fromkeys(folders))
-
-
-def _missing_folder(policy: Policy, mount: Mount) -> str | None:
-    """Decide which approval a mount lacks.
-
-    Only the exact folder counts. A container that may change an approved folder could otherwise put a
-    link inside it and ask for the link's target.
-
-    Args:
-        policy (Policy): The operator's approvals.
-        mount (Mount): Requested host folder and options.
-
-    Returns:
-        str | None: Policy table that would allow the mount, or None if it is already allowed.
-    """
-    source = Path(mount.source).expanduser()
-    if source in {path.expanduser() for path in policy.read_write}:
-        return None
-    if not _is_read_only(mount):
-        return "read_write"
-    readable = {SettingsDocument().lychd.models_dir, *policy.read_only}
-    return None if source in {path.expanduser() for path in readable} else "read_only"
-
-
-def _is_read_only(mount: Mount) -> bool:
-    """Decide whether a mount leaves the host folder unchanged.
-
-    Args:
-        mount (Mount): Requested host folder and options.
-
-    Returns:
-        bool: True if the only options are ro and SELinux labels.
-    """
-    return set(mount.options) - _LABELS == {"ro"}
+    server, default = codex.settings.server, ServerSettings()
+    soulstones = [(source, rune) for source, rune in codex.runes.items() if isinstance(rune, SoulstoneConfig)]
+    images = [
+        ("lychd.toml: server.web.image", server.web.image, default.web.image),
+        ("lychd.toml: server.database.image", server.database.image, default.database.image),
+        *((f"{source}: image", rune.image, None) for source, rune in soulstones),
+    ]
+    secrets = [
+        ("lychd.toml: server.web.secret_key_secret", server.web.secret_key_secret, default.web.secret_key_secret),
+        (
+            "lychd.toml: server.database.password_secret",
+            server.database.password_secret,
+            default.database.password_secret,
+        ),
+    ]
+    ports = [
+        ("lychd.toml: server.port", server.port, default.port),
+        ("lychd.toml: server.database.port", server.database.port, default.database.port),
+        *((f"{source}: port", rune.port, None) for source, rune in soulstones if rune.port is not None),
+    ]
+    devices = [(f"{source}: devices", device) for source, rune in soulstones for device in rune.devices]
+    return [
+        *((at, image, "images") for at, image, known in images if image != known and not _allows_image(policy, image)),
+        *((at, secret, "secrets") for at, secret, known in secrets if secret not in {known, *policy.secrets}),
+        *((at, port, "ports") for at, port, known in ports if port not in {known, *policy.ports}),
+        *((at, device, "devices") for at, device in devices if device not in policy.devices),
+    ]
 
 
 def _allows_image(policy: Policy, image: str) -> bool:
@@ -198,26 +140,76 @@ def _allows_image(policy: Policy, image: str) -> bool:
     return not {image, f"{path}{slash}{name.partition(':')[0]}"}.isdisjoint(policy.images)
 
 
-def _exposed(codex: Codex, paths: SystemPaths) -> list[str]:
-    """Find mounts that would let a container approve its own requests, even if the operator allowed them.
+def _folders(codex: Codex) -> list[_Folder]:
+    """List every host folder that the Codex chooses for a container.
 
     Args:
         codex (Codex): Settings and runes that name folders.
+
+    Returns:
+        list[_Folder]: Each folder once per setting and kind of access.
+    """
+    lychd = codex.settings.lychd
+    folders = [
+        _Folder("lychd.toml: lychd.library_sources", str(path), read_only=True) for path in lychd.library_sources
+    ]
+    folders += [_Folder("lychd.toml: lychd.work_sources", str(path), read_only=False) for path in lychd.work_sources]
+    for source, rune in codex.runes.items():
+        if isinstance(rune, SoulstoneConfig):
+            setting = "lychd.toml: lychd.models_dir" if rune.mounts is None else f"{source}: mounts"
+            folders += [
+                _Folder(setting, mount.source, read_only=set(mount.options) - _LABELS == {"ro"})
+                for mount in soulstone_mounts(rune, lychd.models_dir)
+            ]
+    # Several Soulstones can share models_dir.
+    return list(dict.fromkeys(folders))
+
+
+def _unapproved_folders(folders: list[_Folder], policy: Policy) -> list[tuple[str, str, str]]:
+    """List the folders that need approval.
+
+    Only the exact folder counts. A container that may change an approved folder could otherwise put a
+    link inside it and ask for the link's target.
+
+    Args:
+        folders (list[_Folder]): Folders that the Codex asks for.
+        policy (Policy): The operator's approvals.
+
+    Returns:
+        list[tuple[str, str, str]]: Setting, folder and policy table of each unapproved folder.
+    """
+    writable = set(policy.read_write)
+    readable = {LychdSettings().models_dir.expanduser(), *policy.read_only, *writable}
+    return [
+        (folder.setting, folder.source, "read_only" if folder.read_only else "read_write")
+        for folder in folders
+        if Path(folder.source).expanduser() not in (readable if folder.read_only else writable)
+    ]
+
+
+def _exposed(folders: list[_Folder], paths: SystemPaths) -> list[str]:
+    """Find mounts that would let a container approve its own requests, even if the operator allowed them.
+
+    Args:
+        folders (list[_Folder]): Folders that the Codex asks for.
         paths (SystemPaths): Host directories that hold the policy and the service files.
 
     Returns:
-        list[str]: One message per mount.
+        list[str]: One message per mount and protected folder.
     """
-    services = paths.config.parent
+    config_home = paths.config.parent
     protected = [
-        path.resolve() for path in (paths.policy_file.parent, services / "containers" / "systemd", services / "systemd")
+        path.resolve() for path in (paths.policy_file.parent, config_home / QUADLET_SEARCH_DIR, config_home / "systemd")
     ]
     problems: list[str] = []
-    for setting, mount in _folders(codex):
-        source = Path(mount.source).expanduser().resolve()
+    for folder in folders:
+        if folder.read_only:
+            continue
+        source = Path(folder.source).expanduser().resolve()
         problems.extend(
-            f"{setting}: {mount.source!r} would let a container change {path}, which controls what containers may do."
+            f"{folder.setting}: {folder.source!r} would let a container change {path}, "
+            "which controls what containers may do."
             for path in protected
-            if not _is_read_only(mount) and (path.is_relative_to(source) or source.is_relative_to(path))
+            if path.is_relative_to(source) or source.is_relative_to(path)
         )
     return problems

@@ -105,12 +105,7 @@ def read_codex(config_dir: Path) -> tuple[Codex, list[str]]:
             a directory that cannot be listed, a misplaced rune, or a host port or Animator name used twice among the valid files.
     """
     problems: list[str] = []
-    settings_path = config_dir / PATH_LYCHD_TOML
-    settings: SettingsDocument | None = SettingsDocument()
-    if not is_absent(settings_path):
-        source = PATH_LYCHD_TOML.as_posix()
-        data = parse_toml(settings_path, source, problems)
-        settings = None if data is None else validate_document(data, SettingsDocument, source, problems)
+    settings = read_document(config_dir / PATH_LYCHD_TOML, SettingsDocument, PATH_LYCHD_TOML.as_posix(), problems)
 
     runes = _read_runes(config_dir / PATH_RUNES_DIR, problems)
     try:
@@ -119,6 +114,24 @@ def read_codex(config_dir: Path) -> tuple[Codex, list[str]]:
         problems.extend(str(error).splitlines())
     problems.extend(_port_conflicts(settings, runes))
     return Codex(settings or SettingsDocument(), runes), problems
+
+
+def read_document[T: BaseModel](path: Path, schema: type[T], source: str, problems: list[str]) -> T | None:
+    """Read one TOML file whose settings all have defaults.
+
+    Args:
+        path (Path): File to read, which may not exist.
+        schema (type[T]): Model that the document must validate as.
+        source (str): Name used in messages, such as the path relative to the Codex.
+        problems (list[str]): Receives one message per problem found.
+
+    Returns:
+        T | None: The validated model, with defaults when the file is absent, or None if it has a problem.
+    """
+    if _is_absent(path):
+        return schema()
+    data = _parse(path, source, problems)
+    return None if data is None else _validate(data, schema, source, problems)
 
 
 def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
@@ -142,7 +155,7 @@ def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
             known = ", ".join(sorted(kind.as_posix() + "/" for kind in RUNE_SCHEMAS))
             problems.append(f"{source}: not in a rune directory. Move it into one of {known}")
             continue
-        data = parse_toml(path, source, problems)
+        data = _parse(path, source, problems)
         if data is not None and relative.parent != kind:
             parent = relative.parent.with_name(relative.parent.name + ".toml")
             if parent not in merged:
@@ -155,12 +168,12 @@ def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
                 # Each rune names one component, so a child always declares its own name.
                 data = {key: value for key, value in inherited.items() if key != "name"} | data
         merged[relative] = data
-        if data is not None and (rune := validate_document(data, RUNE_SCHEMAS[kind], source, problems)) is not None:
+        if data is not None and (rune := _validate(data, RUNE_SCHEMAS[kind], source, problems)) is not None:
             runes[source] = rune
     return dict(sorted(runes.items()))
 
 
-def is_absent(path: Path) -> bool:
+def _is_absent(path: Path) -> bool:
     """Tell a missing path from one that exists but cannot be used.
 
     Treating the second as missing would make bind drop the services it declares.
@@ -190,7 +203,7 @@ def _rune_files(runes_dir: Path, problems: list[str]) -> list[Path]:
     Returns:
         list[Path]: TOML files in no particular order.
     """
-    if is_absent(runes_dir):
+    if _is_absent(runes_dir):
         return []
 
     errors: list[OSError] = []
@@ -234,7 +247,7 @@ def _port_conflicts(settings: SettingsDocument | None, runes: dict[str, RuneConf
     return [f"Host port {port} is used by {', '.join(users)}" for port, users in owners.items() if len(users) > 1]
 
 
-def parse_toml(path: Path, source: str, problems: list[str]) -> dict[str, object] | None:
+def _parse(path: Path, source: str, problems: list[str]) -> dict[str, object] | None:
     """Parse one TOML file, recording problems instead of raising.
 
     Args:
@@ -256,9 +269,7 @@ def parse_toml(path: Path, source: str, problems: list[str]) -> dict[str, object
     return None
 
 
-def validate_document[T: BaseModel](
-    data: dict[str, object], schema: type[T], source: str, problems: list[str]
-) -> T | None:
+def _validate[T: BaseModel](data: dict[str, object], schema: type[T], source: str, problems: list[str]) -> T | None:
     """Validate parsed values, recording problems instead of raising.
 
     Args:
