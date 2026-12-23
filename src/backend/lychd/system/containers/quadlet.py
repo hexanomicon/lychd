@@ -102,7 +102,7 @@ def _container_keys(
         tuple[str, str]: Key and already-encoded value, in Quadlet order.
     """
     yield "ContainerName", service.id
-    yield "Image", service.image
+    yield from _image_keys(service)
     yield "Network", f"{deployment.network}.network"
     for alias in service.aliases:
         yield "NetworkAlias", alias
@@ -136,6 +136,20 @@ def _container_keys(
     yield "Label", label
     if service.args:
         yield "Exec", _exec(service, problems)
+
+
+def _image_keys(service: ContainerService) -> Iterable[tuple[str, str]]:
+    """Name the image and, for one built on this machine, forbid a download.
+
+    Args:
+        service (ContainerService): Service whose image is described.
+
+    Yields:
+        tuple[str, str]: Key and value.
+    """
+    yield "Image", service.image
+    if service.local_image:
+        yield "Pull", "never"
 
 
 def _exec(service: ContainerService, problems: list[str]) -> str:

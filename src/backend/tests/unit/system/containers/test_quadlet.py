@@ -92,6 +92,19 @@ def test_home_mounts_use_the_systemd_specifier(source: str, expected: str) -> No
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("local_image", [True, False])
+def test_only_local_images_are_never_pulled(local_image: bool) -> None:  # noqa: FBT001
+    """Tell Podman not to download an image that is built on this machine.
+
+    Args:
+        local_image (bool): Whether the image must already exist.
+    """
+    service = ContainerService(id="s", description="s", image="i", local_image=local_image)
+
+    assert ("Image=i\nPull=never\n" in _render(service)["s.container"]) is local_image
+
+
+@pytest.mark.unit
 def test_ipv6_host_address_is_bracketed() -> None:
     """Bracket an IPv6 listen address so its colons are not read as separators."""
     service = ContainerService(id="s", description="s", image="i", ports=(PublishedPort(80, 8080, "::1"),))

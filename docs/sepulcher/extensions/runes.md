@@ -112,7 +112,7 @@ Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.c
 
 | Service | Published on host loopback | Notes |
 | --- | --- | --- |
-| `lychd-vessel` | `server.port` | Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Receives the application key and the database password as Podman secrets. It reaches PostgreSQL at `postgres:5432`, whatever `host` and `port` say. |
+| `lychd-vessel` | `server.port` | Runs the local image in `server.web.image`, `localhost/lychd:latest` by default, and never downloads it. Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Receives the application key and the database password as Podman secrets. It reaches PostgreSQL at `postgres:5432`, whatever `host` and `port` say. |
 | `lychd-postgres` | `server.database.port` | Stores data in `cluster/` under the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/cluster/` on Linux, with any image version. A new major version refuses the old cluster until the operator upgrades it. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads its password from a file that holds the secret named by `server.database.password_secret`. Other containers reach it as `postgres:5432`. Counts as started once it accepts connections, so `systemctl --user start` waits for that. |
 | `lychd-soulstone-<name>` | The Rune's `port`, if set | Mounts the Rune's `mounts`, or `lychd.models_dir` (`~/models` by default) read-only at `/models`. Other containers reach it by its `name` on `container_port`. |
 

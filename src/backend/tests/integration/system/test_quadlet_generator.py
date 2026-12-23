@@ -55,3 +55,4 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
     assert "--userns keep-id:uid=999,gid=999" in result.stdout
     assert "--secret lychd_db_password,type=mount" in result.stdout
     assert "--sdnotify=healthy" in result.stdout
+    assert "--pull never" in result.stdout

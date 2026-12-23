@@ -148,13 +148,21 @@ def test_models_directory_may_be_under_home(settings: dict[str, object]) -> None
 
 
 @pytest.mark.unit
+def test_only_vessel_uses_a_local_image() -> None:
+    """Fail on a missing Vessel image, and let Podman download PostgreSQL and the Soulstones."""
+    deployment = build_deployment(_codex(qwen=SoulstoneConfig(name="qwen", image=PINNED)), PATHS)
+
+    assert [service.id for service in deployment.services if service.local_image] == ["lychd-vessel"]
+
+
+@pytest.mark.unit
 def test_unpinned_images_are_noted() -> None:
     """Warn about each image without a digest, and not about the pinned one."""
     deployment = build_deployment(_codex(qwen=SoulstoneConfig(name="qwen", image=PINNED)), PATHS)
 
     assert [note for note in deployment.notes if "not pinned" in note] == [
         "lychd-postgres: image docker.io/pgvector/pgvector:pg19 is not pinned by digest (@sha256:...).",
-        "lychd-vessel: image ghcr.io/hexanomicon/lychd:latest is not pinned by digest (@sha256:...).",
+        "lychd-vessel: image localhost/lychd:latest is not pinned by digest (@sha256:...).",
     ]
 
 

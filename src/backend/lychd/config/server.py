@@ -19,8 +19,11 @@ class WebSettings(BaseModel):
     name: str = Field(default=APP_NAME, min_length=1, description="Application name shown as the OpenAPI title.")
     debug: bool = Field(default=False, description="Show detailed error pages and enable Litestar debug mode.")
     image: str = Field(
-        default="ghcr.io/hexanomicon/lychd:latest",
-        description="Container image reference for Vessel.",
+        default="localhost/lychd:latest",
+        description=(
+            "Container image for Vessel, built on this machine and pinned by digest. "
+            "Podman never downloads it, so a missing image fails at startup."
+        ),
     )
     url: str = Field(default="http://localhost:8000", description="Public base URL for links that Vessel generates.")
     allowed_cors_origins: list[str] = Field(

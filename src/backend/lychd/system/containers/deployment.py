@@ -181,6 +181,7 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         id=VESSEL_ID,
         description="LychD Vessel",
         image=server.web.image,
+        local_image=True,
         ports=(PublishedPort(server.port, server.port),),
         mounts=tuple(mounts),
         secrets=secrets,

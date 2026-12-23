@@ -98,6 +98,8 @@ class ContainerService:
         id (str): Stable service ID, also the container name.
         description (str): What the service is, for the operator.
         image (str): Image reference, preferably pinned by digest.
+        local_image (bool): The image is built on this machine. The engine must fail instead of downloading
+            it when it is missing.
         args (tuple[str, ...]): Arguments passed to the image's entry point.
         ports (tuple[PublishedPort, ...]): Ports published on the host.
         mounts (tuple[Mount, ...]): Host paths and volumes mounted into the container.
@@ -116,6 +118,7 @@ class ContainerService:
     id: str
     description: str
     image: str
+    local_image: bool = False
     args: tuple[str, ...] = ()
     ports: tuple[PublishedPort, ...] = ()
     mounts: tuple[Mount, ...] = ()
