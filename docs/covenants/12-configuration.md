@@ -28,9 +28,17 @@ icon: material/cog-box
 
 For R1, the operator can lock or unlock the Codex through host deployment tooling before the next start. The choice lives in protected deployment settings outside the Codex. The launcher enforces it through mounts, OS permissions, or a sandbox, and Nexus reports the [effective mode](../altar/nexus/index.md#security-status). The host controls installed launch definitions, Reactor’s grants, and the code it executes in both modes. [Deployment definitions](08-services.md#deployment-definitions)
 
+A typical deployment starts writable while the operator sets it up and adds people, then locks the Codex once the setup is stable. Locking stays the default because in writable mode code running in Vessel can grant itself access or paths.
+
 For the first version, the host stops Vessel before switching modes and starts a new process or recreates the container with the new permissions. To lock after a writable session, the operator reviews the changes against a protected baseline or restores the last approved copy. The chosen copy becomes the locked revision. Before accepting work in locked mode, verify under Vessel’s effective permissions that it can read the Codex and write proposals, and that attempts to edit or replace active files fail. [Filesystem layout](13-layout.md#protected-installation)
 
 For R2, Altar saves preferences such as appearance in user-owned application state. An operation within an existing grant, such as selecting a permitted model by ID, uses that grant directly. Adding a host mount or increasing its access changes the deployment definition. [Model activation](10-privilege.md#model-activation)
+
+### When a change takes effect
+
+Vessel reloads the active Codex when it changes, so a saved or applied edit needs no restart. To shrink the attack surface, the operator can set restart-only in the protected deployment settings, beside the Codex mode, so that code running in Vessel cannot switch it off. A reload changes only what Vessel itself checks. A container mount, a Coffin, or a service definition takes effect at the next launch, or after host approval.
+
+Reactor watches the Codex, `shared/`, and the shared folders with the platform's file-change API: inotify on Linux, FSEvents on macOS, and `ReadDirectoryChangesW` on Windows. When a TOML file changes or the host applies a draft, Reactor tells Vessel over its socket, and Nexus updates without a refresh.
 
 ### Applying a staged edit
 
