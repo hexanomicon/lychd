@@ -6,7 +6,7 @@ icon: material/account-multiple-outline
 
 # :material-account-multiple-outline: Users
 
-> _Every name spoken at the circle answers for itself._
+> _Join the cult._
 
 !!! summary "Introduction"
     Users lists the people who can sign in to this instance, the Sigils each one holds, and the devices each one has signed in on. A user with **Manage access** adds people, gives and removes Sigils, ends access at once, and signs out devices. Changes follow [Changing access](index.md#changing-access).
