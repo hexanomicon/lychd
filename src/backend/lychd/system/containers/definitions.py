@@ -102,6 +102,8 @@ class ContainerService:
             becomes inside the container. None keeps the invoking user's own IDs.
         ready_command (str | None): Shell command that succeeds inside the container once it accepts
             work. The service counts as started only then. None counts it as soon as it runs.
+        requires (tuple[str, ...]): IDs of services that must have started first. Starting this
+            service starts them too, and stopping one of them stops this service.
     """
 
     id: str
@@ -118,6 +120,7 @@ class ContainerService:
     keep_user: bool = False
     container_user: int | None = None
     ready_command: str | None = None
+    requires: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

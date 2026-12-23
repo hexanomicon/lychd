@@ -68,7 +68,7 @@ class QuadletWriter(DeploymentWriter):
         for service in deployment.services:
             files[f"{service.id}.container"] = _unit(
                 [
-                    ("Unit", [("Description", service.description)]),
+                    ("Unit", list(_unit_keys(service))),
                     # Podman passes these values on to ExecStart, where systemd expands $VARIABLE.
                     (
                         "Container",
@@ -84,6 +84,22 @@ class QuadletWriter(DeploymentWriter):
         if problems:
             raise DeploymentError(problems)
         return files
+
+
+def _unit_keys(service: ContainerService) -> Iterable[tuple[str, str]]:
+    """List the [Unit] keys for one service.
+
+    Args:
+        service (ContainerService): Service to describe.
+
+    Yields:
+        tuple[str, str]: Key and value.
+    """
+    yield "Description", service.description
+    for dependency in service.requires:
+        # Requires alone would start both at the same time.
+        yield "Requires", f"{dependency}.service"
+        yield "After", f"{dependency}.service"
 
 
 def _container_keys(

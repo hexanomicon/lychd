@@ -105,6 +105,14 @@ def test_only_local_images_are_never_pulled(local_image: bool) -> None:  # noqa:
 
 
 @pytest.mark.unit
+def test_required_services_start_first() -> None:
+    """Start the dependency too, and wait for it instead of starting both at once."""
+    service = ContainerService(id="s", description="s", image="i", requires=("db",))
+
+    assert "[Unit]\nDescription=s\nRequires=db.service\nAfter=db.service\n" in _render(service)["s.container"]
+
+
+@pytest.mark.unit
 def test_ipv6_host_address_is_bracketed() -> None:
     """Bracket an IPv6 listen address so its colons are not read as separators."""
     service = ContainerService(id="s", description="s", image="i", ports=(PublishedPort(80, 8080, "::1"),))

@@ -184,6 +184,7 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         environment=environment,
         aliases=(VESSEL_ALIAS,),
         keep_user=True,
+        requires=(POSTGRES_ID,),
     )
 
 

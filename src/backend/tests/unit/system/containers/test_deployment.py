@@ -43,6 +43,7 @@ def test_defaults_declare_postgres_and_vessel() -> None:
     assert vessel.mounts[0] == Mount(str(PATHS.config), "/config/lychd", ("ro",))
     assert vessel.environment["LITESTAR_HOST"] == CONTAINER_LISTEN_HOST
     assert vessel.environment["LITESTAR_PORT"] == "7134"
+    assert vessel.requires == ("lychd-postgres",)
     assert deployment.volumes == ()
 
 

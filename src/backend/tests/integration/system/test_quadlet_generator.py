@@ -56,3 +56,5 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
     assert "--secret lychd_db_password,type=mount" in result.stdout
     assert "--sdnotify=healthy" in result.stdout
     assert "--pull never" in result.stdout
+    assert "Requires=lychd-postgres.service" in result.stdout
+    assert "After=lychd-postgres.service" in result.stdout
