@@ -8,6 +8,7 @@ from click.testing import CliRunner
 
 from lychd.cli import commands
 from lychd.system import paths
+from lychd.system.containers import images
 from lychd.system.services import systemd
 from lychd.system.services.registration import Change, Registration, ServicesRunningError
 
@@ -135,6 +136,16 @@ def registrar(monkeypatch: pytest.MonkeyPatch) -> FakeRegistrar:
         return fake
 
     monkeypatch.setattr(systemd, "SystemdRegistrar", create)
+
+    def digest(_image: str) -> str:
+        """Stand in for Podman's image store.
+
+        Returns:
+            str: Digest of every image.
+        """
+        return "sha256:abc"
+
+    monkeypatch.setattr(images, "local_digest", digest)
     return fake
 
 
@@ -164,6 +175,8 @@ def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPat
             "lychd.network",
         ]
     ]
+    for job in ("migrate", "vessel"):
+        assert "Image=localhost/lychd@sha256:abc\n" in registrar.applied[0][f"lychd-{job}.container"]
     assert "lychd-vessel.container → lychd-vessel.service: registered" in result.stdout
     assert "boxed: Quadlet lychd-soulstone-boxed.container" in result.stdout
     assert "remote: remote Portal, no local service" in result.stdout

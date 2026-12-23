@@ -96,7 +96,8 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
     notes.extend(
         f"{service.id}: image {service.image} is not pinned by digest (@sha256:...)."
         for service in services
-        if "@sha256:" not in service.image
+        # bind pins local images itself.
+        if not service.local_image and "@sha256:" not in service.image
     )
     return Deployment(NETWORK, (), tuple(services), tuple(notes))
 

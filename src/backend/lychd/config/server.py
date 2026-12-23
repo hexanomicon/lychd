@@ -21,8 +21,8 @@ class WebSettings(BaseModel):
     image: str = Field(
         default="localhost/lychd:latest",
         description=(
-            "Container image for Vessel, built on this machine and pinned by digest. "
-            "Podman never downloads it, so a missing image fails at startup."
+            "Container image for Vessel, built on this machine. Podman never downloads it. "
+            "lychd bind pins the build it finds, so run bind again after a rebuild."
         ),
     )
     url: str = Field(default="http://localhost:8000", description="Public base URL for links that Vessel generates.")

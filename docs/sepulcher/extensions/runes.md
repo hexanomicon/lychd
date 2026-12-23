@@ -89,13 +89,14 @@ Collisions are checked among the valid files even when another file has a proble
 
 ## Binding
 
-`lychd bind` turns the validated Codex into registered services in three steps:
+`lychd bind` turns the validated Codex into registered services in four steps:
 
 1. `lychd.system.containers.deployment.build_deployment` derives engine-neutral `ContainerService` definitions: PostgreSQL, a migration job, Vessel, and each Soulstone. It rejects a database `url`, the `memory` profile, and a `host` on another machine, because Vessel always uses this PostgreSQL. It also rejects a role or secret name that would give one container the access of another.
-2. A `DeploymentWriter` renders them for one engine. `quadlet.QuadletWriter` writes a `.container` file per service, a `lychd.network` file for the network they share, and a `.volume` file per named volume. A Compose writer can implement the same interface.
-3. A `ServiceRegistrar` from `lychd.system.services` registers the files. `systemd.SystemdRegistrar` is the Linux adapter.
+2. `images.pin_local_images` replaces the tag of Vessel's image with the digest of the build on this machine. After a rebuild, the services need another `lychd bind`.
+3. A `DeploymentWriter` renders them for one engine. `quadlet.QuadletWriter` writes a `.container` file per service, a `lychd.network` file for the network they share, and a `.volume` file per named volume. A Compose writer can implement the same interface.
+4. A `ServiceRegistrar` from `lychd.system.services` registers the files. `systemd.SystemdRegistrar` is the Linux adapter.
 
-If any file is invalid, bind changes nothing and lists every problem. Warnings, such as an image that is not pinned by digest, go to stderr. `lychd bind --dry-run` prints the plan without changing a file or service.
+If any file is invalid, bind changes nothing and lists every problem. Warnings, such as a downloaded image that is not pinned by digest or a Vessel image that is not built yet, go to stderr. `lychd bind --dry-run` prints the plan without changing a file or service.
 
 ### Registration on Linux
 
@@ -112,7 +113,7 @@ Bind owns the `lychd/` subdirectory of Podman's user search path, normally `~/.c
 
 | Service | Published on host loopback | Notes |
 | --- | --- | --- |
-| `lychd-vessel` | `server.port` | Runs the local image in `server.web.image`, `localhost/lychd:latest` by default, and never downloads it. Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Connects as `lychd_runtime`. Reads the application key and that role's password from files under `/run/secrets/`, each named after its Podman secret. It reaches PostgreSQL at `postgres:5432`, whatever `host` and `port` say. Starting it starts PostgreSQL first and waits until that accepts connections. It never starts the migration job. |
+| `lychd-vessel` | `server.port` | Runs the local image in `server.web.image`, `localhost/lychd:latest` by default, pinned to the build that bind found. Podman never downloads it. Mounts the Codex read-only at `/config/lychd`, library sources read-only, and work sources read-write at their host paths. Connects as `lychd_runtime`. Reads the application key and that role's password from files under `/run/secrets/`, each named after its Podman secret. It reaches PostgreSQL at `postgres:5432`, whatever `host` and `port` say. Starting it starts PostgreSQL first and waits until that accepts connections. It never starts the migration job. |
 | `lychd-migrate` | Nothing | Runs `lychd db prepare` once from Vessel's image and exits. Connects as `lychd_owner`, and no other container receives that role's password. Starts PostgreSQL first. Runs only when requested, and a failure is not retried. |
 | `lychd-postgres` | `server.database.port` | Stores data in `cluster/` under the Crypt's `postgres/data/`, such as `~/.local/share/lychd/postgres/data/cluster/` on Linux, with any image version. A new major version refuses the old cluster until the operator upgrades it. `UserNS=keep-id` maps the operator to the image's `postgres` user, so the files belong to the operator on the host. Reads the administrator password from a file that holds the secret named by `server.database.password_secret`. No other container receives it. Other containers reach it as `postgres:5432`. Counts as started once it accepts connections, so `systemctl --user start` waits for that. |
 | `lychd-soulstone-<name>` | The Rune's `port`, if set | Mounts the Rune's `mounts`, or `lychd.models_dir` (`~/models` by default) read-only at `/models`. Other containers reach it by its `name` on `container_port`. |

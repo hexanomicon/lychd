@@ -218,13 +218,11 @@ def test_only_vessel_and_its_migration_use_a_local_image() -> None:
 
 @pytest.mark.unit
 def test_unpinned_images_are_noted() -> None:
-    """Warn about each image without a digest, and not about the pinned one."""
+    """Warn about each downloaded image without a digest. bind pins the local one itself."""
     deployment = build_deployment(_codex(qwen=SoulstoneConfig(name="qwen", image=PINNED)), PATHS)
 
     assert [note for note in deployment.notes if "not pinned" in note] == [
         "lychd-postgres: image docker.io/pgvector/pgvector:pg19 is not pinned by digest (@sha256:...).",
-        "lychd-migrate: image localhost/lychd:latest is not pinned by digest (@sha256:...).",
-        "lychd-vessel: image localhost/lychd:latest is not pinned by digest (@sha256:...).",
     ]
 
 
