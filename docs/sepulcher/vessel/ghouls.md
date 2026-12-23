@@ -22,7 +22,7 @@ LychD keeps the queue's `external` placement and runs the Litestar worker comman
 
 ## When a Ghoul may work
 
-The Ghoul claims no job until the supervisor has confirmed that this release owns the HTTP listener and the runtime database role can use the database. Process startup and permission to claim work are separate events. If HTTP never binds or a migration fails, queued jobs stay untouched.
+The Ghoul claims no job until the supervisor has confirmed that this release owns the HTTP listener and the runtime database role can use the database. Process startup and permission to claim work are separate events. If HTTP never binds or the schema check fails, queued jobs stay untouched.
 
 ## When a Ghoul fails
 
