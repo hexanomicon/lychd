@@ -173,8 +173,6 @@ def _show_animators(codex: Codex) -> None:
     for rune in codex.runes_of(AnimatorConfig):
         if not isinstance(rune, SoulstoneConfig):
             runner = "remote Portal, no local service"
-        elif rune.image is None:
-            runner = "native, managed by Reactor"
         else:
             runner = f"Quadlet {soulstone_id(rune.name)}.container"
         rows.append((Status.PRESENT, f"{rune.name}: {runner}"))

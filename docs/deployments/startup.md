@@ -21,8 +21,7 @@ For the current manual flow, the operator prepares and reviews `lychd.toml` and 
 | --- | --- |
 | Vessel | `lychd-vessel.container` |
 | PostgreSQL | `lychd-postgres.container`, storing data in the Crypt's `postgres/data/` |
-| Soulstone with an image | A separate Quadlet for each Rune |
-| Soulstone without an image | Nothing. Planned: [Reactor](../sepulcher/reactor.md) starts the runtime. Until then, the operator does. |
+| Soulstone | A separate Quadlet for each Rune |
 
 ## Starting the services
 

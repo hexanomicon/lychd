@@ -82,7 +82,10 @@ def test_unique_fields_are_discovered_once_across_runes() -> None:
 @pytest.mark.unit
 def test_unmarked_scalar_fields_are_never_read() -> None:
     """Collect ports from both instances without reading either rune's description."""
-    runes = {name: SoulstoneConfig(name=name, port=port) for name, port in (("alpha", 8123), ("beta", 8124))}
+    runes = {
+        name: SoulstoneConfig(name=name, image="example.org/llama", port=port)
+        for name, port in (("alpha", 8123), ("beta", 8124))
+    }
     with patch.object(SoulstoneConfig, "description", new_callable=PropertyMock, create=True) as description:
         validate_unique_fields(runes)
         description.assert_not_called()
@@ -96,8 +99,8 @@ def test_remote_and_unspecified_ports_do_not_reserve_a_listener() -> None:
     validate_unique_fields(
         {
             "lychd.toml": server,
-            "first.toml": SoulstoneConfig(name="first"),
-            "second.toml": SoulstoneConfig(name="second"),
+            "first.toml": SoulstoneConfig(name="first", image="example.org/llama"),
+            "second.toml": SoulstoneConfig(name="second", image="example.org/llama"),
             "remote.toml": PortalConfig.model_validate(
                 {"name": "remote", "provider_name": "remote", "base_url": f"https://remote.example:{port}"}
             ),

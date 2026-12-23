@@ -56,7 +56,7 @@ An Animator `name` uses lowercase letters, digits, and single hyphens, at most 4
 
 ## Soulstone Runes
 
-A Soulstone with an `image` runs in a container registered by `lychd bind`. Without one, the Soulstone runs natively under Reactor. The names `vessel` and `postgres` belong to other services on the container network.
+Every Soulstone runs in a container registered by `lychd bind`, so its Rune needs an `image`, either its own or one inherited from its parent. The names `vessel` and `postgres` belong to other services on the container network.
 
 ```python
 --8<-- "src/backend/lychd/config/runes/animation.py:soulstone-rune"
@@ -91,7 +91,7 @@ Collisions are checked among the valid files even when another file has a proble
 
 `lychd bind` turns the validated Codex into registered services in three steps:
 
-1. `lychd.system.containers.deployment.build_deployment` derives engine-neutral `ContainerService` definitions: PostgreSQL, Vessel, and each Soulstone with an `image`. It rejects a database `url`, the `memory` profile, and a `host` on another machine, because Vessel always uses this PostgreSQL.
+1. `lychd.system.containers.deployment.build_deployment` derives engine-neutral `ContainerService` definitions: PostgreSQL, Vessel, and each Soulstone. It rejects a database `url`, the `memory` profile, and a `host` on another machine, because Vessel always uses this PostgreSQL.
 2. A `DeploymentWriter` renders them for one engine. `quadlet.QuadletWriter` writes a `.container` file per service, a `lychd.network` file for the network they share, and a `.volume` file per named volume. A Compose writer can implement the same interface.
 3. A `ServiceRegistrar` from `lychd.system.services` registers the files. `systemd.SystemdRegistrar` is the Linux adapter.
 

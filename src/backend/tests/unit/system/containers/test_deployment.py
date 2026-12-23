@@ -107,13 +107,12 @@ def test_other_databases_are_rejected(setting: str, value: str) -> None:
 
 
 @pytest.mark.unit
-def test_soulstones_with_and_without_images() -> None:
-    """Containerize Soulstones that name an image, using the default mounts, and leave native ones to Reactor."""
+def test_each_soulstone_gets_a_container() -> None:
+    """Containerize a Soulstone, using the default mounts."""
     settings = {"lychd": {"models_dir": "/srv/models"}}
     qwen = SoulstoneConfig(name="qwen", image=PINNED, port=8100, args=["-m", "/models/q.gguf"], devices=["/dev/dri"])
-    native = SoulstoneConfig(name="native")
 
-    deployment = build_deployment(_codex(settings, qwen=qwen, native=native), PATHS)
+    deployment = build_deployment(_codex(settings, qwen=qwen), PATHS)
 
     *_, service = deployment.services
     assert [item.id for item in deployment.services] == ["lychd-postgres", "lychd-vessel", "lychd-soulstone-qwen"]
@@ -198,4 +197,4 @@ def test_soulstones_cannot_take_service_aliases(name: str) -> None:
         name (str): Alias of another LychD service.
     """
     with pytest.raises(ValidationError, match="is reserved"):
-        SoulstoneConfig(name=name)
+        SoulstoneConfig(name=name, image=PINNED)

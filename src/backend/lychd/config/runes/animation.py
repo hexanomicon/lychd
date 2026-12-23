@@ -33,11 +33,7 @@ class SoulstoneConfig(AnimatorConfig):
     port: int | None = Field(
         default=None, ge=1, le=65535, description="Host loopback port for the model API. Unset publishes no port."
     )
-    image: str | None = Field(
-        default=None,
-        min_length=1,
-        description="Container image for the runtime, pinned by digest. Unset runs the Soulstone natively.",
-    )
+    image: str = Field(min_length=1, description="Container image for the runtime, pinned by digest.")
     args: list[str] = Field(default_factory=list, description="Arguments passed to the container's entry point.")
     container_port: int = Field(
         default=8000, ge=1, le=65535, description="Port the model API listens on inside the container."

@@ -1,7 +1,6 @@
 """Derive the managed containers from a loaded Codex.
 
-build_deployment is the entry point. It adds PostgreSQL, Vessel, and one container per Soulstone rune
-that names an image.
+build_deployment is the entry point. It adds PostgreSQL, Vessel, and one container per Soulstone rune.
 """
 
 from pathlib import Path
@@ -82,12 +81,9 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
     if not data_dir.is_dir():
         notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
 
-    for rune in codex.runes_of(SoulstoneConfig):
-        # Reactor runs a Soulstone without an image natively.
-        if rune.image is None:
-            continue
-        services.append(_soulstone(rune, rune.image, _mounts(rune, settings.lychd.models_dir)))
-
+    services.extend(
+        _soulstone(rune, _mounts(rune, settings.lychd.models_dir)) for rune in codex.runes_of(SoulstoneConfig)
+    )
     notes.extend(
         f"{service.id}: image {service.image} is not pinned by digest (@sha256:...)."
         for service in services
@@ -194,12 +190,11 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     )
 
 
-def _soulstone(rune: SoulstoneConfig, image: str, mounts: tuple[Mount, ...]) -> ContainerService:
+def _soulstone(rune: SoulstoneConfig, mounts: tuple[Mount, ...]) -> ContainerService:
     """Describe one Soulstone's container.
 
     Args:
         rune (SoulstoneConfig): The Soulstone's rune.
-        image (str): The rune's image, checked to be set.
         mounts (tuple[Mount, ...]): Parsed mounts from the rune or the defaults.
 
     Returns:
@@ -209,7 +204,7 @@ def _soulstone(rune: SoulstoneConfig, image: str, mounts: tuple[Mount, ...]) -> 
     return ContainerService(
         id=soulstone_id(rune.name),
         description=f"LychD Soulstone {rune.name}",
-        image=image,
+        image=rune.image,
         args=tuple(rune.args),
         ports=ports,
         mounts=mounts,

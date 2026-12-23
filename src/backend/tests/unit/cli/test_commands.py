@@ -150,7 +150,6 @@ def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPat
     (runes / "soulstones").mkdir(parents=True)
     (runes / "portals").mkdir()
     (runes / "soulstones" / "a.toml").write_text('name = "boxed"\nimage = "x@sha256:1"\n')
-    (runes / "soulstones" / "b.toml").write_text('name = "native"\n')
     (runes / "portals" / "c.toml").write_text('name = "remote"\nprovider_name = "openai"\n')
 
     result = CliRunner().invoke(commands.cli, ["bind"])
@@ -161,7 +160,6 @@ def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPat
     ]
     assert "lychd-vessel.container → lychd-vessel.service: registered" in result.stdout
     assert "boxed: Quadlet lychd-soulstone-boxed.container" in result.stdout
-    assert "native: native, managed by Reactor" in result.stdout
     assert "remote: remote Portal, no local service" in result.stdout
 
 

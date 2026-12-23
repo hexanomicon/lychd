@@ -46,7 +46,7 @@ def test_runes_load_by_directory(tmp_path: Path) -> None:
         tmp_path (Path): Codex directory.
     """
     _write(tmp_path, "lychd.toml", "[server]\nport = 7200\n")
-    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nport = 8100\n')
+    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nport = 8100\nimage = "x"\n')
     _write(tmp_path, PORTALS / "openai.toml", 'name = "openai"\nprovider_name = "openai"\n')
 
     codex = load_codex(tmp_path)
@@ -65,8 +65,8 @@ def test_every_problem_is_reported_together(tmp_path: Path) -> None:
         tmp_path (Path): Codex directory.
     """
     _write(tmp_path, "lychd.toml", "[server\n")
-    _write(tmp_path, SOULSTONES / "bad-name.toml", 'name = "Not Valid"\n')
-    _write(tmp_path, SOULSTONES / "extra.toml", 'name = "extra"\nunknown = 1\n')
+    _write(tmp_path, SOULSTONES / "bad-name.toml", 'name = "Not Valid"\nimage = "x"\n')
+    _write(tmp_path, SOULSTONES / "extra.toml", 'name = "extra"\nunknown = 1\nimage = "x"\n')
     _write(tmp_path, "runes/stray.toml", 'name = "stray"\n')
 
     with pytest.raises(CodexError) as caught:
@@ -87,7 +87,7 @@ def test_reservations_are_checked_across_files(tmp_path: Path) -> None:
     Args:
         tmp_path (Path): Codex directory.
     """
-    _write(tmp_path, SOULSTONES / "a.toml", 'name = "same"\nport = 7134\n')
+    _write(tmp_path, SOULSTONES / "a.toml", 'name = "same"\nport = 7134\nimage = "x"\n')
     _write(tmp_path, PORTALS / "b.toml", 'name = "same"\nprovider_name = "openai"\n')
 
     with pytest.raises(CodexError) as caught:
@@ -122,9 +122,9 @@ def test_collisions_are_reported_beside_invalid_files(tmp_path: Path) -> None:
         tmp_path (Path): Codex directory.
     """
     _write(tmp_path, "lychd.toml", "[server]\nport = 0\n")
-    _write(tmp_path, SOULSTONES / "a.toml", 'name = "a"\nport = 7134\n')
-    _write(tmp_path, SOULSTONES / "b.toml", 'name = "b"\nport = 7134\n')
-    _write(tmp_path, SOULSTONES / "c.toml", 'name = "Not Valid"\n')
+    _write(tmp_path, SOULSTONES / "a.toml", 'name = "a"\nport = 7134\nimage = "x"\n')
+    _write(tmp_path, SOULSTONES / "b.toml", 'name = "b"\nport = 7134\nimage = "x"\n')
+    _write(tmp_path, SOULSTONES / "c.toml", 'name = "Not Valid"\nimage = "x"\n')
 
     _, problems = read_codex(tmp_path)
 
@@ -153,7 +153,7 @@ def test_only_host_listeners_reserve_ports(tmp_path: Path, settings: str, confli
         conflict (bool): Whether that port is a listener on this host.
     """
     _write(tmp_path, "lychd.toml", settings)
-    _write(tmp_path, SOULSTONES / "a.toml", 'name = "a"\nport = 8100\ncontainer_port = 7134\n')
+    _write(tmp_path, SOULSTONES / "a.toml", 'name = "a"\nport = 8100\ncontainer_port = 7134\nimage = "x"\n')
 
     _, problems = read_codex(tmp_path)
 
@@ -167,7 +167,11 @@ def test_child_rune_overrides_its_parent(tmp_path: Path) -> None:
     Args:
         tmp_path (Path): Codex directory.
     """
-    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nruntime = "llama.cpp"\nport = 8100\nargs = ["a"]\n')
+    _write(
+        tmp_path,
+        SOULSTONES / "qwen.toml",
+        'name = "qwen"\nruntime = "llama.cpp"\nport = 8100\nargs = ["a"]\nimage = "x"\n',
+    )
     _write(tmp_path, SOULSTONES / "qwen/long.toml", 'name = "qwen-long"\nport = 8101\nargs = ["b"]\n')
     _write(tmp_path, SOULSTONES / "qwen/long/gpu.toml", 'name = "qwen-gpu"\nport = 8102\n')
 
@@ -191,7 +195,7 @@ def test_child_rune_problems_name_the_child(tmp_path: Path) -> None:
     _write(tmp_path, SOULSTONES / "orphan/a.toml", 'name = "a"\n')
     _write(tmp_path, SOULSTONES / "broken.toml", "name = \n")
     _write(tmp_path, SOULSTONES / "broken/b.toml", 'name = "b"\n')
-    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nport = 8100\n')
+    _write(tmp_path, SOULSTONES / "qwen.toml", 'name = "qwen"\nport = 8100\nimage = "x"\n')
     _write(tmp_path, SOULSTONES / "qwen/c.toml", "port = 8101\n")
     _write(tmp_path, SOULSTONES / "qwen/d.toml", 'name = "d"\n')
 
@@ -206,6 +210,28 @@ def test_child_rune_problems_name_the_child(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
+def test_every_soulstone_needs_an_image(tmp_path: Path) -> None:
+    """Require an image after inheritance, so a child may take its parent's.
+
+    Args:
+        tmp_path (Path): Codex directory.
+    """
+    _write(tmp_path, SOULSTONES / "bare.toml", 'name = "bare"\n')
+    _write(tmp_path, SOULSTONES / "bare/own.toml", 'name = "own"\nimage = "x"\n')
+    _write(tmp_path, SOULSTONES / "boxed.toml", 'name = "boxed"\nimage = "x"\n')
+    _write(tmp_path, SOULSTONES / "boxed/child.toml", 'name = "child"\n')
+
+    codex, problems = read_codex(tmp_path)
+
+    assert problems == ["runes/animators/soulstones/bare.toml: image: Field required"]
+    assert [(rune.name, rune.image) for rune in codex.runes_of(SoulstoneConfig)] == [
+        ("own", "x"),
+        ("boxed", "x"),
+        ("child", "x"),
+    ]
+
+
+@pytest.mark.unit
 def test_every_owner_of_each_contested_port_is_named(tmp_path: Path) -> None:
     """Include the default server port and every rune sharing either listener.
 
@@ -213,7 +239,7 @@ def test_every_owner_of_each_contested_port_is_named(tmp_path: Path) -> None:
         tmp_path (Path): Codex directory.
     """
     for name, port in {"alpha": 7134, "beta": 8123, "gamma": 7134, "delta": 8123, "unused": 8124}.items():
-        _write(tmp_path, SOULSTONES / f"{name}.toml", f'name = "{name}"\nport = {port}\n')
+        _write(tmp_path, SOULSTONES / f"{name}.toml", f'name = "{name}"\nport = {port}\nimage = "x"\n')
 
     _, problems = read_codex(tmp_path)
 
@@ -255,7 +281,7 @@ def test_unreadable_directories_are_problems(tmp_path: Path, locked: str) -> Non
         locked (str): Directory under the Codex that the user cannot open.
     """
     codex_dir = tmp_path / "codex"
-    _write(codex_dir, SOULSTONES / "qwen.toml", 'name = "qwen"\n')
+    _write(codex_dir, SOULSTONES / "qwen.toml", 'name = "qwen"\nimage = "x"\n')
     (codex_dir / locked).chmod(0)
     try:
         _, problems = read_codex(codex_dir)
