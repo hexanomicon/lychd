@@ -55,8 +55,8 @@ class DatabaseSettings(BaseModel):
     password_secret: str = Field(
         default="lychd_db_password",
         description=(
-            "Name of the Podman secret holding the administrator role's password. lychd bind hands it to "
-            "PostgreSQL only."
+            "Name of the Podman secret holding the administrator role's password. lychd bind hands it only to "
+            "the job that creates the database."
         ),
     )
     password: str | None = Field(default=None, min_length=1, exclude=True, repr=False)

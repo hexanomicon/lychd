@@ -1,10 +1,10 @@
 """Derive the managed containers from a loaded Codex.
 
-build_deployment is the entry point. It adds PostgreSQL, a migration job, Vessel, and one container per
-Soulstone rune.
+build_deployment is the entry point. It adds a job that creates the database, PostgreSQL, a migration job,
+Vessel, and one container per Soulstone rune.
 """
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 from lychd.config.codex import Codex
@@ -27,8 +27,9 @@ from lychd.system.paths import SystemPaths
 NETWORK: Final = APP_NAME
 VESSEL_ID: Final = f"{APP_NAME}-vessel"
 POSTGRES_ID: Final = f"{APP_NAME}-postgres"
+PROVISION_ID: Final = f"{APP_NAME}-provision"
 MIGRATE_ID: Final = f"{APP_NAME}-migrate"
-# These names are a proposal. The Vessel image and the script that creates the roles must use the same ones (#19).
+# These names are a proposal. The Vessel image must use the same ones (#19), and roles.sql repeats the last four.
 MIGRATE_COMMAND: Final = (APP_NAME, "db", "prepare")
 OWNER_ROLE: Final = "lychd_owner"
 OWNER_SECRET: Final = "lychd_db_owner_password"  # noqa: S105 - a name
@@ -39,6 +40,16 @@ POSTGRES_DATA: Final = "/var/lib/postgresql"
 # Images before PostgreSQL 18 declare a volume at <mount>/data, which would hide the host folder and be
 # deleted with the container. A fixed subdirectory keeps the cluster on the host with every version.
 POSTGRES_CLUSTER: Final = f"{POSTGRES_DATA}/cluster"
+# A new cluster gets its final name only once it is complete, so an interrupted job can simply run again.
+UNFINISHED_CLUSTER: Final = f"{POSTGRES_CLUSTER}.new"
+ROLES_SCRIPT: Final = Path(__file__).with_name("roles.sql")
+# The official images run the scripts in this folder once, on a new cluster.
+ROLES_TARGET: Final = "/docker-entrypoint-initdb.d/lychd-roles.sql"
+PROVISION_COMMAND: Final = (
+    "bash",
+    "-c",
+    f'rm -rf "$PGDATA" && docker-ensure-initdb.sh && mv -T "$PGDATA" {POSTGRES_CLUSTER}',
+)
 # The postgres user in the official PostgreSQL images. Mapping the operator to it keeps the
 # database files owned by the operator on the host, where install, snapshots and uninstall see them.
 POSTGRES_UID: Final = 999
@@ -85,7 +96,12 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
         raise DeploymentError(problems)
 
     data_dir = paths.data / PATH_POSTGRES_DATA_DIR
-    services = [_postgres(database, data_dir), _migrate(settings, paths), _vessel(settings, paths)]
+    services = [
+        _provision(database, data_dir),
+        _postgres(database, data_dir),
+        _migrate(settings, paths),
+        _vessel(settings, paths),
+    ]
     notes: list[str] = []
     if not data_dir.is_dir():
         notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
@@ -96,8 +112,8 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
     notes.extend(
         f"{service.id}: image {service.image} is not pinned by digest (@sha256:...)."
         for service in services
-        # bind pins local images itself.
-        if not service.local_image and "@sha256:" not in service.image
+        # bind pins local images itself, and the one-shot jobs share an image with a service listed here.
+        if not (service.local_image or service.one_shot or "@sha256:" in service.image)
     )
     return Deployment(NETWORK, (), tuple(services), tuple(notes))
 
@@ -149,35 +165,94 @@ def _shared_access(server: ServerSettings) -> list[str]:
     return problems
 
 
+def _provision(database: DatabaseSettings, data_dir: Path) -> ContainerService:
+    """Describe the job that creates the database cluster and its roles.
+
+    Nothing starts it automatically. It is the only container with the administrator password, and it
+    does nothing once the cluster exists.
+
+    Args:
+        database (DatabaseSettings): Image, administrator role, database name and password secret.
+        data_dir (Path): Host folder for the cluster.
+
+    Returns:
+        ContainerService: A one-shot container that runs before PostgreSQL.
+    """
+    password = SecretFile(database.password_secret)
+    return ContainerService(
+        id=PROVISION_ID,
+        description="LychD database creation",
+        image=database.image,
+        args=PROVISION_COMMAND,
+        mounts=(_cluster_mount(data_dir), Mount(str(ROLES_SCRIPT), ROLES_TARGET, ("ro",))),
+        secrets=(password, SecretFile(OWNER_SECRET), SecretFile(RUNTIME_SECRET)),
+        environment={
+            "POSTGRES_USER": database.user,
+            "POSTGRES_DB": database.database,
+            "PGDATA": UNFINISHED_CLUSTER,
+            "POSTGRES_PASSWORD_FILE": password.path,
+        },
+        keep_user=True,
+        container_user=POSTGRES_UID,
+        one_shot=True,
+        done_path=_cluster_version(data_dir),
+    )
+
+
+def _cluster_mount(data_dir: Path) -> Mount:
+    """Mount the folder that holds the cluster.
+
+    Args:
+        data_dir (Path): Host folder for the cluster.
+
+    Returns:
+        Mount: The folder where the PostgreSQL image keeps its data.
+    """
+    # Z gives the folder a private SELinux label; without SELinux it has no effect.
+    return Mount(str(data_dir), POSTGRES_DATA, ("Z",))
+
+
+def _cluster_version(data_dir: Path) -> str:
+    """Locate the file that every finished cluster contains.
+
+    Args:
+        data_dir (Path): Host folder for the cluster.
+
+    Returns:
+        str: Host path of PostgreSQL's version file.
+    """
+    return str(data_dir / PurePosixPath(POSTGRES_CLUSTER).name / "PG_VERSION")
+
+
 def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
     """Describe the PostgreSQL container.
 
+    It receives no password, because the cluster already stores its roles.
+
     Args:
-        database (DatabaseSettings): Image, role, database name, password secret and host port.
+        database (DatabaseSettings): Image, role, database name and host port.
         data_dir (Path): Host folder for the cluster, shared with a native PostgreSQL.
 
     Returns:
         ContainerService: PostgreSQL on the host data folder, published on host loopback.
     """
-    password = SecretFile(database.password_secret)
     return ContainerService(
         id=POSTGRES_ID,
         description="LychD PostgreSQL",
         image=database.image,
         ports=(PublishedPort(database.port, POSTGRES_PORT),),
-        # Z gives the folder a private SELinux label; without SELinux it has no effect.
-        mounts=(Mount(str(data_dir), POSTGRES_DATA, ("Z",)),),
-        secrets=(password,),
+        mounts=(_cluster_mount(data_dir),),
         environment={
             "POSTGRES_USER": database.user,
             "POSTGRES_DB": database.database,
             "PGDATA": POSTGRES_CLUSTER,
-            "POSTGRES_PASSWORD_FILE": password.path,
         },
         aliases=(POSTGRES_ALIAS,),
         keep_user=True,
         container_user=POSTGRES_UID,
         ready_command=POSTGRES_READY,
+        after=(PROVISION_ID,),
+        needs_path=_cluster_version(data_dir),
     )
 
 
@@ -218,7 +293,7 @@ def _client_environment(role: str, secret: SecretFile) -> dict[str, str]:
 def _migrate(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     """Describe the job that migrates the database.
 
-    Nothing starts it automatically. It is the only container with the table owner's password.
+    Nothing starts it automatically. Once the database exists, only this job needs the table owner's password.
 
     Args:
         settings (SettingsDocument): Supplies Vessel's image, which holds the migrations.

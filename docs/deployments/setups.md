@@ -29,16 +29,17 @@ port = 15432
     - `lychd_db_runtime_password` — the password for Vessel
     - `lychd_app_secret_key` — the application key
 2. PostgreSQL keeps its data in `~/.local/share/lychd/postgres/data/`, which `lychd install` creates. Until then, create it with `mkdir -p` and `chmod 700`.
-3. `lychd bind` registers `lychd-postgres.service`, `lychd-migrate.service`, `lychd-vessel.service` and `lychd-network.service`, and starts none of them.
-4. `systemctl --user start lychd-postgres.service` returns once PostgreSQL accepts connections.
-5. After the [first migration](startup.md#starting-the-services), `systemctl --user start lychd-vessel.service` starts Vessel. It responds at `http://127.0.0.1:7134/health`.
+3. `lychd bind` registers `lychd-provision.service`, `lychd-postgres.service`, `lychd-migrate.service`, `lychd-vessel.service` and `lychd-network.service`, and starts none of them.
+4. `systemctl --user start lychd-provision.service` creates the database and its roles. This is needed once.
+5. `systemctl --user start lychd-postgres.service` returns once PostgreSQL accepts connections.
+6. After the [first migration](startup.md#starting-the-services), `systemctl --user start lychd-vessel.service` starts Vessel. It responds at `http://127.0.0.1:7134/health`.
 
 ## Vessel from a checkout
 
 !!! note "Until the image exists"
-    The [Vessel image](https://github.com/hexanomicon/lychd/issues/19) is not built yet, and nothing creates the `lychd_owner` and `lychd_runtime` roles, so step 5 above cannot work. Contributors can run Vessel directly against the PostgreSQL that bind registered.
+    The [Vessel image](https://github.com/hexanomicon/lychd/issues/19) is not built yet, so step 6 above cannot work. Contributors can run Vessel directly against the PostgreSQL that bind registered.
 
-The contributor follows steps 1 to 4 and leaves `lychd-vessel.service` stopped. The value of `lychd_db_password` goes into `SERVER__DATABASE__PASSWORD`, which also enables PostgreSQL. Vessel then connects as the administrator to `localhost` at the `port` in `lychd.toml`.
+The contributor follows steps 1 to 5 and leaves `lychd-vessel.service` stopped. `SERVER__DATABASE__USER` is `lychd_owner`, and the value of `lychd_db_owner_password` goes into `SERVER__DATABASE__PASSWORD`, which also enables PostgreSQL. Vessel then connects as the table owner to `localhost` at the `port` in `lychd.toml`.
 
 ```sh
 litestar --app lychd.app:create_app database upgrade --no-prompt

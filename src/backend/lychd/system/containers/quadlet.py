@@ -102,6 +102,10 @@ def _unit_keys(service: ContainerService) -> Iterable[tuple[str, str]]:
         yield "After", f"{dependency}.service"
     for other in service.after:
         yield "After", f"{other}.service"
+    if service.needs_path is not None:
+        yield "AssertPathExists", service.needs_path
+    if service.done_path is not None:
+        yield "ConditionPathExists", f"!{service.done_path}"
 
 
 def _service_keys(service: ContainerService) -> list[tuple[str, str]]:

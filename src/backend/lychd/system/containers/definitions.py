@@ -108,6 +108,10 @@ class ContainerService:
             never starts them.
         one_shot (bool): The container does one job and exits. It runs once per start request, a
             failure is not retried, and the start request returns when the job ends.
+        needs_path (str | None): Absolute host path that must exist. Without it, a start request fails
+            before any container runs.
+        done_path (str | None): Absolute host path that shows the work is already done. While it exists,
+            a start request succeeds without running a container.
     """
 
     id: str
@@ -127,6 +131,8 @@ class ContainerService:
     requires: tuple[str, ...] = ()
     after: tuple[str, ...] = ()
     one_shot: bool = False
+    needs_path: str | None = None
+    done_path: str | None = None
 
 
 @dataclass(frozen=True)

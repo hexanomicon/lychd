@@ -22,7 +22,7 @@ PODMAN = shutil.which("podman")
 IMAGE = "docker.io/library/busybox:1.37"
 # Podman refuses keep-id for root, and bind refuses to run as root.
 ROOTLESS = hasattr(os, "geteuid") and os.geteuid() != 0
-SCRIPT = 'id -u; for file in /run/secrets/*; do echo "${file##*/}=$(cat "$file")"; done'
+SCRIPT = 'id -u; for file in /run/secrets/*; do [ -e "$file" ] && echo "${file##*/}=$(cat "$file")"; done; true'
 
 
 def _podman(*arguments: str, stdin: str | None = None) -> str:
@@ -66,7 +66,8 @@ def stored() -> Iterator[dict[str, str]]:
 @pytest.mark.parametrize(
     ("service", "expected"),
     [
-        ("lychd-postgres", ["lychd_db_password"]),
+        ("lychd-provision", ["lychd_db_owner_password", "lychd_db_password", "lychd_db_runtime_password"]),
+        ("lychd-postgres", []),
         ("lychd-migrate", ["lychd_db_owner_password"]),
         ("lychd-vessel", ["lychd_app_secret_key", "lychd_db_runtime_password"]),
     ],

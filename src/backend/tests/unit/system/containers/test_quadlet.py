@@ -124,6 +124,17 @@ def test_one_shot_services_run_once_per_request() -> None:
 
 
 @pytest.mark.unit
+def test_host_paths_decide_whether_a_service_runs() -> None:
+    """Fail a start without the needed path, and skip one whose work is done."""
+    service = ContainerService(id="s", description="s", image="i", needs_path="/a b", done_path="/c%d")
+
+    unit = _render(service)["s.container"].partition("[Container]")[0]
+
+    assert "AssertPathExists=/a b\n" in unit
+    assert "ConditionPathExists=!/c%%d\n" in unit
+
+
+@pytest.mark.unit
 def test_ipv6_host_address_is_bracketed() -> None:
     """Bracket an IPv6 listen address so its colons are not read as separators."""
     service = ContainerService(id="s", description="s", image="i", ports=(PublishedPort(80, 8080, "::1"),))
