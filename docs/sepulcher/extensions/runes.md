@@ -50,7 +50,7 @@ A Rune in a folder named after another Rune is its child. The child inherits eve
 
 ### Starter files
 
-`lychd.config.seed.seed_codex` writes `lychd.toml` and one example per Rune directory for `lychd install`. Each setting appears as a comment with its description and default, and settings without a default are marked `Required`. Commented settings follow the defaults of the installed release. The examples end in `.toml.example` and stay inactive until the Magus copies one to a `.toml` file. A rerun creates only missing files.
+`lychd.config.seed.seed_codex` writes `lychd.toml` and one example per Rune directory for `lychd install`. Each setting appears as a comment with its description and default, and settings without a default are marked `Required`. Only `server.database.profile` is active. It selects the PostgreSQL that bind runs. Commented settings follow the defaults of the installed release. The examples end in `.toml.example` and stay inactive until the Magus copies one to a `.toml` file. A rerun creates only missing files.
 
 An Animator `name` uses lowercase letters, digits, and single hyphens, at most 48 characters. It must be unique across Soulstones and Portals, because it becomes part of the service ID, such as `lychd-soulstone-qwen`.
 

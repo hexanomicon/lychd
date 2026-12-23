@@ -9,10 +9,12 @@ from lychd.config.codex import load_codex
 from lychd.config.seed import SEEDS, seed_codex
 from lychd.config.settings import SettingsDocument
 
+SEEDED = SettingsDocument.model_validate({"server": {"database": {"profile": "postgres"}}})
+
 
 @pytest.mark.unit
-def test_seeded_codex_loads_as_defaults(tmp_path: Path) -> None:
-    """Leave every setting at its default, so the database stays unconfigured and no rune is active.
+def test_seeded_codex_selects_managed_postgres(tmp_path: Path) -> None:
+    """Give only the database profile, so a new installation uses PostgreSQL and no rune is active.
 
     Args:
         tmp_path (Path): Codex directory.
@@ -20,8 +22,9 @@ def test_seeded_codex_loads_as_defaults(tmp_path: Path) -> None:
     assert all(seed_codex(tmp_path).values())
 
     codex = load_codex(tmp_path)
-    assert codex.settings == SettingsDocument()
-    assert not codex.settings.server.database.uses_connection_fields
+    assert codex.settings == SEEDED
+    assert codex.settings.server.database.model_fields_set == {"profile"}
+    assert codex.settings.server.database.uses_connection_fields
     assert codex.runes == {}
 
 
@@ -38,6 +41,7 @@ def test_templates_show_defaults_and_required_settings(tmp_path: Path) -> None:
     portal = (tmp_path / "runes/animators/portals/portal.toml.example").read_text(encoding="utf-8")
     assert "[server]" in settings
     assert "# port = 7134\n" in settings
+    assert '\nprofile = "postgres"\n' in settings
     assert "# Required. Provider that serves the remote API, such as openai.\n# provider_name =\n" in portal
 
 
@@ -52,7 +56,7 @@ def test_uncommenting_every_default_is_valid(tmp_path: Path) -> None:
     lines = (tmp_path / "lychd.toml").read_text(encoding="utf-8").splitlines()
     active = [line.removeprefix("# ") if " = " in line else line for line in lines]
 
-    assert SettingsDocument.model_validate(tomllib.loads("\n".join(active))) == SettingsDocument()
+    assert SettingsDocument.model_validate(tomllib.loads("\n".join(active))) == SEEDED
 
 
 @pytest.mark.unit

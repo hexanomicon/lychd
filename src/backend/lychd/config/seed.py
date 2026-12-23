@@ -3,6 +3,7 @@
 seed_codex is the entry point. lychd install calls it and may call it again at any time.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -20,6 +21,12 @@ SEEDS: Final[dict[Path, type[BaseModel]]] = {
     PATH_PORTALS_DIR / "portal.toml.example": PortalConfig,
 }
 """Schema documented by each starter file, keyed by its path under the Codex."""
+
+# Without a profile, nothing in lychd.toml says that Vessel needs the PostgreSQL that bind runs.
+SEED_VALUES: Final[Mapping[Path, Mapping[str, object]]] = {
+    PATH_LYCHD_TOML: {"server": {"database": {"profile": "postgres"}}},
+}
+"""Settings that a starter file gives instead of commenting them out, keyed like SEEDS."""
 
 
 def seed_codex(config_dir: Path) -> dict[Path, bool]:
@@ -41,7 +48,7 @@ def seed_codex(config_dir: Path) -> dict[Path, bool]:
         try:
             # Exclusive creation never overwrites an operator's edit, even in a race.
             with path.open("x", encoding="utf-8") as file:
-                file.write(render_template(schema))
+                file.write(render_template(schema, SEED_VALUES.get(relative)))
         except FileExistsError:
             created[path] = False
         else:

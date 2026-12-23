@@ -5,7 +5,7 @@ schema's defaults for the operator to edit. staged_toml
 validates a proposed file before replacing the target atomically.
 """
 
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from inspect import cleandoc
 from pathlib import Path
@@ -39,29 +39,32 @@ def render_toml(model: BaseModel) -> str:
     return tomlkit.dumps(document)
 
 
-def render_template(schema: type[BaseModel]) -> str:
-    """Render a schema as an editable TOML document with every setting commented out.
+def render_template(schema: type[BaseModel], given: Mapping[str, object] | None = None) -> str:
+    """Render a schema as an editable TOML document, with every setting that is not given commented out.
 
     Commented defaults keep following the release, and settings whose presence has a meaning, such as
     the database connection fields, stay unset. Required settings are marked, since they have no default.
 
     Args:
         schema (type[BaseModel]): Settings document or rune schema.
+        given (Mapping[str, object] | None): Settings to write as active values, nested like the tables,
+            or None to comment out every setting.
 
     Returns:
         str: TOML text with a description and default per setting. Fields marked `exclude=True` are left out.
     """
     document = tomlkit.document()
-    _add_template(document, schema)
+    _add_template(document, schema, given or {})
     return tomlkit.dumps(document)
 
 
-def _add_template(target: Container | Table, schema: type[BaseModel]) -> None:
-    """Add a schema's commented settings, then its tables, to a TOML container.
+def _add_template(target: Container | Table, schema: type[BaseModel], given: Mapping[str, object]) -> None:
+    """Add a schema's settings, then its tables, to a TOML container.
 
     Args:
         target (Container | Table): Document or table that receives the comments.
         schema (type[BaseModel]): Model class whose non-excluded fields are described.
+        given (Mapping[str, object]): Active values by field name. Other settings are commented out.
     """
     tables: list[tuple[str, type[BaseModel], str]] = []
     for name, field in schema.model_fields.items():
@@ -73,13 +76,16 @@ def _add_template(target: Container | Table, schema: type[BaseModel]) -> None:
         required = field.is_required()
         default: object = None if required else to_jsonable_python(field.get_default(call_default_factory=True))
         target.add(tomlkit.comment(f"{'Required. ' if required else ''}{field.description or ''}".rstrip()))
-        target.add(_commented(name, default))
+        if name in given:
+            target.add(name, given[name])
+        else:
+            target.add(_commented(name, default))
         target.add(tomlkit.nl())
     for name, nested, summary in tables:
         table = tomlkit.table()
         table.add(tomlkit.comment(summary))
         table.add(tomlkit.nl())
-        _add_template(table, nested)
+        _add_template(table, nested, cast("Mapping[str, object]", given.get(name, {})))
         target.add(name, table)
 
 
