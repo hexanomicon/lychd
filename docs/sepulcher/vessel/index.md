@@ -1,6 +1,6 @@
 ---
 title: Vessel
-description: How the LychD application service starts and when it counts as alive or ready. Covers the single start request, the setup and preparation steps that create roles and migrate the database, the supervisor that runs HTTP and the Ghoul, the health checks, the container image contract and the open questions for the first start.
+description: How the LychD application service starts and when it counts as alive or ready. Covers the single start request, how a fresh cluster, an ordinary start and an upgrade differ, the supervisor that runs HTTP and the Ghoul, the health checks, the container image contract and the open questions for the first start.
 icon: material/skull-scan
 ---
 
@@ -16,15 +16,19 @@ icon: material/skull-scan
 
 ## Starting
 
-Operators and contributors start only Vessel. The start follows the same sequence for an immediate start and for an on-demand start.
+Operators and contributors start only Vessel. The sequence depends on the state of the database.
 
-1. [Reactor](../reactor.md#starting-vessel) waits until managed PostgreSQL accepts connections and requests one Vessel start.
-2. A short-lived setup step runs from the Vessel image with the bootstrap credentials. It creates the table owner and runtime roles, fixes ownership on an existing database and enables extensions such as `pgvector` when a feature needs them. It retries the connection briefly, in case PostgreSQL is still settling.
-3. A short-lived preparation step runs from the same image with the table owner credentials. It checks the schema revision and applies missing migrations once, then removes the runtime role's right to change `lychd_db_version`. It stops on a failure or an unexpected database state.
-4. The long-running container runs with the runtime credentials only and supervises two processes: HTTP, then the Ghoul. The Ghoul claims no job until this release owns the HTTP listener and the database works.
-5. Once the Ghoul is operational, Vessel reports ready.
+| Case | What runs |
+| --- | --- |
+| Fresh cluster | A one-time provisioning job creates the database and the three roles, using the bootstrap credentials. A one-shot migration from the Vessel image then applies the initial migrations as the table owner. Vessel starts last. |
+| Ordinary start | [Reactor](../reactor.md#starting-vessel) waits until managed PostgreSQL accepts connections and requests one Vessel start. Vessel runs once with the runtime credentials. No provisioning and no migration run. |
+| Upgrade or restore | Only the approved one-shot migration job receives the owner credentials. A schema mismatch at a normal start never starts it. |
 
-Each step runs only if the one before it succeeded. The units that `bind` generates carry this order with `Requires=` and `After=`: setup after PostgreSQL, preparation after setup and Vessel after preparation. Reactor does not order the steps itself. The command names `lychd db setup` and `lychd db prepare` are proposals.
+On an ordinary start, Vessel checks the schema revision and the required tables with the runtime credentials before it serves HTTP. It stops on a schema it does not recognize. Then the long-running container supervises two processes: HTTP, then the Ghoul. The Ghoul claims no job until this release owns the HTTP listener and the database works. Once it is operational, Vessel reports ready.
+
+The units that `bind` generates carry the order with `Requires=` and `After=`. Starting Vessel starts PostgreSQL first. The provisioning and migration jobs are separate units that run only when requested. The migration command is `lychd db prepare`.
+
+A retained database keeps its data and its matching credentials. Vessel stops on missing roles, a credential mismatch or an unknown revision. It never resets passwords or changes ownership by itself. A required migration runs only during an approved upgrade or restore.
 
 The first migration creates the queue tables, and the schema revision lives in the `lychd_db_version` table. A missing table on an empty database means first initialization. An empty or unknown state on a later start is an error, because a matching revision alone does not prove the tables exist. Two simultaneous starts run at most one migration. [Workers covenant](../../covenants/14-workers.md#starting-the-ghoul)
 
@@ -45,20 +49,19 @@ Readiness checks database access, the schema revision, the required tables and t
 
 ## Database roles
 
-Three roles keep each step to the rights it needs. The bootstrap role exists only for initialization and for the setup step. The table owner changes tables during preparation. The runtime role reads and adds rows but cannot create, alter or drop tables. Because the runtime role could otherwise edit `lychd_db_version`, preparation revokes its `INSERT`, `UPDATE` and `DELETE` there after every migration, and a test checks that the change is refused.
+Three roles keep each part to the rights it needs. The bootstrap role exists only for provisioning and for explicit admin repair. The table owner changes tables and is held only by the migration job. The runtime role serves HTTP and the Ghoul. It cannot create, alter or drop tables.
 
-On an existing database the setup step changes ownership object by object, because `REASSIGN OWNED` is refused for the bootstrap role. It covers tables, views and sequences in the `public` schema. Functions and custom types are not covered yet. Each role reads its password from a mounted secret file, and the roles do not stop a compromised Vessel from reading what it may read.
+Migrations grant the runtime role access to each application table, one object at a time. A broad grant followed by a later revoke is not used. The runtime role keeps read-only access to `lychd_db_version`, even when a migration fails. Each role reads its password from its own mounted secret file, and no setting, environment variable or TOML key can override that. The roles limit what a compromised Vessel can change. They do not stop it from reading what it may read.
 
 ## Container image
 
-Vessel runs from a locally built image, and the same image runs the preparation step. [Services covenant](../../covenants/08-services.md#vessel-image)
+Vessel runs from a locally built image, and the same image runs the migration job. [Services covenant](../../covenants/08-services.md#vessel-image)
 
 ## Open questions
 
 - How does the sandbox fit? Vessel is containers only. The plan is nono with Landlock plus a separate proxy container, and no internet for Vessel or any other container unless the config allows it. The rest is not decided, so this page leaves it out.
-- Which credential files does Vessel read, who creates them, and where does each role find its own? Credentials come from files, never from the command line.
+- Vessel and the migration job receive their role name and secret file name through `SERVER__DATABASE__USER` and `SERVER__DATABASE__PASSWORD_SECRET`. Credentials must not be overridable from the environment. Do these two names count?
+- The provisioning job creates no extension. Does it stay that way until a feature needs one, and who enables it then?
 - If PostgreSQL turns out to be corrupted, Reactor needs to roll it back so that Vessel can start and make changes. How does that work, and who triggers it? This belongs to [Reactor](../reactor.md).
-- Should the setup step cover functions and custom types when it takes over an existing database?
 - If no `lychd.toml` is found in the mounted Codex directory, does Vessel refuse to start? The proposal is to refuse, since there is no longer a defaults-only start.
 - How long may a Core replacement wait for active jobs, and what happens at the deadline? The upgrade is deferred, the blocking job is reported and the old release keeps serving.
-- What are the final command names for the setup and preparation steps? Once they exist, `bind` adds a unit for each.
