@@ -14,6 +14,8 @@ PATH_SOULSTONES_DIR: Final[Path] = PATH_ANIMATORS_DIR / "soulstones"
 PATH_PORTALS_DIR: Final[Path] = PATH_ANIMATORS_DIR / "portals"
 
 # Crypt
+PATH_REACTOR_DIR: Final[Path] = Path("reactor")
+PATH_POLICY_TOML: Final[Path] = PATH_REACTOR_DIR / "policy.toml"
 PATH_CORE_DIR: Final[Path] = Path("core")
 PATH_COMPOSITIONS_DIR: Final[Path] = Path("compositions")
 PATH_LAB_DIR: Final[Path] = Path("lab")

@@ -51,6 +51,7 @@ def bind(*, dry_run: bool, force_stop: bool) -> None:
         from lychd.system.containers.definitions import DeploymentError
         from lychd.system.containers.deployment import build_deployment
         from lychd.system.containers.images import pin_local_images
+        from lychd.system.containers.policy import check_policy
         from lychd.system.containers.quadlet import QuadletWriter
     except ImportError as error:
         message = f"bind needs the server dependencies (pip install 'lychd[server]'): {error}"
@@ -59,6 +60,7 @@ def bind(*, dry_run: bool, force_stop: bool) -> None:
 
     paths = get_paths()
     codex, problems = read_codex(paths.config)
+    problems.extend(check_policy(codex, paths))
     files: dict[str, str] = {}
     notes: tuple[str, ...] = ()
     try:

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from lychd.config.constants import APP_NAME
-from lychd.system.constants import PATH_LYCHD_TOML, PATH_RUNES_DIR
+from lychd.system.constants import PATH_LYCHD_TOML, PATH_POLICY_TOML, PATH_RUNES_DIR
 from lychd.system.linux import constants as linux
 from lychd.system.macos import constants as macos
 from lychd.system.windows import constants as windows
@@ -42,6 +42,15 @@ class SystemPaths(NamedTuple):
             Path: The runes directory path, which may not exist yet.
         """
         return self.config / PATH_RUNES_DIR
+
+    @property
+    def policy_file(self) -> Path:
+        """Locate the operator's approvals, outside the Codex that Vessel can see.
+
+        Returns:
+            Path: The policy file path, which may not exist yet.
+        """
+        return self.data / PATH_POLICY_TOML
 
 
 def _base_dir(variable: str, fallback: Path) -> Path:
