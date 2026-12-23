@@ -18,7 +18,6 @@ from lychd.system.containers.definitions import (
     DeploymentError,
     Mount,
     PublishedPort,
-    SecretEnv,
     SecretFile,
 )
 from lychd.system.paths import SystemPaths
@@ -163,10 +162,6 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     mounts = [Mount(str(paths.config), f"{CONTAINER_CONFIG_HOME}/{APP_NAME}", ("ro",))]
     mounts.extend(Mount(str(path), str(path), ("ro",)) for path in settings.lychd.library_sources)
     mounts.extend(Mount(str(path), str(path)) for path in settings.lychd.work_sources)
-    secrets = (
-        SecretEnv(server.web.secret_key_secret, "SERVER__WEB__SECRET_KEY"),
-        SecretEnv(server.database.password_secret, "SERVER__DATABASE__PASSWORD"),
-    )
     # The listener comes from Litestar's run command, which reads these variables, not [server].
     environment = {
         "XDG_CONFIG_HOME": CONTAINER_CONFIG_HOME,
@@ -184,7 +179,8 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         local_image=True,
         ports=(PublishedPort(server.port, server.port),),
         mounts=tuple(mounts),
-        secrets=secrets,
+        # Vessel finds each file by the secret name in the mounted Codex.
+        secrets=(SecretFile(server.web.secret_key_secret), SecretFile(server.database.password_secret)),
         environment=environment,
         aliases=(VESSEL_ALIAS,),
         keep_user=True,

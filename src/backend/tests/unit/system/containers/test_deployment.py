@@ -10,7 +10,7 @@ from lychd.config.codex import Codex
 from lychd.config.runes.animation import SoulstoneConfig
 from lychd.config.runes.base import RuneConfig
 from lychd.config.settings import LychdSettings, SettingsDocument
-from lychd.system.containers.definitions import DeploymentError, Mount, PublishedPort, SecretEnv, SecretFile
+from lychd.system.containers.definitions import DeploymentError, Mount, PublishedPort, SecretFile
 from lychd.system.containers.deployment import CONTAINER_LISTEN_HOST, build_deployment
 from lychd.system.paths import SystemPaths
 
@@ -64,10 +64,7 @@ def test_postgres_keeps_its_data_and_password_out_of_the_container() -> None:
     assert postgres.container_user == 999
     assert postgres.ready_command is not None
     assert "-h 127.0.0.1" in postgres.ready_command
-    assert vessel.secrets == (
-        SecretEnv("lychd_app_secret_key", "SERVER__WEB__SECRET_KEY"),
-        SecretEnv("pg_pass", "SERVER__DATABASE__PASSWORD"),
-    )
+    assert vessel.secrets == (SecretFile("lychd_app_secret_key"), SecretFile("pg_pass"))
     assert any(note.endswith("Run lychd install before starting PostgreSQL.") for note in deployment.notes)
 
 

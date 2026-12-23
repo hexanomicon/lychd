@@ -58,21 +58,10 @@ class Mount:
 
 
 @dataclass(frozen=True)
-class SecretEnv:
-    """A secret from the engine's secret store, delivered as an environment variable.
-
-    Attributes:
-        name (str): Name of the stored secret.
-        variable (str): Environment variable that receives its value.
-    """
-
-    name: str
-    variable: str
-
-
-@dataclass(frozen=True)
 class SecretFile:
     """A secret from the engine's secret store, mounted as a file.
+
+    Files are the only delivery, because an environment variable is visible to every child process.
 
     Attributes:
         name (str): Name of the stored secret.
@@ -103,7 +92,7 @@ class ContainerService:
         args (tuple[str, ...]): Arguments passed to the image's entry point.
         ports (tuple[PublishedPort, ...]): Ports published on the host.
         mounts (tuple[Mount, ...]): Host paths and volumes mounted into the container.
-        secrets (tuple[SecretEnv | SecretFile, ...]): Secrets passed in as environment variables or files.
+        secrets (tuple[SecretFile, ...]): Secrets mounted as files.
         environment (Mapping[str, str]): Plain environment variables.
         devices (tuple[str, ...]): Host devices or CDI device names.
         aliases (tuple[str, ...]): Names other containers on the network use to reach it.
@@ -122,7 +111,7 @@ class ContainerService:
     args: tuple[str, ...] = ()
     ports: tuple[PublishedPort, ...] = ()
     mounts: tuple[Mount, ...] = ()
-    secrets: tuple[SecretEnv | SecretFile, ...] = ()
+    secrets: tuple[SecretFile, ...] = ()
     environment: Mapping[str, str] = field(default_factory=dict[str, str])
     devices: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()
