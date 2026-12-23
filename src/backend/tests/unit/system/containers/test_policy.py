@@ -183,3 +183,19 @@ def test_broken_policy_approves_nothing(paths: SystemPaths, text: str) -> None:
     (problem,) = check_policy(_codex(), paths)
 
     assert problem.startswith(f"{paths.policy_file}: ")
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home directory of an unknown user")
+def test_unknown_home_is_reported(paths: SystemPaths) -> None:
+    """Name the approved folder whose user does not exist instead of crashing.
+
+    Args:
+        paths (SystemPaths): Layout that receives the policy.
+    """
+    paths.policy_file.write_text('read_only = ["/srv", "~no-such-user/models"]\n', encoding="utf-8")
+
+    (problem,) = check_policy(_codex(), paths)
+
+    assert problem.startswith(f"{paths.policy_file}: read_only.1: ")
+    assert "~no-such-user/models" in problem

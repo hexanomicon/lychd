@@ -21,7 +21,27 @@ from lychd.system.paths import SystemPaths
 # SELinux labels change neither the content nor the owner of a folder. Other options, such as U, do.
 _LABELS: Final = {"z", "Z"}
 
-type HostFolder = Annotated[Path, AfterValidator(Path.expanduser)]
+
+def _expand_home(path: Path) -> Path:
+    """Expand a leading ~ in an approved folder.
+
+    Args:
+        path (Path): Folder as written in policy.toml.
+
+    Returns:
+        Path: The folder with the home directory filled in.
+
+    Raises:
+        ValueError: The home directory is unknown, usually because no such user exists.
+    """
+    try:
+        return path.expanduser()
+    except RuntimeError as error:
+        message = f"{str(path)!r} names a home directory that cannot be found"
+        raise ValueError(message) from error
+
+
+type HostFolder = Annotated[Path, AfterValidator(_expand_home)]
 """Approved host folder, which the operator may write with ~."""
 
 
