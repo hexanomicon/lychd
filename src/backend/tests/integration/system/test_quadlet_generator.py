@@ -46,14 +46,16 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
         check=True,
     )
 
-    units = {"lychd-network", "lychd-postgres", "lychd-vessel", "lychd-soulstone-qwen"}
+    units = {"lychd-network", "lychd-postgres", "lychd-migrate", "lychd-vessel", "lychd-soulstone-qwen"}
     assert {
         line.strip("-").removesuffix(".service") for line in result.stdout.splitlines() if line.startswith("---")
     } == units
     assert '-m "/m/a\\x20b" $$HOME 5%%' in result.stdout
     assert "-v %h/models:/models:ro" in result.stdout
     assert "--userns keep-id:uid=999,gid=999" in result.stdout
-    assert "--secret lychd_db_password,type=mount" in result.stdout
+    for secret in ("lychd_db_password", "lychd_db_owner_password", "lychd_db_runtime_password"):
+        assert result.stdout.count(f"--secret {secret},type=mount") == 1
+    assert "Type=oneshot" in result.stdout
     assert "--sdnotify=healthy" in result.stdout
     assert "--pull never" in result.stdout
     assert "Requires=lychd-postgres.service" in result.stdout

@@ -77,7 +77,7 @@ class QuadletWriter(DeploymentWriter):
                             for key, value in _container_keys(service, deployment, label, problems)
                         ],
                     ),
-                    ("Service", [("Restart", "on-failure"), ("TimeoutStartSec", str(START_TIMEOUT_SECONDS))]),
+                    ("Service", _service_keys(service)),
                 ],
                 problems,
             )
@@ -100,6 +100,23 @@ def _unit_keys(service: ContainerService) -> Iterable[tuple[str, str]]:
         # Requires alone would start both at the same time.
         yield "Requires", f"{dependency}.service"
         yield "After", f"{dependency}.service"
+    for other in service.after:
+        yield "After", f"{other}.service"
+
+
+def _service_keys(service: ContainerService) -> list[tuple[str, str]]:
+    """List the [Service] keys for one service.
+
+    Args:
+        service (ContainerService): Service to describe.
+
+    Returns:
+        list[tuple[str, str]]: Keys and values.
+    """
+    if service.one_shot:
+        # systemd sets no start timeout for this type, so a long job is not killed halfway.
+        return [("Type", "oneshot")]
+    return [("Restart", "on-failure"), ("TimeoutStartSec", str(START_TIMEOUT_SECONDS))]
 
 
 def _container_keys(

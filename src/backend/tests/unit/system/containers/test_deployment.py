@@ -33,12 +33,12 @@ def _codex(settings: Mapping[str, object] | None = None, **runes: RuneConfig) ->
 
 
 @pytest.mark.unit
-def test_defaults_declare_postgres_and_vessel() -> None:
-    """Run both in containers, with the Codex read-only and the API on host loopback."""
+def test_defaults_declare_postgres_a_migration_job_and_vessel() -> None:
+    """Run all three in containers, with the Codex read-only and the API on host loopback."""
     deployment = build_deployment(_codex(), PATHS)
 
-    postgres, vessel = deployment.services
-    assert (postgres.id, vessel.id) == ("lychd-postgres", "lychd-vessel")
+    postgres, migrate, vessel = deployment.services
+    assert (postgres.id, migrate.id, vessel.id) == ("lychd-postgres", "lychd-migrate", "lychd-vessel")
     assert vessel.ports == (PublishedPort(7134, 7134),)
     assert vessel.mounts[0] == Mount(str(PATHS.config), "/config/lychd", ("ro",))
     assert vessel.environment["LITESTAR_HOST"] == CONTAINER_LISTEN_HOST
@@ -54,7 +54,7 @@ def test_postgres_keeps_its_data_and_password_out_of_the_container() -> None:
 
     deployment = build_deployment(_codex(settings), PATHS)
 
-    postgres, vessel = deployment.services
+    postgres = deployment.services[0]
     assert postgres.ports == (PublishedPort(15432, 5432),)
     assert postgres.mounts == (Mount(str(PATHS.data / "postgres" / "data"), "/var/lib/postgresql", ("Z",)),)
     assert postgres.secrets == (SecretFile("pg_pass"),)
@@ -65,23 +65,83 @@ def test_postgres_keeps_its_data_and_password_out_of_the_container() -> None:
     assert postgres.container_user == 999
     assert postgres.ready_command is not None
     assert "-h 127.0.0.1" in postgres.ready_command
-    assert vessel.secrets == (SecretFile("lychd_app_secret_key"), SecretFile("pg_pass"))
     assert any(note.endswith("Run lychd install before starting PostgreSQL.") for note in deployment.notes)
 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("address", [{}, {"host": "127.0.0.1", "port": 15432}, {"host": "postgres", "port": 15432}])
-def test_vessel_reaches_postgres_on_the_network(address: dict[str, object]) -> None:
+def test_containers_reach_postgres_on_the_network(address: dict[str, object]) -> None:
     """Connect by alias and internal port, whatever address the host uses.
 
     Args:
         address (dict[str, object]): Host address of PostgreSQL in lychd.toml.
     """
-    postgres, vessel = build_deployment(_codex({"server": {"database": address}}), PATHS).services
+    postgres, *clients = build_deployment(_codex({"server": {"database": address}}), PATHS).services
 
     assert postgres.ports == (PublishedPort(int(str(address.get("port", 5432))), 5432),)
-    assert vessel.environment["SERVER__DATABASE__HOST"] in postgres.aliases
-    assert vessel.environment["SERVER__DATABASE__PORT"] == "5432"
+    assert len(clients) == 2
+    for client in clients:
+        assert client.environment["SERVER__DATABASE__HOST"] in postgres.aliases
+        assert client.environment["SERVER__DATABASE__PORT"] == "5432"
+
+
+@pytest.mark.unit
+def test_each_container_gets_only_its_own_credentials() -> None:
+    """Keep the administrator, table owner and runtime passwords in separate containers."""
+    settings = {"server": {"database": {"password_secret": "admin"}, "web": {"secret_key_secret": "app"}}}
+    qwen = SoulstoneConfig(name="qwen", image=PINNED)
+
+    services = {service.id: service for service in build_deployment(_codex(settings, qwen=qwen), PATHS).services}
+
+    assert {name: service.secrets for name, service in services.items()} == {
+        "lychd-postgres": (SecretFile("admin"),),
+        "lychd-migrate": (SecretFile("lychd_db_owner_password"),),
+        "lychd-vessel": (SecretFile("app"), SecretFile("lychd_db_runtime_password")),
+        "lychd-soulstone-qwen": (),
+    }
+    for name, role, secret in (
+        ("lychd-migrate", "lychd_owner", "lychd_db_owner_password"),
+        ("lychd-vessel", "lychd_runtime", "lychd_db_runtime_password"),
+    ):
+        # Without these, the image would use the administrator role named in the mounted lychd.toml.
+        assert services[name].environment["SERVER__DATABASE__USER"] == role
+        assert services[name].environment["SERVER__DATABASE__PASSWORD_SECRET"] == secret
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("server", "setting"),
+    [
+        ({"database": {"user": "lychd_runtime"}}, "database.user"),
+        ({"database": {"user": "lychd_owner"}}, "database.user"),
+        ({"database": {"password_secret": "lychd_db_runtime_password"}}, "database.password_secret"),
+        ({"web": {"secret_key_secret": "lychd_db_owner_password"}}, "web.secret_key_secret"),
+        ({"web": {"secret_key_secret": "lychd_db_password"}}, "web.secret_key_secret"),
+    ],
+)
+def test_shared_access_is_rejected(server: dict[str, object], setting: str) -> None:
+    """Refuse a role or secret that would give one container the access of another.
+
+    Args:
+        server (dict[str, object]): The [server] table.
+        setting (str): Setting that the message names.
+    """
+    with pytest.raises(DeploymentError, match=rf"server\.{setting}: ") as error:
+        build_deployment(_codex({"server": server}), PATHS)
+
+    assert len(error.value.problems) == 1
+
+
+@pytest.mark.unit
+def test_migration_runs_only_on_request() -> None:
+    """Run the job from Vessel's image after PostgreSQL, and let Vessel start without it."""
+    postgres, migrate, vessel = build_deployment(_codex(), PATHS).services
+
+    assert migrate.one_shot
+    assert migrate.image == vessel.image
+    assert migrate.requires == vessel.requires == (postgres.id,)
+    assert vessel.after == (migrate.id,)
+    assert migrate.ports == ()
 
 
 @pytest.mark.unit
@@ -113,7 +173,7 @@ def test_each_soulstone_gets_a_container() -> None:
     deployment = build_deployment(_codex(settings, qwen=qwen), PATHS)
 
     *_, service = deployment.services
-    assert [item.id for item in deployment.services] == ["lychd-postgres", "lychd-vessel", "lychd-soulstone-qwen"]
+    assert [item.id for item in deployment.services][-2:] == ["lychd-vessel", "lychd-soulstone-qwen"]
     assert service.ports == (PublishedPort(8100, 8000),)
     assert service.mounts == (Mount("/srv/models", "/models", ("ro",)),)
     assert service.args == ("-m", "/models/q.gguf")
@@ -146,11 +206,14 @@ def test_models_directory_may_be_under_home(settings: dict[str, object]) -> None
 
 
 @pytest.mark.unit
-def test_only_vessel_uses_a_local_image() -> None:
+def test_only_vessel_and_its_migration_use_a_local_image() -> None:
     """Fail on a missing Vessel image, and let Podman download PostgreSQL and the Soulstones."""
     deployment = build_deployment(_codex(qwen=SoulstoneConfig(name="qwen", image=PINNED)), PATHS)
 
-    assert [service.id for service in deployment.services if service.local_image] == ["lychd-vessel"]
+    assert [service.id for service in deployment.services if service.local_image] == [
+        "lychd-migrate",
+        "lychd-vessel",
+    ]
 
 
 @pytest.mark.unit
@@ -160,6 +223,7 @@ def test_unpinned_images_are_noted() -> None:
 
     assert [note for note in deployment.notes if "not pinned" in note] == [
         "lychd-postgres: image docker.io/pgvector/pgvector:pg19 is not pinned by digest (@sha256:...).",
+        "lychd-migrate: image localhost/lychd:latest is not pinned by digest (@sha256:...).",
         "lychd-vessel: image localhost/lychd:latest is not pinned by digest (@sha256:...).",
     ]
 

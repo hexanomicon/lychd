@@ -104,6 +104,10 @@ class ContainerService:
             work. The service counts as started only then. None counts it as soon as it runs.
         requires (tuple[str, ...]): IDs of services that must have started first. Starting this
             service starts them too, and stopping one of them stops this service.
+        after (tuple[str, ...]): IDs of services to wait for if they are starting anyway. This service
+            never starts them.
+        one_shot (bool): The container does one job and exits. It runs once per start request, a
+            failure is not retried, and the start request returns when the job ends.
     """
 
     id: str
@@ -121,6 +125,8 @@ class ContainerService:
     container_user: int | None = None
     ready_command: str | None = None
     requires: tuple[str, ...] = ()
+    after: tuple[str, ...] = ()
+    one_shot: bool = False
 
 
 @dataclass(frozen=True)

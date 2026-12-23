@@ -1,6 +1,7 @@
 """Derive the managed containers from a loaded Codex.
 
-build_deployment is the entry point. It adds PostgreSQL, Vessel, and one container per Soulstone rune.
+build_deployment is the entry point. It adds PostgreSQL, a migration job, Vessel, and one container per
+Soulstone rune.
 """
 
 from pathlib import Path
@@ -10,6 +11,7 @@ from lychd.config.codex import Codex
 from lychd.config.constants import APP_NAME, POSTGRES_ALIAS, VESSEL_ALIAS
 from lychd.config.db import DatabaseSettings
 from lychd.config.runes.animation import SoulstoneConfig
+from lychd.config.server import ServerSettings
 from lychd.config.settings import SettingsDocument
 from lychd.system.constants import PATH_POSTGRES_DATA_DIR
 from lychd.system.containers.definitions import (
@@ -25,6 +27,13 @@ from lychd.system.paths import SystemPaths
 NETWORK: Final = APP_NAME
 VESSEL_ID: Final = f"{APP_NAME}-vessel"
 POSTGRES_ID: Final = f"{APP_NAME}-postgres"
+MIGRATE_ID: Final = f"{APP_NAME}-migrate"
+# These names are a proposal. The Vessel image and the script that creates the roles must use the same ones (#19).
+MIGRATE_COMMAND: Final = (APP_NAME, "db", "prepare")
+OWNER_ROLE: Final = "lychd_owner"
+OWNER_SECRET: Final = "lychd_db_owner_password"  # noqa: S105 - a name
+RUNTIME_ROLE: Final = "lychd_runtime"
+RUNTIME_SECRET: Final = "lychd_db_runtime_password"  # noqa: S105 - a name
 POSTGRES_PORT: Final = 5432
 POSTGRES_DATA: Final = "/var/lib/postgresql"
 # Images before PostgreSQL 18 declare a volume at <mount>/data, which would hide the host folder and be
@@ -67,15 +76,16 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
         Deployment: The services in start order, with notes for the operator.
 
     Raises:
-        DeploymentError: The Codex asks for a database other than the PostgreSQL that bind runs.
+        DeploymentError: The Codex asks for a database other than the PostgreSQL that bind runs, or
+            gives two containers the same database role or secret.
     """
     settings = codex.settings
     database = settings.server.database
-    if problems := _other_database(database):
+    if problems := _other_database(database) + _shared_access(settings.server):
         raise DeploymentError(problems)
 
     data_dir = paths.data / PATH_POSTGRES_DATA_DIR
-    services = [_postgres(database, data_dir), _vessel(settings, paths)]
+    services = [_postgres(database, data_dir), _migrate(settings, paths), _vessel(settings, paths)]
     notes: list[str] = []
     if not data_dir.is_dir():
         notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
@@ -113,6 +123,31 @@ def _other_database(database: DatabaseSettings) -> list[str]:
     return problems
 
 
+def _shared_access(server: ServerSettings) -> list[str]:
+    """Find settings that would hand one container the access of another.
+
+    Args:
+        server (ServerSettings): The [server] table.
+
+    Returns:
+        list[str]: One message per setting.
+    """
+    problems: list[str] = []
+    if server.database.user in {OWNER_ROLE, RUNTIME_ROLE}:
+        problems.append(
+            f"lychd.toml: server.database.user: {server.database.user!r} is reserved for a role with fewer rights."
+        )
+    taken = {OWNER_SECRET, RUNTIME_SECRET}
+    for setting, name in (
+        ("database.password_secret", server.database.password_secret),
+        ("web.secret_key_secret", server.web.secret_key_secret),
+    ):
+        if name in taken:
+            problems.append(f"lychd.toml: server.{setting}: {name!r} already holds another credential.")
+        taken.add(name)
+    return problems
+
+
 def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
     """Describe the PostgreSQL container.
 
@@ -145,11 +180,72 @@ def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
     )
 
 
+def _codex_mount(paths: SystemPaths) -> Mount:
+    """Mount the Codex read-only, the locked mode in the Configuration covenant.
+
+    Args:
+        paths (SystemPaths): Host directories, including the Codex.
+
+    Returns:
+        Mount: The Codex where Vessel's image looks for it.
+    """
+    return Mount(str(paths.config), f"{CONTAINER_CONFIG_HOME}/{APP_NAME}", ("ro",))
+
+
+def _client_environment(role: str, secret: SecretFile) -> dict[str, str]:
+    """Point Vessel's image at PostgreSQL with one role.
+
+    host, port, user and password_secret in lychd.toml describe the administrator's access from the
+    host. Environment variables override the file.
+
+    Args:
+        role (str): Role to connect as.
+        secret (SecretFile): Mounted file with the role's password.
+
+    Returns:
+        dict[str, str]: Environment variables without any credential.
+    """
+    return {
+        "XDG_CONFIG_HOME": CONTAINER_CONFIG_HOME,
+        "SERVER__DATABASE__HOST": POSTGRES_ALIAS,
+        "SERVER__DATABASE__PORT": str(POSTGRES_PORT),
+        "SERVER__DATABASE__USER": role,
+        "SERVER__DATABASE__PASSWORD_SECRET": secret.name,
+    }
+
+
+def _migrate(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
+    """Describe the job that migrates the database.
+
+    Nothing starts it automatically. It is the only container with the table owner's password.
+
+    Args:
+        settings (SettingsDocument): Supplies Vessel's image, which holds the migrations.
+        paths (SystemPaths): Host directories, including the Codex.
+
+    Returns:
+        ContainerService: A one-shot container that needs PostgreSQL.
+    """
+    password = SecretFile(OWNER_SECRET)
+    return ContainerService(
+        id=MIGRATE_ID,
+        description="LychD database migration",
+        image=settings.server.web.image,
+        local_image=True,
+        args=MIGRATE_COMMAND,
+        mounts=(_codex_mount(paths),),
+        secrets=(password,),
+        environment=_client_environment(OWNER_ROLE, password),
+        keep_user=True,
+        requires=(POSTGRES_ID,),
+        one_shot=True,
+    )
+
+
 def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
     """Describe Vessel's container.
 
-    The Codex is mounted read-only, the locked mode in the Configuration covenant. Library and work
-    directories keep their host paths, so paths in lychd.toml mean the same thing inside.
+    Library and work directories keep their host paths, so paths in lychd.toml mean the same thing inside.
 
     Args:
         settings (SettingsDocument): Server, database and workspace settings.
@@ -159,19 +255,12 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         ContainerService: Vessel published on host loopback at server.port.
     """
     server = settings.server
-    mounts = [Mount(str(paths.config), f"{CONTAINER_CONFIG_HOME}/{APP_NAME}", ("ro",))]
+    mounts = [_codex_mount(paths)]
     mounts.extend(Mount(str(path), str(path), ("ro",)) for path in settings.lychd.library_sources)
     mounts.extend(Mount(str(path), str(path)) for path in settings.lychd.work_sources)
     # The listener comes from Litestar's run command, which reads these variables, not [server].
-    environment = {
-        "XDG_CONFIG_HOME": CONTAINER_CONFIG_HOME,
-        "LITESTAR_HOST": CONTAINER_LISTEN_HOST,
-        "LITESTAR_PORT": str(server.port),
-        # host and port in lychd.toml are the address on the host. Containers reach PostgreSQL by its
-        # alias and internal port instead, and environment variables override the file.
-        "SERVER__DATABASE__HOST": POSTGRES_ALIAS,
-        "SERVER__DATABASE__PORT": str(POSTGRES_PORT),
-    }
+    listener = {"LITESTAR_HOST": CONTAINER_LISTEN_HOST, "LITESTAR_PORT": str(server.port)}
+    password = SecretFile(RUNTIME_SECRET)
     return ContainerService(
         id=VESSEL_ID,
         description="LychD Vessel",
@@ -179,12 +268,13 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         local_image=True,
         ports=(PublishedPort(server.port, server.port),),
         mounts=tuple(mounts),
-        # Vessel finds each file by the secret name in the mounted Codex.
-        secrets=(SecretFile(server.web.secret_key_secret), SecretFile(server.database.password_secret)),
-        environment=environment,
+        # Vessel finds the application key by the secret name in the mounted Codex.
+        secrets=(SecretFile(server.web.secret_key_secret), password),
+        environment=listener | _client_environment(RUNTIME_ROLE, password),
         aliases=(VESSEL_ALIAS,),
         keep_user=True,
         requires=(POSTGRES_ID,),
+        after=(MIGRATE_ID,),
     )
 
 

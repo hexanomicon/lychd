@@ -113,6 +113,17 @@ def test_required_services_start_first() -> None:
 
 
 @pytest.mark.unit
+def test_one_shot_services_run_once_per_request() -> None:
+    """Neither retry a failed job nor start the services it only waits for."""
+    service = ContainerService(id="s", description="s", image="i", after=("db",), one_shot=True)
+
+    container = _render(service)["s.container"]
+
+    assert "[Unit]\nDescription=s\nAfter=db.service\n\n" in container
+    assert container.endswith("[Service]\nType=oneshot\n")
+
+
+@pytest.mark.unit
 def test_ipv6_host_address_is_bracketed() -> None:
     """Bracket an IPv6 listen address so its colons are not read as separators."""
     service = ContainerService(id="s", description="s", image="i", ports=(PublishedPort(80, 8080, "::1"),))

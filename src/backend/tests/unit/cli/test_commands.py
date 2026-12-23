@@ -156,7 +156,13 @@ def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPat
 
     assert result.exit_code == 0, result.output
     assert [sorted(files) for files in registrar.applied] == [
-        ["lychd-postgres.container", "lychd-soulstone-boxed.container", "lychd-vessel.container", "lychd.network"]
+        [
+            "lychd-migrate.container",
+            "lychd-postgres.container",
+            "lychd-soulstone-boxed.container",
+            "lychd-vessel.container",
+            "lychd.network",
+        ]
     ]
     assert "lychd-vessel.container → lychd-vessel.service: registered" in result.stdout
     assert "boxed: Quadlet lychd-soulstone-boxed.container" in result.stdout
@@ -215,12 +221,12 @@ def test_bind_refuses_running_services_until_forced(registrar: FakeRegistrar) ->
     forced = CliRunner().invoke(commands.cli, ["bind", "--force-stop"])
 
     assert refused.exit_code == 1
-    assert "systemctl --user stop lychd-postgres.service lychd-vessel.service" in refused.stderr
+    assert "systemctl --user stop lychd-postgres.service lychd-migrate.service lychd-vessel.service" in refused.stderr
     assert "--force-stop" in refused.stderr
     assert "The real run would refuse" in preview.stdout
     assert forced.exit_code == 0, forced.output
     assert len(registrar.applied) == 1
-    assert "systemctl --user start lychd-postgres.service lychd-vessel.service" in forced.stdout
+    assert "systemctl --user start lychd-migrate.service lychd-postgres.service lychd-vessel.service" in forced.stdout
 
 
 @pytest.mark.unit

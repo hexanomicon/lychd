@@ -20,6 +20,7 @@ For the current manual flow, the operator prepares and reviews `lychd.toml` and 
 | Component | What bind registers |
 | --- | --- |
 | Vessel | `lychd-vessel.container` |
+| Migration job | `lychd-migrate.container`, which runs only when the operator starts it |
 | PostgreSQL | `lychd-postgres.container`, storing data in the Crypt's `postgres/data/` |
 | Soulstone | A separate Quadlet for each Rune |
 
@@ -27,6 +28,6 @@ For the current manual flow, the operator prepares and reviews `lychd.toml` and 
 
 The operator reviews the plan with `lychd bind --dry-run`, then runs `lychd bind`. The generated files do not contain an `[Install]` section and do not enable automatic startup.
 
-Prepare the credentials, then start PostgreSQL with `systemctl --user start lychd-postgres.service`. The command returns once PostgreSQL accepts connections. On a new database, run `litestar --app lychd.app:create_app database upgrade --no-prompt` from a LychD environment configured for that database before starting Vessel. The operator then starts Vessel with `systemctl --user start lychd-vessel.service`. A working Vessel responds at `/health`. Start any model runtimes required by the selected workload before sending model requests.
+Prepare the credentials, then start PostgreSQL with `systemctl --user start lychd-postgres.service`. The command returns once PostgreSQL accepts connections. On a new database, `systemctl --user start lychd-migrate.service` runs the first migration as the table owner and returns when it ends. This needs the Vessel image and the database roles from [issue #19](https://github.com/hexanomicon/lychd/issues/19). Until then, contributors [migrate from a checkout](setups.md#vessel-from-a-checkout). The operator then starts Vessel with `systemctl --user start lychd-vessel.service`. Later starts need only this command and run no migration. A working Vessel responds at `/health`. Start any model runtimes required by the selected workload before sending model requests.
 
 Automated initialization and Reactor-managed startup are described in the [service integration design](../covenants/08-services.md#integration), not delivered by `bind`.

@@ -42,14 +42,21 @@ class DatabaseSettings(BaseModel):
         description=("Address of PostgreSQL for a Vessel started outside bind. Vessel's container ignores it."),
     )
     port: int = Field(default=5432, ge=1, le=65535, description="TCP port of PostgreSQL on host loopback.")
-    user: str = Field(default="lich", min_length=1, description="Role that Vessel connects as.")
+    user: str = Field(
+        default="lich",
+        min_length=1,
+        description=(
+            "Administrator role that a new PostgreSQL database starts with. A Vessel started outside bind "
+            "connects as this role. Vessel's container uses a role with fewer rights."
+        ),
+    )
     database: str = Field(default="lychd", min_length=1, description="Name of the database that Vessel uses.")
     image: str = Field(default="docker.io/pgvector/pgvector:pg19", description="Container image for PostgreSQL.")
     password_secret: str = Field(
         default="lychd_db_password",
         description=(
-            "Name of the Podman secret holding the PostgreSQL password. lychd bind hands it to "
-            "PostgreSQL and to Vessel."
+            "Name of the Podman secret holding the administrator role's password. lychd bind hands it to "
+            "PostgreSQL only."
         ),
     )
     password: str | None = Field(default=None, min_length=1, exclude=True, repr=False)
