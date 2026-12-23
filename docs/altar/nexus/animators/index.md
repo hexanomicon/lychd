@@ -28,7 +28,7 @@ The operator reaches Animators from the Nexus sidebar or from a warning in the [
 
 ## Soulstones and Portals
 
-Each Animator is declared in one Rune under the Codex, in `runes/animator/soulstones/` or `runes/animator/portals/`. [Shared layout](../../../covenants/13-layout.md#shared-layout)
+Each Animator is declared in one Rune under the Codex, in `runes/animators/soulstones/` or `runes/animators/portals/`. [Shared layout](../../../covenants/13-layout.md#shared-layout)
 
 | | Soulstone | Portal |
 | --- | --- | --- |
