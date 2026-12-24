@@ -28,3 +28,6 @@ nav:
           - nexus/access/sigils.md
   - settings.md
   - Applications: applications
+  - Implementation:
+      - implementation/index.md
+      - implementation/paths.md

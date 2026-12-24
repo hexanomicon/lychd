@@ -13,7 +13,7 @@ icon: material/folder-cog-outline
 
     Only paths listed here can be mounted into any container: Vessel, a Soulstone's Tomb, PostgreSQL, or any other. Paths therefore shows the whole attack surface on the host.
 
-    The mockups show the planned view. Today’s API is read-only and reports only the paths the Magus configured. See [Current API](#current-api) for what works now.
+    Altar has this view on a mock API. Vessel’s own API is still read-only and reports only the paths the Magus configured. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
 
 From Paths, the Magus goes to [Execution](execution.md) to see which commands can run in these paths, to Bridge to use a shared path, or back to the [Overview](../index.md#security-status) for warnings in other sections.
 
@@ -23,17 +23,19 @@ From Paths, the Magus goes to [Execution](execution.md) to see which commands ca
 
 From top to bottom, the view shows:
 
-1. **Header** — when Nexus captured the snapshot, the Codex mode (**Locked** or **Writable**), and the enforcement state (**Verified**, **Unverified**, or **Unavailable**) from the [Sandbox](index.md) layers.
+1. **Header** — the enforcement state (**Verified**, **Unverified**, or **Unavailable**) from the [Sandbox](index.md) layers.
 2. **Shared by the operator** — the paths in `library_sources` and `work_sources`, sorted by path so that a nested path sits under its parent.
 3. **Kept by LychD** — LychD’s own paths, which the Magus cannot edit here.
+
+The snapshot time, the Codex mode, and staged changes appear in the Nexus sidebar, as in [Users](../access/users.md#user-list).
 
 The Vessel container enforces the list, so a shared path is the boundary. A native Vessel without a [Coffin](../../../sepulcher/coffin.md#sandbox-modes) checks only its own file operations against the list, and code it runs can read anything its OS account can read. Paths shows no banner for this case. The Overview reports **Unverified** rather than **Ready** in that setup.
 
 | Column | Content |
 | --- | --- |
 | Path | The name and the configured path. A path that ends in `/` (`\` on Windows) is a directory, and any other path is a file. `~` is the home directory of the account Vessel runs as. When the mount path differs from the host path, it follows the host path after `→`. |
-| Access | **Read only**, **Read and write** |
-| Mounted in | Every container that can reach the path: Vessel, a Soulstone's Tomb by name and class, or PostgreSQL for its data directory. |
+| Access | **Read only**, **Read and write**, or **Closed** for a LychD path that nothing may open. A staged change of access appears below the access in force. |
+| Mounted in | Every container that can reach the path: Vessel, a Soulstone's Tomb by name and class, or PostgreSQL for its data directory. A narrow list leaves this column out, and the Inspector always shows it. |
 | Status | The state of the rule, described below. |
 
 | Status | Meaning |
@@ -72,8 +74,10 @@ Selecting a row opens the Inspector in the right panel. Selecting a row only sho
 2. **What it allows** — the consequence in plain words, including access inherited from or overridden by a parent directory.
 3. **Enforcement** — one row for each layer (Vessel checks, Coffin, Container) and when it was last checked.
 4. **Source** — the setting that holds the rule (`library_sources` or `work_sources`) and when Vessel loaded it.
-5. **Used by** — the Vessel service, running jobs, and Loom workflows that need the path. Today every job inherits Vessel’s paths, so this shows only Vessel.
+5. **Used by** — the containers that mount the path, the Vessel service, running jobs, and Loom workflows that need it. Today every job inherits Vessel’s paths, so this shows only Vessel.
 6. **Actions** — **Make read only** or **Make read and write**, **Open in Files**, and **Stop sharing**.
+
+A path with a staged change also shows the active and the draft access, who staged the change and when. Its actions are **Discard this change** and **Review draft** until the draft is applied or the change is discarded.
 
 A LychD path shows the same information without actions, plus one sentence on why LychD keeps it fixed.
 
@@ -94,7 +98,7 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 4. **After this change** describes the resulting access in plain words, including inherited access and whether the change will be staged or saved.
 5. **Stage change** in locked mode, or **Save** in writable mode, submits the change. Next to the button, a colored icon and one line state the outcome: **The Codex is locked, so this change is staged** or **The Codex is writable, so this change is saved**.
 
-If the Magus picks a path that is already shared with the other access mode, the change switches its access. Vessel checks the request again when it saves. The checks in the dialog only give early feedback.
+If the Magus picks a path that is already shared with the other access mode, the change switches its access. Vessel checks the request again when it saves. The checks in the dialog only give early feedback. When Reactor cannot list directories, the Magus can still type a path, and the dialog says that it is not checked yet.
 
 ### What cannot be shared
 
@@ -108,8 +112,10 @@ The picker marks these paths and cannot select them, so the Magus never reaches 
 | Nothing at the path | No path exists at this path. |
 | Filesystem root or a whole drive | Sharing the whole disk would remove the boundary. |
 | Inside a closed LychD path | LychD keeps this path closed and says what it holds. |
+| Another path from **Kept by LychD** | LychD sets its access. The message links to the existing row. |
 | Write access to the Codex | LychD settings stay read-only to the agent. |
 | Already shared with the same access | Nothing would change. The message links to the existing row. |
+| Relative path in **Mount as** | Containers need an absolute path. |
 
 ## Changing or withdrawing access
 
@@ -151,6 +157,23 @@ Saving follows [Saving changes](../index.md#saving-changes).
 9. **Container paths** — for a containerized Vessel, should rows show the host path, the path mounted inside the container, or both? (Answer: the host path. Containers mount a path at the same location by default, and a row shows the mount path only when **Mount as** changed it.)
 10. **Bridge** — should a conversation choose from the shared paths, so that Paths sets the limit and Bridge picks within it? (Answer: no. Every path allowed in Paths binds every operation, and a conversation cannot narrow or change the set.)
 11. **Workflow paths** — the withdrawal warning and **Used by** need Loom steps to declare the paths they use. How does a step declare one, and does Loom check it before a run?
+12. **Extensions** — which containers mount the installed extensions? The row needs an answer for **Mounted in**, and the mock API shows none.
+
+## Planned API
+
+Altar calls these operations. The mock API implements them until Vessel does.
+
+```ts
+--8<-- "src/clients/web/src/lib/api/paths.ts:paths-api"
+```
+
+Beyond these types, the view relies on Vessel to:
+
+- **Resolve paths before checking them** — Altar compares paths as text. Vessel expands `~`, resolves `..` and links, and only then applies [What cannot be shared](#what-cannot-be-shared), so a link cannot open a closed path.
+- **Tell directories from files** — a typed path may lack the separator at the end. Vessel adds it when the path is a directory.
+- **Return active rules and the draft together** — each row keeps the access in force and carries its staged change, including the access a removed path keeps through its parent.
+- **Discard one change** — [Saving changes](../index.md#saving-changes) needs an operation that removes a single change from the draft and leaves the others.
+- **Explain each refusal** — Altar shows the message of a failed save as it is and keeps the dialog open for another attempt.
 
 ## Current API
 
