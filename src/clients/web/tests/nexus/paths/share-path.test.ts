@@ -1,0 +1,108 @@
+/** Choosing a path to share, and the paths that are refused. */
+import { screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
+import { expect, it } from "vitest";
+import { createMockApi } from "#mocks/index.ts";
+import { scenarios } from "#mocks/scenarios.ts";
+import { dialog, enterPath, findRow, inspector, openPaths } from "../../support/paths.ts";
+
+const submitButton = () => dialog().getByRole<HTMLButtonElement>("button", { name: "Stage change" });
+
+it.each([
+  ["is relative", "Documents/", /Use an absolute path/],
+  ["is the whole disk", "/", /would remove the boundary/],
+  ["does not exist", "~/Nowhere/", /Nothing exists at this path/],
+  ["is closed by LychD", "~/.local/share/lychd/postgres/data/", /keeps this path closed/],
+  ["is set by LychD", "~/models/", /LychD sets the access/],
+  ["is already shared the same way", "~/Projects/", /Nothing would change/],
+])("refuses a path that %s", async (_, path, reason) => {
+  const user = userEvent.setup();
+  openPaths();
+
+  await enterPath(user, path);
+
+  expect((await dialog().findByRole("alert")).textContent).toMatch(reason);
+  expect(submitButton().disabled).toBe(true);
+});
+
+it("refuses to make the settings writable", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await enterPath(user, "~/.config/lychd/lychd.toml");
+
+  await user.click(dialog().getByRole("radio", { name: /Read and write/ }));
+
+  expect((await dialog().findByRole("alert")).textContent).toMatch(/settings stay read-only/);
+});
+
+it("refuses a relative path inside containers", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await enterPath(user, "~/Music/");
+
+  await user.type(dialog().getByLabelText("Mount as"), "music");
+
+  expect((await dialog().findByRole("alert")).textContent).toMatch(/Mount as needs an absolute path/);
+});
+
+it("leads to the row of a path that is already shared", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await enterPath(user, "~/Projects");
+
+  await user.click(await dialog().findByRole("button", { name: "Show Projects in the list" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(inspector().getByRole("heading", { name: "Projects" })).toBeTruthy();
+});
+
+it("shares a path that was picked while browsing", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await user.click(await screen.findByRole("button", { name: "Share path" }));
+  await user.click(await dialog().findByRole("button", { name: "Open Documents" }));
+
+  await user.click(await dialog().findByRole("button", { name: "Receipts" }));
+
+  expect(dialog().getByLabelText<HTMLInputElement>("Path").value).toBe("~/Documents/Receipts/");
+  expect(await dialog().findByText(/can read files in this folder/)).toBeTruthy();
+  await user.click(submitButton());
+  expect(await findRow("Receipts")).toBeTruthy();
+});
+
+it("lists hidden entries only on request, and marks what LychD keeps", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await user.click(await screen.findByRole("button", { name: "Share path" }));
+  const models = await dialog().findByRole<HTMLButtonElement>("button", { name: /^models Built in/ });
+  expect(models.disabled).toBe(true);
+  expect(dialog().queryByRole("button", { name: ".config" })).toBeNull();
+
+  await user.click(dialog().getByRole("checkbox", { name: "Show hidden" }));
+
+  expect(await dialog().findByRole("button", { name: ".config" })).toBeTruthy();
+});
+
+it("keeps the path inside containers with the change", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await enterPath(user, "~/Music/");
+  await user.type(dialog().getByLabelText("Mount as"), "/music");
+  expect(await dialog().findByText("Containers see it at /music.")).toBeTruthy();
+
+  await user.click(submitButton());
+  await user.click(within(await findRow("Music")).getByRole("button"));
+
+  expect(inspector().getByText("Read only, mounted at /music")).toBeTruthy();
+});
+
+it("still accepts a typed path when folders cannot be listed", async () => {
+  const user = userEvent.setup();
+  openPaths(createMockApi(scenarios["reactor-down"]));
+
+  await enterPath(user, "~/Music/");
+
+  expect(await dialog().findByText(/Type the full path instead/)).toBeTruthy();
+  expect(await dialog().findByText(/could not be checked yet/)).toBeTruthy();
+  await expect.poll(() => submitButton().disabled).toBe(false);
+});
