@@ -52,7 +52,7 @@ deps: ## Sync development and server dependencies (optional GROUP)
 clean: docs-clean ## Remove generated files, caches and web dependencies
 	@rm -rf -- build dist .pytest_cache .ruff_cache .coverage .coverage.* htmlcov \
 	    node_modules src/clients/web/node_modules src/clients/web/.svelte-kit src/clients/web/build src/clients/web/dist \
-	    src/clients/web/openapi.json && \
+	    src/clients/web/tools/openapi/node_modules src/clients/web/openapi.json && \
 	    find src/backend -type d \( -name __pycache__ -o -name '*.egg-info' \) -prune -exec rm -rf -- {} +
 
 .PHONY: destroy
