@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
 class ServerJobsSettings(BaseModel):
     """Concurrency settings for a dedicated queue worker."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     max_concurrency: int = Field(default=1, ge=1, description="Maximum tasks running at once in one worker process.")
 

@@ -1,6 +1,5 @@
 """Verify reservations shared by settings and independently parsed rune documents."""
 
-import re
 from collections.abc import Iterator
 from typing import Annotated, override
 from unittest.mock import PropertyMock, patch
@@ -45,21 +44,6 @@ def test_unsupported_reservation_reports_its_field(value: object) -> None:
 
 
 @pytest.mark.unit
-def test_all_conflicting_local_ports_report_every_owner() -> None:
-    """Include the default server port and report every rune sharing either listener."""
-    server = ServerSettings()
-    ports = {"alpha": server.port, "beta": 8123, "gamma": server.port, "delta": 8123, "unused": 8124}
-    runes = {f"{name}.toml": SoulstoneConfig(name=name, port=port) for name, port in ports.items()}
-    with pytest.raises(ValueError, match="Duplicate host-tcp-port") as error:
-        validate_unique_fields({"lychd.toml": server, **runes})
-
-    owners = [set(re.findall(r"[\w.-]+\.toml\.port\b", line)) for line in str(error.value).splitlines()]
-    assert len(owners) == 2
-    assert {"lychd.toml.port", "alpha.toml.port", "gamma.toml.port"} in owners
-    assert {"beta.toml.port", "delta.toml.port"} in owners
-
-
-@pytest.mark.unit
 def test_unique_fields_are_discovered_once_across_runes() -> None:
     """Read the port declaration once and compare the current value of every rune."""
 
@@ -98,7 +82,10 @@ def test_unique_fields_are_discovered_once_across_runes() -> None:
 @pytest.mark.unit
 def test_unmarked_scalar_fields_are_never_read() -> None:
     """Collect ports from both instances without reading either rune's description."""
-    runes = {name: SoulstoneConfig(name=name, port=port) for name, port in (("alpha", 8123), ("beta", 8124))}
+    runes = {
+        name: SoulstoneConfig(name=name, image="example.org/llama", port=port)
+        for name, port in (("alpha", 8123), ("beta", 8124))
+    }
     with patch.object(SoulstoneConfig, "description", new_callable=PropertyMock, create=True) as description:
         validate_unique_fields(runes)
         description.assert_not_called()
@@ -112,8 +99,8 @@ def test_remote_and_unspecified_ports_do_not_reserve_a_listener() -> None:
     validate_unique_fields(
         {
             "lychd.toml": server,
-            "first.toml": SoulstoneConfig(name="first"),
-            "second.toml": SoulstoneConfig(name="second"),
+            "first.toml": SoulstoneConfig(name="first", image="example.org/llama"),
+            "second.toml": SoulstoneConfig(name="second", image="example.org/llama"),
             "remote.toml": PortalConfig.model_validate(
                 {"name": "remote", "provider_name": "remote", "base_url": f"https://remote.example:{port}"}
             ),

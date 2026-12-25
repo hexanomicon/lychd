@@ -19,7 +19,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "db" / "migrations"
 class DatabaseSettings(BaseModel):
     """PostgreSQL connection and pool settings from [server.database]."""
 
-    model_config = ConfigDict(hide_input_in_errors=True)
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     profile: Literal["memory", "postgres"] | None = Field(
         default=None,
@@ -31,20 +31,54 @@ class DatabaseSettings(BaseModel):
     url: str | None = Field(
         default=None,
         repr=False,
-        description="Connection URL normalized to asyncpg. Overrides individual connection fields when PostgreSQL is enabled.",
+        description=(
+            "Connection URL normalized to asyncpg. Overrides individual connection fields when PostgreSQL is enabled. "
+            "lychd bind rejects it, because it always runs PostgreSQL itself."
+        ),
     )
-    host: str = Field(default="localhost", min_length=1)
-    port: int = Field(default=5432, ge=1, le=65535)
-    user: str = Field(default="lich", min_length=1)
-    database: str = Field(default="lychd", min_length=1)
+    host: str = Field(
+        default="localhost",
+        min_length=1,
+        description=("Address of PostgreSQL for a Vessel started outside bind. Vessel's container ignores it."),
+    )
+    port: int = Field(default=5432, ge=1, le=65535, description="TCP port of PostgreSQL on host loopback.")
+    user: str = Field(
+        default="lich",
+        min_length=1,
+        description=(
+            "Administrator role that a new PostgreSQL database starts with. A Vessel started outside bind "
+            "connects as this role. Vessel's container uses a role with fewer rights."
+        ),
+    )
+    database: str = Field(default="lychd", min_length=1, description="Name of the database that Vessel uses.")
     image: str = Field(
-        default="docker.io/pgvector/pgvector:pg19", description="Container image for managed PostgreSQL."
+        default="docker.io/pgvector/pgvector:pg19",
+        description="Container image for PostgreSQL. It must include pgvector.",
     )
     password_secret: str = Field(
         default="lychd_db_password",
-        description="Name of the Podman secret holding the managed PostgreSQL password.",
+        description=(
+            "Name of the Podman secret holding the administrator role's password. lychd bind hands it only to "
+            "the job that creates the database."
+        ),
     )
     password: str | None = Field(default=None, min_length=1, exclude=True, repr=False)
+
+    @property
+    def uses_connection_fields(self) -> bool:
+        """Whether PostgreSQL is enabled and reached through host, port, user, database and password.
+
+        Returns:
+            bool: False for the memory profile, when url is set, or when nothing enables PostgreSQL.
+        """
+        if self.profile == "memory" or self.url is not None:
+            return False
+        # Explicit connection settings opt into PostgreSQL even when the profile is omitted.
+        return (
+            self.profile == "postgres"
+            or self.password is not None
+            or bool(self.model_fields_set.intersection({"host", "port", "user", "database"}))
+        )
 
     echo: bool = Field(default=False, description="Log SQL statements through SQLAlchemy.")
     echo_pool: bool | Literal["debug"] = Field(
@@ -86,14 +120,9 @@ def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig |
     # --8<-- [end:database-config-docstring]
     if settings.profile == "memory":
         return None
-    # Explicit connection settings opt into PostgreSQL even when the profile is omitted.
     if settings.url is not None:
         url = _asyncpg_url(settings.url)
-    elif (
-        settings.profile == "postgres"
-        or settings.password is not None
-        or settings.model_fields_set.intersection({"host", "port", "user", "database"})
-    ):
+    elif settings.uses_connection_fields:
         from sqlalchemy.engine import URL
 
         url = URL.create(
