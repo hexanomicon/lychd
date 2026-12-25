@@ -96,6 +96,32 @@ Collisions are checked among the valid files even when another file has a proble
 3. A `DeploymentWriter` renders them for one engine. `quadlet.QuadletWriter` writes a `.container` file per service, a `lychd.network` file for the network they share, and a `.volume` file per named volume. A Compose writer can implement the same interface.
 4. A `ServiceRegistrar` from `lychd.system.services` registers the files. `systemd.SystemdRegistrar` is the Linux adapter.
 
+### Approvals
+
+Before these steps, `policy.check_policy` compares the Codex with `reactor/policy.toml` in the Crypt, normally `~/.local/share/lychd/reactor/policy.toml`. The operator writes that file by hand. It lies outside the Codex, so a container that can edit a Rune cannot approve its own request. The defaults in `lychd.toml` need no entry, and a missing file approves nothing more. Every Soulstone therefore needs at least its image approved.
+
+```toml
+images = ["ghcr.io/ggml-org/llama.cpp"]
+ports = [8100]
+devices = ["nvidia.com/gpu=all"]
+read_only = ["/srv/models"]
+read_write = ["/srv/work"]
+secrets = ["my_app_key"]
+```
+
+| Table | What an entry allows |
+| --- | --- |
+| `images` | One exact reference, or every version of an image when the entry has no tag or digest |
+| `ports` | Listening on that port of the host's loopback address |
+| `devices` | A host device, written as in the Rune |
+| `read_only` | Mounting exactly that folder with `ro`. Folders inside it need their own entry. |
+| `read_write` | Mounting exactly that folder with any options |
+| `secrets` | Using the named Podman secret for `server.web.secret_key_secret` or `server.database.password_secret` |
+
+Without an approval, bind changes nothing and names the setting, the value and the table that would allow it. Bind also refuses to mount the policy's folder or the folders with service files as writable, even with an approval. The policy does not limit which addresses a running container can connect to.
+
+### Problems and warnings
+
 If any file is invalid, bind changes nothing and lists every problem. Warnings, such as a downloaded image that is not pinned by digest or a Vessel image that is not built yet, go to stderr. `lychd bind --dry-run` prints the plan without changing a file or service.
 
 ### Registration on Linux
