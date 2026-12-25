@@ -48,9 +48,15 @@ An edit works on its own copy of the value and changes nothing until it is saved
 
 Rules that give early feedback in a dialog are plain functions beside the view, and the mock API uses the same functions when it saves. Vessel makes its own checks.
 
+### Permissions
+
+The API names the signed-in user and what that user may do. A view asks `can(user, permission)` before it shows an action, and a navigation item names the permission it needs. Hiding an action only spares the user a refusal, because Vessel checks every request. [Where Nexus checks them](../altar/nexus/access/sigils.md#where-nexus-checks-them)
+
 ### Tests
 
 **Vitest** runs the tests, and **Testing Library** finds controls by the name a user would see, which also covers the names in R6. UI tests act on a whole view with the mock API. [Testing](04-testing.md)
+
+The mock API also starts in less common states, such as a writable Codex, a failed save, or another signed-in user. `mocks/scenarios.ts` lists them, tests open them by name, and the browser opens them with `?mock=` in the address.
 
 The tests run in jsdom, which has no layout and no modal dialogs. Focus inside a dialog, Escape, and narrow windows need a check in a real browser.
 

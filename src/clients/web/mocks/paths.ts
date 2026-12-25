@@ -3,24 +3,30 @@ import type { StagedChange } from "#lib/api/codex.ts";
 import type { PathEntry, PathsApi, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
 import { expandHome, isDirectory, nameOf, refusalFor, shortenHome } from "#lib/nexus/paths/rules.ts";
 import { accessText, describeWithoutRule } from "#lib/nexus/paths/wording.ts";
+import { type DraftPart, type Entries, saveEntry } from "./codex.ts";
 import { isFolder, listFolder, pathExists } from "./files.ts";
 import { HOME } from "./fixtures/files.ts";
-import { enforcementLayers, LOADED_AT, lychdPaths } from "./fixtures/paths.ts";
+import { enforcementLayers, LOADED_AT, lychdPaths, operatorRules } from "./fixtures/paths.ts";
 import type { Scenario } from "./scenarios.ts";
-import { type MockCodex, readCodex, writeCodex } from "./session.ts";
+import { createStore } from "./store.ts";
 
-/** The rules once the draft is applied. */
-function rulesAfter({ rules, draft }: MockCodex): MockCodex["rules"] {
-  const result = { ...rules };
-  for (const [path, { rule }] of Object.entries(draft)) {
-    if (rule) result[path] = rule;
+/** Path rules by absolute path. */
+type Rules = Record<string, ShareRequest>;
+
+const store = createStore<Entries<ShareRequest>>("altar-mock-paths", { active: operatorRules, pending: {} });
+
+/** The rules once every pending change is applied. */
+function rulesAfter({ active, pending }: Entries<ShareRequest>): Rules {
+  const result = { ...active };
+  for (const [path, { value }] of Object.entries(pending)) {
+    if (value) result[path] = value;
     else delete result[path];
   }
   return result;
 }
 
 /** Say which access a path has under a set of rules. */
-function accessUnder(rules: MockCodex["rules"], resolvedPath: string): string {
+function accessUnder(rules: Rules, resolvedPath: string): string {
   const rule = rules[resolvedPath];
   if (!rule) {
     const others = Object.entries(rules).map(([key, value]) => ({ ...value, resolvedPath: key }));
@@ -30,29 +36,42 @@ function accessUnder(rules: MockCodex["rules"], resolvedPath: string): string {
 }
 
 /** Describe every path change in the draft. The absolute path identifies the change. */
-export function stagedPathChanges(codex: MockCodex): StagedChange[] {
-  const { rules, draft } = codex;
-  const planned = rulesAfter(codex);
-  return Object.entries(draft).map(([resolvedPath, { rule, stagedAt }]) => ({
-    id: resolvedPath,
-    view: "Paths",
-    subject: (rule ?? rules[resolvedPath])?.path ?? resolvedPath,
-    before: accessUnder(rules, resolvedPath),
-    after: accessUnder(planned, resolvedPath),
-    stagedAt,
-    stagedBy: "Magus",
-  }));
+function stagedChanges(saved: Entries<ShareRequest>): StagedChange[] {
+  const { active, pending } = saved;
+  const planned = rulesAfter(saved);
+  return Object.entries(pending)
+    .filter(([, { codex }]) => codex !== "restart-required")
+    .map(([resolvedPath, { value, at, by }]) => ({
+      id: resolvedPath,
+      view: "Paths",
+      subject: (value ?? active[resolvedPath])?.path ?? resolvedPath,
+      before: accessUnder(active, resolvedPath),
+      after: accessUnder(planned, resolvedPath),
+      stagedAt: at,
+      stagedBy: by,
+      needs: "edit-sandbox",
+    }));
 }
 
-/** Combine the active rules with the draft into the rows of the list. */
-function operatorPaths(codex: MockCodex): PathEntry[] {
-  const changes = new Map(stagedPathChanges(codex).map((change) => [change.id, change]));
+export const pathsDraft: DraftPart = {
+  staged: () => stagedChanges(store.read()),
+  discard(changeId) {
+    const saved = store.read();
+    delete saved.pending[changeId];
+    store.write(saved);
+  },
+};
 
-  // Active rules win here, so a staged change never hides the access in force.
-  return Object.entries({ ...rulesAfter(codex), ...codex.rules })
+/** Combine the active rules with the pending changes into the rows of the list. */
+function operatorPaths(saved: Entries<ShareRequest>): PathEntry[] {
+  const changes = new Map(stagedChanges(saved).map((change) => [change.id, change]));
+
+  // Active rules win here, so a pending change never hides the access in force.
+  return Object.entries({ ...rulesAfter(saved), ...saved.active })
     .map(([resolvedPath, { path, access, mountPath }]): PathEntry => {
-      const change = changes.get(resolvedPath);
-      const staged = codex.draft[resolvedPath]?.rule;
+      const waiting = saved.pending[resolvedPath];
+      const staged = waiting?.value;
+      const isRemoval = waiting?.codex === "staged" && !staged;
       return {
         name: nameOf(path),
         path,
@@ -60,9 +79,9 @@ function operatorPaths(codex: MockCodex): PathEntry[] {
         mountPath: staged ? staged.mountPath : mountPath,
         owner: "operator",
         access,
-        stagedAccess: codex.rules[resolvedPath] && staged?.access,
-        status: change ? (staged ? "staged" : "removal-staged") : pathExists(resolvedPath) ? "active" : "missing",
-        change,
+        stagedAccess: saved.active[resolvedPath] && staged?.access,
+        status: isRemoval ? "removal-staged" : (waiting?.codex ?? (pathExists(resolvedPath) ? "active" : "missing")),
+        change: changes.get(resolvedPath),
         mountedIn: ["Vessel"],
         usedBy: ["Vessel service", "All jobs"],
         setting: access === "read-write" ? "work_sources" : "library_sources",
@@ -72,9 +91,8 @@ function operatorPaths(codex: MockCodex): PathEntry[] {
     .toSorted((a, b) => a.path.localeCompare(b.path));
 }
 
-export function createPathsApi({ mode, reactor, failingSaves }: Scenario): PathsApi {
-  let savesToFail = failingSaves;
-
+export function createPathsApi(scenario: Scenario, checkSave: () => void, userName: string): PathsApi {
+  const { mode, reactor } = scenario;
   const snapshot = (): PathsSnapshot => {
     const builtIn = lychdPaths.map((entry): PathEntry => {
       if (mode === "locked" || !entry.writeProtected) return entry;
@@ -83,29 +101,18 @@ export function createPathsApi({ mode, reactor, failingSaves }: Scenario): Paths
     });
     return {
       home: HOME,
-      entries: [...operatorPaths(readCodex()), ...builtIn],
+      entries: [...operatorPaths(store.read()), ...builtIn],
       enforcement: { state: "unverified", layers: enforcementLayers, checkedAt: new Date().toISOString() },
     };
   };
 
-  /** Write a rule to the draft, or to the active rules when the Codex is writable. */
+  /** Save a rule, or remove it when there is none. */
   function save(resolvedPath: string, rule: ShareRequest | undefined): void {
-    if (savesToFail > 0) {
-      savesToFail -= 1;
-      throw new Error("Vessel did not answer, so nothing was saved.");
-    }
-    const { rules, draft } = readCodex();
-    const isActive = JSON.stringify(rules[resolvedPath]) === JSON.stringify(rule);
-    delete draft[resolvedPath];
-    if (mode === "locked") {
-      // Going back to the active rule needs no change, so it only leaves the draft.
-      if (!isActive) draft[resolvedPath] = { rule, stagedAt: new Date().toISOString() };
-    } else if (rule) {
-      rules[resolvedPath] = rule;
-    } else {
-      delete rules[resolvedPath];
-    }
-    writeCodex({ rules, draft });
+    checkSave();
+    const saved = store.read();
+    const isSame = (a: ShareRequest, b: ShareRequest): boolean => JSON.stringify(a) === JSON.stringify(b);
+    saveEntry(scenario, saved, resolvedPath, rule, userName, isSame);
+    store.write(saved);
   }
 
   return {

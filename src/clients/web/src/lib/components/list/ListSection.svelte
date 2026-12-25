@@ -4,12 +4,16 @@
 
   interface Column {
     label: string;
+    /** Give the column more room, for several chips or names. */
+    wide?: boolean;
     /** Hide the column when space is short. Its cells need the class `secondary` as well. */
     secondary?: boolean;
   }
 
   interface Props {
     title: string;
+    /** Leave the title out when the page title already says the same. Screen readers still get it. */
+    untitled?: boolean;
     /** The columns after the first. Their cells are the children of each `ListRow`. */
     columns: Column[];
     /** Heading of the first column, which holds the name. */
@@ -21,21 +25,23 @@
     children?: Snippet;
   }
 
-  let { title, columns, nameColumn, aside, empty, children }: Props = $props();
+  let { title, untitled = false, columns, nameColumn, aside, empty, children }: Props = $props();
 </script>
 
 <section aria-label={title}>
-  <header>
-    <h2>{title}</h2>
-    <hr />
-    {@render aside?.()}
-  </header>
+  {#if !untitled}
+    <header>
+      <h2>{title}</h2>
+      <hr />
+      {@render aside?.()}
+    </header>
+  {/if}
   <table>
     <thead>
       <tr class="caption">
         <th scope="col">{nameColumn}</th>
-        {#each columns as { label, secondary } (label)}
-          <th scope="col" class={["narrow", { secondary }]}>{label}</th>
+        {#each columns as { label, wide, secondary } (label)}
+          <th scope="col" class={[wide ? "wide" : "narrow", { secondary }]}>{label}</th>
         {/each}
         <th class="end" aria-hidden="true"></th>
       </tr>
@@ -93,6 +99,10 @@
     width: 136px;
   }
 
+  .wide {
+    width: 200px;
+  }
+
   .end {
     width: 28px;
   }
@@ -106,6 +116,10 @@
   @container (max-width: 640px) {
     table :global(.secondary) {
       display: none;
+    }
+
+    .wide {
+      width: 160px;
     }
   }
 </style>

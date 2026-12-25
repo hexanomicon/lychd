@@ -1,13 +1,8 @@
 /** The words and colours Paths uses for access and status. */
 import type { EnforcementLayer, PathAccess, PathEntry, PathsSnapshot, PathStatus } from "#lib/api/paths.ts";
-import type { ChipTone } from "#lib/components/controls/chip.ts";
 import type { PreviewLine } from "#lib/components/dialog/change-preview.ts";
+import { codexStateLabels, type StatusLabel } from "#lib/nexus/codex/status.ts";
 import { isDirectory, parentRule, type PathRule } from "./rules.ts";
-
-interface Label {
-  text: string;
-  tone: ChipTone;
-}
 
 export const accessText: Record<PathAccess, string> = {
   "read-only": "Read only",
@@ -15,35 +10,25 @@ export const accessText: Record<PathAccess, string> = {
   closed: "Closed",
 };
 
-export const statusLabels: Record<PathStatus, Label & { meaning?: string }> = {
+export const statusLabels: Record<PathStatus, StatusLabel> = {
+  ...codexStateLabels,
   active: { text: "Active", tone: "green" },
   missing: { text: "Missing", tone: "amber", meaning: "The rule is active, but nothing exists at this path." },
-  staged: { text: "Staged", tone: "violet", meaning: "This change waits in the draft until the host applies it." },
   "removal-staged": {
     text: "Removal staged",
     tone: "violet",
     meaning: "This path stays shared until the host applies the draft.",
   },
-  "restart-required": {
-    text: "Restart required",
-    tone: "amber",
-    meaning: "This change is saved and takes effect when Vessel restarts.",
-  },
-  "out-of-date": {
-    text: "Out of date",
-    tone: "red",
-    meaning: "The host refused the draft, because the active Codex changed after this was staged.",
-  },
   "built-in": { text: "Built in", tone: "neutral" },
 };
 
-export const enforcementLabels: Record<PathsSnapshot["enforcement"]["state"], Label> = {
+export const enforcementLabels: Record<PathsSnapshot["enforcement"]["state"], StatusLabel> = {
   verified: { text: "Verified", tone: "green" },
   unverified: { text: "Unverified", tone: "amber" },
   unavailable: { text: "Unavailable", tone: "red" },
 };
 
-export const layerLabels: Record<EnforcementLayer["state"], Label> = {
+export const layerLabels: Record<EnforcementLayer["state"], StatusLabel> = {
   active: { text: "Active", tone: "green" },
   unverified: { text: "Unverified", tone: "amber" },
   "not-configured": { text: "Not configured", tone: "neutral" },

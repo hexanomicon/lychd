@@ -107,6 +107,7 @@
   <TextField
     label="Path"
     placeholder="~/Documents/"
+    code
     autofocus
     invalid={!!refusal}
     bind:value={() => edit.value.path, type}
@@ -116,6 +117,7 @@
   <TextField
     label="Mount as"
     placeholder={resolvedPath}
+    code
     hint="The path inside containers. Leave it empty to use the same path as on the host."
     bind:value={edit.value.mountPath}
   />

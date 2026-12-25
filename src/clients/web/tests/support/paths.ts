@@ -1,24 +1,11 @@
-/** Opens the Paths view and finds its parts the way a user would. */
-import { render, screen, within } from "@testing-library/svelte";
+/** Opens the Paths view and its dialog. */
+import { screen } from "@testing-library/svelte";
 import type { UserEvent } from "@testing-library/user-event";
+import type { AltarApi } from "#lib/api/context.ts";
 import PathsView from "#lib/nexus/paths/PathsView.svelte";
-import { createMockApi } from "#mocks/index.ts";
-import NexusPage from "./NexusPage.svelte";
+import { dialog, openNexus } from "./nexus.ts";
 
-/** Open Paths. A new mock API reads the same session, so opening it twice is like reloading the page. */
-export const openPaths = (api = createMockApi()) => render(NexusPage, { props: { api, view: PathsView } });
-
-const named = (name: string) => ({ name: new RegExp(`^${name} `) });
-export const findRow = (name: string) => screen.findByRole("row", named(name));
-export const queryRow = (name: string) => screen.queryByRole("row", named(name));
-
-export const inspector = () => within(screen.getByRole("complementary", { name: "Side panel" }));
-export const sidebar = () => within(screen.getByRole("navigation", { name: "Nexus" }));
-export const dialog = () => within(screen.getByRole("dialog"));
-
-export async function selectRow(user: UserEvent, name: string): Promise<void> {
-  await user.click(within(await findRow(name)).getByRole("button"));
-}
+export const openPaths = (api?: AltarApi) => openNexus(PathsView, "/nexus/paths", api);
 
 /** Open the Share a path dialog and enter a path. */
 export async function enterPath(user: UserEvent, path: string): Promise<void> {

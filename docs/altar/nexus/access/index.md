@@ -12,7 +12,7 @@ icon: material/account-key-outline
     Access decides who can use this instance and what each person may do, through [Users](users.md) and [Sigils](sigils.md). Changes go through the Codex, but any reduction of access takes effect at once.
 
 !!! note "Design draft"
-    The mockups show the planned views. Today LychD has no user accounts. See [Current API](#current-api) for what protects Nexus now.
+    Altar has these views on a mock API, but LychD has no user accounts yet. [Current API](#current-api) covers what protects Nexus now, and [Planned API](#planned-api) what the views need. The mockups came first, so the text is right where they differ.
 
 ## Purpose
 
@@ -64,7 +64,7 @@ The Codex sets the most access anyone can have, and Nexus can reduce it at once.
 
 A reduction cannot raise anyone's access, so it needs no host approval even if code running in Vessel is compromised. An addition is how a compromised Vessel could grant itself power, so additions follow the [configuration modes](../../../covenants/12-configuration.md#configuration-modes) and need [human approval](../../../covenants/09-security.md#requirements) in the default locked mode.
 
-Vessel keeps each immediate reduction in memory, with no database. In the same save it stages the Codex edit in locked mode or writes it in writable mode. After a restart, Vessel reapplies the reductions found in the draft, so a reduction stays in force until the host applies or discards the draft, or someone with **Manage access** lifts it. Lifting is safe for the same reason as reducing: it never exceeds what the Codex allows. One save can do both. [Editing a custom Sigil](sigils.md#creating-and-editing) removes one permission at once and stages an added one.
+Vessel keeps each immediate reduction in memory, with no database. In the same save it stages the Codex edit in locked mode or writes it in writable mode. After a restart, Vessel reapplies the reductions found in the draft, so a reduction stays in force until the host applies or discards the draft, or someone with **Manage access** lifts it. Lifting is safe for the same reason as reducing: it never exceeds what the Codex allows. Discarding a staged reduction lifts it as well, so its button reads **Discard and restore access**. One save can do both. [Editing a custom Sigil](sigils.md#creating-and-editing) removes one permission at once and stages an added one.
 
 ## Saving
 
@@ -110,7 +110,7 @@ Access adds only warnings to the [security status](../index.md#security-status).
 | Network | Where Altar accepts connections: this computer, Tether peers, or the local network. A warning when Altar accepts connections from the local network. [Network access](../../../covenants/09-security.md#network-access) |
 | Configuration | A notice for each reduction that is in force but not yet in the Codex, because the Codex and the active access differ until the host applies the draft. |
 
-A dot beside Users in the sidebar marks a staged reduction or an expired sign-in link.
+A dot beside Users in the sidebar marks a staged reduction or an expired sign-in link. A Sigil that lost a permission puts the dot beside Sigils until the host applies the draft.
 
 ## Open questions
 
@@ -124,6 +124,22 @@ A dot beside Users in the sidebar marks a staged reduction or an expired sign-in
 8. **Sessions** — How long does a device stay signed in, and does inactivity sign it out? (Answer: configurable. The operator sets the session length and the inactivity timeout. The defaults are still open.)
 9. **Power loss** — The changes in [Changing access](#changing-access) that take effect at once, such as a sign-out or a suspension, must still hold after a power cut. If the host loses power after a change takes effect but before Vessel records it, the device or user could regain access at the next start. Should Vessel record each change before it applies it?
 10. **Dynamic runs** — When access is added during a run, should a dynamic run be able to route to workflow steps that were unavailable when it started, if the workflow is configured to allow it? (Answer: deferred. For now an unavailable step stays unavailable until the next run.)
+11. **Suspension in the draft** — A reduction survives a restart through the draft, but suspending a user stages nothing. Should a suspension also go into the draft, or should Vessel keep it elsewhere? The mock API keeps it in force without a staged change.
+
+## Planned API
+
+Altar calls these operations. The mock API implements them until Vessel does. The other types, such as `User` and `Sigil`, are in the same file.
+
+```ts
+--8<-- "src/clients/web/src/lib/api/access.ts:access-api"
+```
+
+Beyond these types, the views rely on Vessel to:
+
+- **Return the active value and the draft together** — Altar shows the narrower of the two as what is in force.
+- **Name what stops** — `impact` lists the runs and workflows before the user confirms. When it fails, the dialog says so and still allows the change, so that nothing delays ending access.
+- **Check every request again** — the last Owner, unique names, and who may give a permission are rules for Vessel. Altar applies them only to spare the user a refusal.
+- **Report what needs attention** — the Codex status names each view that gets a dot in the sidebar, and why.
 
 ## Current API
 

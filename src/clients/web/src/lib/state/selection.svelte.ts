@@ -6,6 +6,12 @@ export class Selection {
   panelOpen = $state(false);
   #row: HTMLElement | undefined;
 
+  /** @param key Selects an entry from the start, for a link that leads to it. */
+  constructor(key?: string) {
+    this.key = key;
+    this.panelOpen = key !== undefined;
+  }
+
   /**
    * Select a row and open the side panel.
    * @param key Identifies the selected entry.

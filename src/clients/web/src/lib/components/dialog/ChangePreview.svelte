@@ -3,13 +3,13 @@
   import Icon from "#lib/components/controls/Icon.svelte";
   import type { PreviewLine } from "./change-preview.ts";
 
-  let { lines }: { lines: PreviewLine[] } = $props();
+  let { title = "After this change", lines }: { title?: string; lines: PreviewLine[] } = $props();
 
   const icons = { good: "check", info: "info", warning: "warning" } as const;
 </script>
 
-<section aria-label="After this change">
-  <h3 class="caption">After this change</h3>
+<section aria-label={title}>
+  <h3 class="caption">{title}</h3>
   <ul>
     {#each lines as { tone, text } (text)}
       <li class={tone}><Icon name={icons[tone]} /><span>{text}</span></li>

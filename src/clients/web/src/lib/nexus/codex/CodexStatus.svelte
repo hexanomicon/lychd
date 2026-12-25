@@ -17,7 +17,7 @@
 </script>
 
 <Loaded resource={codex.status}>
-  {#snippet children({ mode, capturedAt, staged })}
+  {#snippet children({ mode, capturedAt, reactor, staged })}
     {@const locked = mode === "locked"}
     {#if collapsed}
       <div class="collapsed">
@@ -33,6 +33,9 @@
         <Chip text={locked ? "Locked" : "Writable"} tone={locked ? "blue" : "amber"} dot />
       </KeyValue>
       {#if !locked}<p>Code running in Vessel can change these settings.</p>{/if}
+      {#if reactor === "unreachable"}
+        <KeyValue label="Reactor"><Chip text="Unreachable" tone="amber" dot /></KeyValue>
+      {/if}
       <KeyValue label="Snapshot"><time datetime={capturedAt}>{formatTimestamp(capturedAt)}</time></KeyValue>
       <KeyValue label="Staged changes">{staged.length}</KeyValue>
       {#if staged.length}<Button onclick={review}>Review draft</Button>{/if}

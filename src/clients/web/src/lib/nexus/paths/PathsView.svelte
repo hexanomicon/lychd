@@ -4,11 +4,12 @@
   import Button from "#lib/components/controls/Button.svelte";
   import Chip from "#lib/components/controls/Chip.svelte";
   import Icon from "#lib/components/controls/Icon.svelte";
-  import Notice from "#lib/components/controls/Notice.svelte";
   import Loaded from "#lib/components/layout/Loaded.svelte";
   import Workspace from "#lib/components/layout/Workspace.svelte";
   import ListSection from "#lib/components/list/ListSection.svelte";
+  import { can } from "#lib/nexus/access/permissions.ts";
   import { getCodex } from "#lib/nexus/codex/codex.svelte.ts";
+  import ReactorNotice from "#lib/nexus/codex/ReactorNotice.svelte";
   import { Resource } from "#lib/state/resource.svelte.ts";
   import { Selection } from "#lib/state/selection.svelte.ts";
   import PathInspector from "./PathInspector.svelte";
@@ -35,13 +36,7 @@
       {@const state = enforcementLabels[enforcement.state]}
       {@const operatorPaths = entries.filter((entry) => entry.owner === "operator")}
       <p class="enforcement">Enforcement <Chip text={state.text} tone={state.tone} dot /></p>
-      {#if codex.status.data?.reactor === "unreachable"}
-        <Notice tone="amber">
-          <p>
-            <b>Reactor Unreachable.</b> Paths shows the last known state and cannot confirm that a change took effect.
-          </p>
-        </Notice>
-      {/if}
+      <ReactorNotice view="Paths" />
 
       <ListSection
         title="Shared by the operator"
@@ -50,7 +45,9 @@
         empty={operatorPaths.length ? undefined : "No path is shared yet."}
       >
         {#snippet aside()}
-          <Button variant="primary" onclick={() => (sharing = true)}><Icon name="plus" />Share path</Button>
+          {#if can(api.user, "edit-sandbox")}
+            <Button variant="primary" onclick={() => (sharing = true)}><Icon name="plus" />Share path</Button>
+          {/if}
         {/snippet}
         {#each operatorPaths as entry (entry.resolvedPath)}
           <PathRow {entry} {selection} />

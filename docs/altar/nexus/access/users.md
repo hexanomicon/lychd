@@ -12,7 +12,7 @@ icon: material/account-multiple-outline
     Users lists the people who can sign in to this instance, the Sigils each one holds, and the devices each one has signed in on. A user with **Manage access** adds people, gives and removes Sigils, ends access at once, and signs out devices. Changes follow [Changing access](index.md#changing-access).
 
 !!! note "Design draft"
-    The mockups show the planned view. See [Current API](index.md#current-api) for what exists now.
+    Altar has this view on a mock API. See [Current API](index.md#current-api) for what exists now. The mockups came first, so the text is right where they differ. **Edit Sigils** and **New sign-in link** have no mockup.
 
 ## Purpose
 
@@ -86,11 +86,13 @@ The right panel keeps the tabs Altar uses everywhere, so the Bridge conversation
 1. **Add user** opens the dialog.
 2. The name is shown in Altar. The sign-in name uses lowercase letters, digits, and single hyphens, is unique on the instance, and names the user's Rune, so it stays fixed. An optional note, such as a team or a role, appears under the name in the list.
 3. The Sigils list offers every Sigil with a one-line summary, and **Owner** above them, which only an Owner can choose. The dialog disables a Sigil that the acting user may not give, as described in [Who may give a Sigil](sigils.md#who-may-give-a-sigil).
-4. **Until** sets an optional end date for the chosen Sigils. On that date, the access ends without host approval.
+4. **Until** sets an optional end date for each chosen Sigil. The date is the last day the Sigil works. After it, the access ends without host approval.
 5. **After this change** describes what the user will be able to do and whether the new user is staged or saved.
 6. **Stage change** in locked mode, or **Save** in writable mode, submits the change.
 
 A user without a Sigil is allowed. The preview then says that the user will see only Settings.
+
+**Edit Sigils** opens the same list of Sigils for an existing user. A new Sigil or a later end date waits like any addition. A removed Sigil or an earlier end date takes effect at once, and the dialog first lists the runs it stops.
 
 ### Sign-in link
 
@@ -117,7 +119,7 @@ Nexus disables the save button and explains the refusal next to the field:
 
 ![Users after removing Noor, with Noor's row crossed out as Removed and Staged, a banner saying Noor's access ended at 10:46, and the Inspector listing the runs that stopped and the staged removal](../../../assets/altar/nexus/users-removed.png)
 
-After confirmation, the row shows **Suspended**, or **Removed** and **Staged**. The banner says when the access ended, and the Inspector lists the work that stopped with a link to Orb and the staged removal.
+After confirmation, the row shows **Suspended**, or **Removed** and **Staged**. The Inspector says when the access ended and who ended it, and lists the work that stopped with a link to Orb and the staged removal.
 
 - **Restore access** lifts the suspension and discards a staged removal. Any user with **Manage access** can use it, because it never exceeds what the Codex allows.
 - **Sign out** on one device ends that device's session only, and the user can sign in again. It suits a lost device when the person should keep access.

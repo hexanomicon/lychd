@@ -9,12 +9,14 @@
   interface Props {
     kicker: string;
     title: string;
+    /** Buttons beside the title. */
+    actions?: Snippet;
     selection: Selection;
     children: Snippet;
     inspector: Snippet;
   }
 
-  let { kicker, title, selection, children, inspector }: Props = $props();
+  let { kicker, title, actions, selection, children, inspector }: Props = $props();
 
   function closeOnEscape(event: KeyboardEvent): void {
     if (event.key === "Escape" && selection.panelOpen) void selection.close();
@@ -33,7 +35,10 @@
     />
   </div>
   <Kicker text={kicker} />
-  <h1>{title}</h1>
+  <header>
+    <h1>{title}</h1>
+    {@render actions?.()}
+  </header>
   {@render children()}
 </main>
 {#if selection.panelOpen}<SidePanel {inspector} onback={() => selection.close()} />{/if}
@@ -57,8 +62,16 @@
     right: 14px;
   }
 
-  h1 {
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 14px;
     margin: 6px 0 12px;
+  }
+
+  h1 {
     font-family: var(--font-serif);
     font-size: var(--size-display);
     font-weight: 400;
