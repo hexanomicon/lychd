@@ -1,4 +1,4 @@
--- Create the table owner and the runtime role in a new cluster. lychd-provision runs this as the
+-- Create the table owner, the runtime role and the pgvector extension in a new cluster. lychd-provision runs this as the
 -- administrator, before PostgreSQL accepts network connections. Vessel's migrations grant the
 -- runtime role its access to each table.
 
@@ -16,3 +16,6 @@ ALTER SCHEMA public OWNER TO lychd_owner;
 -- PostgreSQL 14 and older let every role create tables here.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO lychd_runtime;
+
+-- Only a superuser can create this extension, so a migration that runs as lychd_owner cannot add it.
+CREATE EXTENSION vector;

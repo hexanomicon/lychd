@@ -110,6 +110,12 @@ def test_role_script_uses_the_names_the_containers_use() -> None:
 
 
 @pytest.mark.unit
+def test_provisioning_creates_pgvector() -> None:
+    """Create the extension as the administrator, because the table owner is not allowed to."""
+    assert "CREATE EXTENSION vector;" in ROLES_SCRIPT.read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("address", [{}, {"host": "127.0.0.1", "port": 15432}, {"host": "postgres", "port": 15432}])
 def test_containers_reach_postgres_on_the_network(address: dict[str, object]) -> None:
     """Connect by alias and internal port, whatever address the host uses.

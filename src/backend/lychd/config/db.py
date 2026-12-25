@@ -51,7 +51,10 @@ class DatabaseSettings(BaseModel):
         ),
     )
     database: str = Field(default="lychd", min_length=1, description="Name of the database that Vessel uses.")
-    image: str = Field(default="docker.io/pgvector/pgvector:pg19", description="Container image for PostgreSQL.")
+    image: str = Field(
+        default="docker.io/pgvector/pgvector:pg19",
+        description="Container image for PostgreSQL. It must include pgvector.",
+    )
     password_secret: str = Field(
         default="lychd_db_password",
         description=(
