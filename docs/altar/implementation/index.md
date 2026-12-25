@@ -14,5 +14,6 @@ icon: material/hammer-wrench
 | Phase | Scope | State |
 | --- | --- | --- |
 | [Paths](paths.md) | The shared layout and **Nexus › Paths** | Built on the mock API |
+| [Access](access.md) | **Nexus › Users** and **Nexus › Sigils** | Built on the mock API |
 
 [Issue #11](https://github.com/hexanomicon/lychd/issues/11) covers the other Nexus views and personal Settings. They have no plan yet.

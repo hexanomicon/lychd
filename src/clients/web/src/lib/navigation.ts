@@ -1,4 +1,5 @@
 /** Navigation types, and the destinations in Altar's global navigation. */
+import type { Permission } from "./api/access.ts";
 import type { IconName } from "./components/controls/icons.ts";
 
 export interface NavItem {
@@ -6,6 +7,10 @@ export interface NavItem {
   icon: IconName;
   /** Where the item leads. An item without one is a planned view and shows as unavailable. */
   href?: string;
+  /** The permission it takes to open the item. */
+  needs?: Permission;
+  /** Why the view needs attention. It shows as a dot beside the label. */
+  attention?: string;
 }
 
 export interface NavGroup {

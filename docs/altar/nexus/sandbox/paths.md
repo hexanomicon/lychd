@@ -52,7 +52,7 @@ Beyond the row statuses, the whole view can be in one of these states:
 | State | What Paths shows |
 | --- | --- |
 | Codex writable | The Settings row shows **Read and write**, with a warning that links to the Overview. |
-| Reactor unreachable | Reactor reports changes, so Paths keeps the last known state, shows **Reactor Unreachable** in the header, and cannot confirm that a change took effect. |
+| Reactor unreachable | Reactor reports changes, so Paths keeps the last known state, shows **Reactor Unreachable** in the sidebar, and cannot confirm that a change took effect. |
 
 The **Kept by LychD** group lists:
 
@@ -79,7 +79,7 @@ Selecting a row opens the Inspector in the right panel. Selecting a row only sho
 
 A path with a staged change also shows the active and the draft access, who staged the change and when. Its actions are **Discard this change** and **Review draft** until the draft is applied or the change is discarded.
 
-A LychD path shows the same information without actions, plus one sentence on why LychD keeps it fixed.
+A LychD path shows the same information without actions, plus one sentence on why LychD keeps it fixed. A user without **Edit sandbox** sees no actions on any path. [Where Nexus checks permissions](../access/sigils.md#where-nexus-checks-them)
 
 The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Terminal, Files, and Browser.
 
