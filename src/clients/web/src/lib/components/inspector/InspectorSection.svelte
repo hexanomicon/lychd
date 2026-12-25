@@ -2,12 +2,19 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, children }: { title: string; children: Snippet } = $props();
+  interface Props {
+    title: string;
+    /** Scroll a long list. Dragging its edge makes it taller. */
+    scrolls?: boolean;
+    children: Snippet;
+  }
+
+  let { title, scrolls = false, children }: Props = $props();
 </script>
 
 <section>
   <h4 class="caption">{title}</h4>
-  {@render children()}
+  <div class={{ scrolls }}>{@render children()}</div>
 </section>
 
 <style>
@@ -18,6 +25,18 @@
 
   h4 {
     margin-bottom: 6px;
+  }
+
+  .scrolls {
+    max-height: 45vh;
+    overflow-y: auto;
+    padding-bottom: 12px;
+    resize: vertical;
+  }
+
+  /* Dragging the edge sets a height on the element, which then replaces the limit above. */
+  .scrolls:global([style*="height"]) {
+    max-height: none;
   }
 
   section :global([role="note"]) {

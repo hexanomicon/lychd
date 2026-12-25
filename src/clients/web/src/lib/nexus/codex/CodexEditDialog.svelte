@@ -18,16 +18,28 @@
     ready?: boolean;
     /** Whether the change takes something away. */
     removes?: boolean;
+    /** Whether the change takes effect as it is saved: later, now, or only the part that takes something away. */
+    effect?: "later" | "now" | "both";
+    /** The text of the button. It names a change that is more than a saved edit. */
+    action?: string;
     onclose: () => void;
     children: Snippet;
   }
 
-  let { title, edit, ready = true, removes = false, onclose, children }: Props = $props();
+  let { title, edit, ready = true, removes = false, effect = "later", action, onclose, children }: Props = $props();
 
   const codex = getCodex();
   const formId = $props.id();
-  const locked = $derived(codex.status.data?.mode !== "writable");
-  const action = $derived(locked ? `Stage ${removes ? "removal" : "change"}` : "Save");
+  const locked = $derived(!codex.writable);
+  const label = $derived(
+    action ?? (locked && effect === "later" ? `Stage ${removes ? "removal" : "change"}` : "Save"),
+  );
+  const note = $derived.by(() => {
+    if (effect === "now") return "This takes effect now.";
+    if (effect === "both") return `Removals take effect now. Additions wait for ${locked ? "the host" : "a restart"}.`;
+    if (locked) return "The Codex is locked, so this change is staged.";
+    return `The Codex is writable, so this change is saved.${codex.waitsUntil ? " It waits for a restart." : ""}`;
+  });
   let dialog: Dialog;
 
   export function close(): void {
@@ -44,7 +56,7 @@
 </script>
 
 <Dialog bind:this={dialog} {title} {onclose}>
-  <form id={formId} onsubmit={submit}>
+  <form id={formId} novalidate onsubmit={submit}>
     {@render children()}
     {#if edit.error}
       <Notice tone="red"><p>{edit.error} Your change is still here, so you can try again.</p></Notice>
@@ -53,12 +65,12 @@
 
   {#snippet footer()}
     <p class={locked ? "locked" : "writable"}>
-      <Icon name={locked ? "clock" : "warning"} />
-      {locked ? "The Codex is locked, so this change is staged." : "The Codex is writable, so this change is saved."}
+      <Icon name={effect !== "later" ? "info" : locked ? "clock" : "warning"} />
+      {note}
     </p>
     <Button onclick={close}>Cancel</Button>
     <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready}>
-      {edit.saving ? "Saving…" : action}
+      {edit.saving ? "Saving…" : label}
     </Button>
   {/snippet}
 </Dialog>

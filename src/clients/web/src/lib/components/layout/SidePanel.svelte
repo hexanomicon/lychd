@@ -11,6 +11,17 @@
   function focusWhenShown(back: HTMLElement): void {
     if (back.offsetParent) back.querySelector("button")?.focus();
   }
+
+  /** A button can disappear with its own action. The focus then moves to the panel, not to the top of the page. */
+  function keepFocus(content: HTMLElement): () => void {
+    let focused: Element | null = null;
+    content.addEventListener("focusin", () => (focused = document.activeElement));
+    const observer = new MutationObserver(() => {
+      if (focused?.isConnected === false && document.activeElement === document.body) content.focus();
+    });
+    observer.observe(content, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }
 </script>
 
 <aside aria-label="Side panel">
@@ -22,7 +33,7 @@
     <IconButton icon="folder" label="Files is not built yet" disabled />
     <IconButton icon="browser" label="Browser is not built yet" disabled />
   </header>
-  <div class="content">{@render inspector()}</div>
+  <div class="content" tabindex="-1" {@attach keepFocus}>{@render inspector()}</div>
 </aside>
 
 <style>
@@ -61,6 +72,7 @@
     flex: 1;
     overflow-y: auto;
     padding: 24px 16px;
+    outline-offset: -2px;
   }
 
   .back {

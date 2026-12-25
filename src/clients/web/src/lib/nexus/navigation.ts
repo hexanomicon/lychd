@@ -6,7 +6,7 @@ export const nexusNavigation: NavGroup[] = [
   {
     heading: "Sandbox",
     items: [
-      { label: "Paths", icon: "folderManaged", href: "/nexus/paths" },
+      { label: "Paths", icon: "folderManaged", href: "/nexus/paths", needs: "view-nexus" },
       { label: "Execution", icon: "execution" },
     ],
   },
@@ -20,8 +20,8 @@ export const nexusNavigation: NavGroup[] = [
   {
     heading: "Access",
     items: [
-      { label: "Users", icon: "user" },
-      { label: "Sigils", icon: "sigil" },
+      { label: "Users", icon: "user", href: "/nexus/users", needs: "manage-access" },
+      { label: "Sigils", icon: "sigil", href: "/nexus/sigils", needs: "view-nexus" },
     ],
   },
 ];

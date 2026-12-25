@@ -5,11 +5,13 @@
   interface Props extends HTMLInputAttributes {
     label: string;
     hint?: string;
+    /** Show the value as code, such as a path. */
+    code?: boolean;
     /** Mark the value as refused. Explain why beside the field. */
     invalid?: boolean;
   }
 
-  let { label, hint, invalid = false, value = $bindable(), ...rest }: Props = $props();
+  let { label, hint, code = false, invalid = false, value = $bindable(), ...rest }: Props = $props();
   const id = $props.id();
 </script>
 
@@ -17,6 +19,7 @@
   <label for={id} class="caption">{label}</label>
   <input
     {id}
+    class={{ code }}
     type="text"
     autocomplete="off"
     spellcheck="false"
@@ -40,6 +43,9 @@
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
     background: var(--surface-input);
+  }
+
+  .code {
     font-family: var(--font-mono);
   }
 
