@@ -105,12 +105,7 @@ def read_codex(config_dir: Path) -> tuple[Codex, list[str]]:
             a directory that cannot be listed, a misplaced rune, or a host port or Animator name used twice among the valid files.
     """
     problems: list[str] = []
-    settings_path = config_dir / PATH_LYCHD_TOML
-    settings: SettingsDocument | None = SettingsDocument()
-    if not _is_absent(settings_path):
-        source = PATH_LYCHD_TOML.as_posix()
-        data = _parse(settings_path, source, problems)
-        settings = None if data is None else _validate(data, SettingsDocument, source, problems)
+    settings = read_document(config_dir / PATH_LYCHD_TOML, SettingsDocument, PATH_LYCHD_TOML.as_posix(), problems)
 
     runes = _read_runes(config_dir / PATH_RUNES_DIR, problems)
     try:
@@ -119,6 +114,24 @@ def read_codex(config_dir: Path) -> tuple[Codex, list[str]]:
         problems.extend(str(error).splitlines())
     problems.extend(_port_conflicts(settings, runes))
     return Codex(settings or SettingsDocument(), runes), problems
+
+
+def read_document[T: BaseModel](path: Path, schema: type[T], source: str, problems: list[str]) -> T | None:
+    """Read one TOML file whose settings all have defaults.
+
+    Args:
+        path (Path): File to read, which may not exist.
+        schema (type[T]): Model that the document must validate as.
+        source (str): Name used in messages, such as the path relative to the Codex.
+        problems (list[str]): Receives one message per problem found.
+
+    Returns:
+        T | None: The validated model, with defaults when the file is absent, or None if it has a problem.
+    """
+    if _is_absent(path):
+        return schema()
+    data = _parse(path, source, problems)
+    return None if data is None else _validate(data, schema, source, problems)
 
 
 def _read_runes(runes_dir: Path, problems: list[str]) -> dict[str, RuneConfig]:
@@ -239,7 +252,7 @@ def _parse(path: Path, source: str, problems: list[str]) -> dict[str, object] | 
 
     Args:
         path (Path): File to read.
-        source (str): Name used in messages, relative to the Codex.
+        source (str): Name used in messages, such as the path relative to the Codex.
         problems (list[str]): Receives a message if the file cannot be read or parsed.
 
     Returns:
@@ -262,7 +275,7 @@ def _validate[T: BaseModel](data: dict[str, object], schema: type[T], source: st
     Args:
         data (dict[str, object]): Values of the whole document, including inherited ones.
         schema (type[T]): Model that the document must validate as.
-        source (str): Name used in messages, relative to the Codex.
+        source (str): Name used in messages, such as the path relative to the Codex.
         problems (list[str]): Receives one message per invalid setting.
 
     Returns:
