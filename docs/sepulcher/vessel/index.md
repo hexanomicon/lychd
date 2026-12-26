@@ -20,7 +20,7 @@ Operators and contributors start only Vessel. The sequence depends on the state 
 
 | Case | What runs |
 | --- | --- |
-| Fresh cluster | A one-time provisioning job creates the database and the three roles, using the bootstrap credentials. A one-shot migration from the Vessel image then applies the initial migrations as the table owner. Vessel starts last. |
+| Fresh cluster | A one-time provisioning job creates the database, the three roles and the `pgvector` extension, using the bootstrap credentials. A one-shot migration from the Vessel image then applies the initial migrations as the table owner. Vessel starts last. |
 | Ordinary start | [Reactor](../reactor.md#starting-vessel) waits until managed PostgreSQL accepts connections and requests one Vessel start. Vessel runs once with the runtime credentials. No provisioning and no migration run. |
 | Upgrade or restore | Only the approved one-shot migration job receives the owner credentials. A schema mismatch at a normal start never starts it. |
 
@@ -60,8 +60,8 @@ Vessel runs from a locally built image, and the same image runs the migration jo
 ## Open questions
 
 - How does the sandbox fit? Vessel is containers only. The plan is nono with Landlock plus a separate proxy container, and no internet for Vessel or any other container unless the config allows it. The rest is not decided, so this page leaves it out.
-- Vessel and the migration job receive their role name and secret file name through `SERVER__DATABASE__USER` and `SERVER__DATABASE__PASSWORD_SECRET`. Credentials must not be overridable from the environment. Do these two names count?
-- The provisioning job creates no extension. Does it stay that way until a feature needs one, and who enables it then?
+- Vessel and the migration job receive their role name and secret file name through `SERVER__DATABASE__USER` and `SERVER__DATABASE__PASSWORD_SECRET`. Credentials must not be overridable from the environment. `lychd bind` already sets both in the units it generates, and Vessel reads them, so the maintainers' answer is still needed. Do these two names count?
+- The provisioning job creates `pgvector`, because only the administrator can create an extension and the table owner cannot. Does a later extension also belong to that job, and who adds it?
 - If PostgreSQL turns out to be corrupted, Reactor needs to roll it back so that Vessel can start and make changes. How does that work, and who triggers it? This belongs to [Reactor](../reactor.md).
 - If no `lychd.toml` is found in the mounted Codex directory, does Vessel refuse to start? The proposal is to refuse, since there is no longer a defaults-only start.
 - How long may a Core replacement wait for active jobs, and what happens at the deadline? The upgrade is deferred, the blocking job is reported and the old release keeps serving.
