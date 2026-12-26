@@ -16,6 +16,14 @@ class SecretFileError(Exception):
     """
 
 
+class MissingSecretError(SecretFileError):
+    """No file has the secret's name.
+
+    A caller that can do without the secret catches this. A file that exists but cannot be used still raises
+    the plain SecretFileError.
+    """
+
+
 def read_secret_file(name: str, directory: Path = SECRETS_DIR) -> str:
     """Read one credential from a mounted secret file.
 
@@ -27,8 +35,9 @@ def read_secret_file(name: str, directory: Path = SECRETS_DIR) -> str:
         str: The file's content without its final line break.
 
     Raises:
-        SecretFileError: The name is not a plain file name, or the file is missing, not a regular file,
-            too large, empty, not UTF-8 or unreadable.
+        MissingSecretError: Nothing has the secret's name.
+        SecretFileError: The name is not a plain file name, or the file is not a regular file, too large,
+            empty, not UTF-8 or unreadable.
     """
     if not name or name in {".", ".."} or "/" in name or "\\" in name or "\0" in name:
         msg = f"Secret name {name!r} must be a plain file name."
@@ -36,8 +45,11 @@ def read_secret_file(name: str, directory: Path = SECRETS_DIR) -> str:
 
     path = directory / name
     try:
+        if not path.exists():
+            msg = f"Secret file {path} is missing."
+            raise MissingSecretError(msg)
         if not path.is_file():
-            msg = f"Secret file {path} is missing or is not a regular file."
+            msg = f"Secret file {path} is not a regular file."
             raise SecretFileError(msg)
         raw = path.read_bytes()
     except OSError as error:

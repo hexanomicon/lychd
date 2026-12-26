@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from lychd.config.secret_files import MAX_SECRET_BYTES, SecretFileError, read_secret_file
+from lychd.config.secret_files import MAX_SECRET_BYTES, MissingSecretError, SecretFileError, read_secret_file
 
 
 @pytest.mark.unit
@@ -26,10 +26,22 @@ def test_keeps_inner_and_extra_whitespace(tmp_path: Path) -> None:
 @pytest.mark.unit
 def test_missing_file_names_the_path_and_not_a_value(tmp_path: Path) -> None:
     """Explain which file is missing so the operator can create the secret."""
-    with pytest.raises(SecretFileError, match="missing") as error:
+    with pytest.raises(MissingSecretError, match="missing") as error:
         read_secret_file("lychd_app_secret_key", tmp_path)
 
     assert str(tmp_path / "lychd_app_secret_key") in str(error.value)
+
+
+@pytest.mark.unit
+def test_a_missing_file_is_told_apart_from_an_unusable_one(tmp_path: Path) -> None:
+    """Raise the missing error only when nothing has the name, so that a caller can do without it."""
+    (tmp_path / "empty").write_bytes(b"")
+    (tmp_path / "folder").mkdir()
+
+    for name in ("empty", "folder"):
+        with pytest.raises(SecretFileError) as error:
+            read_secret_file(name, tmp_path)
+        assert not isinstance(error.value, MissingSecretError)
 
 
 @pytest.mark.unit
