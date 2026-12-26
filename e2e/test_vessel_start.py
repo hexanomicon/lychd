@@ -24,7 +24,7 @@ before it left behind. Run the whole file. Selecting one test on its own is not 
 4. `test_vessel_becomes_ready_without_the_owner_credential` starts Vessel as `lychd_runtime`. Its password and
    the application key reach the container as files under `/run/secrets`, and no environment variable holds a
    credential. The test waits for `GET /health/ready` to answer 200, and checks that the owner's password is
-   absent and that HTTP and the Ghoul run as two processes.
+   absent, that the key file has switched CSRF protection on, and that HTTP and the Ghoul run as two processes.
 5. `test_ghoul_runs_a_job_that_the_runtime_role_enqueued` queues the worker probe from inside that container,
    which connects as `lychd_runtime`, and waits for the Ghoul to complete it. This shows that the grants are
    enough for real work, and replaces the old host-side worker test.
@@ -319,6 +319,21 @@ def get(container: DockerContainer, path: str) -> tuple[int, dict[str, Any]]:
         return error.code, json.loads(error.read())
 
 
+def cookies_set_by(container: DockerContainer, path: str) -> str:
+    """Return the Set-Cookie headers that a GET request to a path receives.
+
+    Args:
+        container (DockerContainer): Running Vessel.
+        path (str): URL path, such as `/health`.
+
+    Returns:
+        str: The headers joined by a line break. Empty when the response sets no cookie.
+    """
+    url = f"http://{container.get_container_host_ip()}:{container.get_exposed_port(PORT)}{path}"
+    with urllib.request.urlopen(url, timeout=10) as response:
+        return "\n".join(response.headers.get_all("Set-Cookie") or [])
+
+
 def logs(container: DockerContainer) -> str:
     """Read a container's output with stdout and stderr in the order they were written.
 
@@ -402,6 +417,8 @@ def test_vessel_becomes_ready_without_the_owner_credential(vessel: DockerContain
     environment = vessel.exec(["env"]).output.decode()
     assert RUNTIME_PASSWORD not in environment
     assert APP_KEY not in environment
+    # The application key file switches CSRF protection on, which starts by handing out its cookie.
+    assert "csrftoken=" in cookies_set_by(vessel, "/health")
     processes = vessel.exec(
         [
             "python",
