@@ -162,6 +162,8 @@ def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPat
     (runes / "portals").mkdir()
     (runes / "soulstones" / "a.toml").write_text('name = "boxed"\nimage = "x@sha256:1"\n')
     (runes / "portals" / "c.toml").write_text('name = "remote"\nprovider_name = "openai"\n')
+    layout.policy_file.parent.mkdir(parents=True)
+    layout.policy_file.write_text('images = ["x"]\n')
 
     result = CliRunner().invoke(commands.cli, ["bind"])
 
@@ -197,6 +199,24 @@ def test_dry_run_applies_nothing(registrar: FakeRegistrar, command: str) -> None
 
     assert result.exit_code == 0, result.output
     assert "Dry run: nothing was changed." in result.stdout
+    assert registrar.applied == []
+
+
+@pytest.mark.unit
+def test_bind_changes_nothing_without_approval(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+    """Name the setting, the value and the file to edit, and register nothing.
+
+    Args:
+        layout (paths.SystemPaths): The isolated layout.
+        registrar (FakeRegistrar): Records the applied sets.
+    """
+    layout.config.mkdir(parents=True, exist_ok=True)
+    layout.config_file.write_text("[server]\nport = 7200\n", encoding="utf-8")
+
+    result = CliRunner().invoke(commands.cli, ["bind"])
+
+    assert result.exit_code == 1
+    assert f"server.port: 7200 is not approved. To allow it, add it to ports in {layout.policy_file}." in result.stderr
     assert registrar.applied == []
 
 
