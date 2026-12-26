@@ -960,6 +960,7 @@ server = [
     { name = "pydantic-settings" },
     { name = "rich" },
     { name = "sqlalchemy" },
+    { name = "tomlkit" },
 ]
 
 [package.dev-dependencies]
@@ -1015,6 +1016,7 @@ requires-dist = [
     { name = "rich", marker = "extra == 'server'", specifier = ">=13.9.0" },
     { name = "sqlalchemy", marker = "extra == 'server'", specifier = ">=2.1.8" },
     { name = "structlog", specifier = ">=24.4.0" },
+    { name = "tomlkit", marker = "extra == 'server'", specifier = ">=0.15.3" },
 ]
 provides-extras = ["server"]
 

@@ -22,6 +22,7 @@ class Unique:
 
 
 HOST_PORT = Unique("host-tcp-port")
+ANIMATOR_NAME = Unique("animator-name")
 
 
 def validate_unique_fields(documents: Mapping[str, BaseModel]) -> None:

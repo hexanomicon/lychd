@@ -1,9 +1,9 @@
 """Load LychD settings and validate changes before replacing the user's TOML file."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Self, override
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -20,16 +20,43 @@ from lychd.system.constants import PATH_LYCHD_TOML
 from lychd.system.paths import get_config_path
 
 
-def _models_mount(values: dict[str, object]) -> list[str]:
-    """Build the default read-only models mount.
+def _require_absolute(path: Path) -> Path:
+    """Reject a path that Podman would take for a named volume, or that depends on the current directory.
 
     Args:
-        values (dict[str, object]): Validated settings containing the `models_dir` entry.
+        path (Path): Host directory from lychd.toml. A leading ~ counts as relative, because Vessel
+            reads the same file in its container, where the home directory can differ.
 
     Returns:
-        list[str]: One read-only mount mapping the local directory to `/models`.
+        Path: The unchanged path.
+
+    Raises:
+        ValueError: The path is relative.
     """
-    return [f"{values['models_dir']}:/models:ro"]
+    # Windows calls /srv/models relative because it has no drive, but Podman's Linux machine accepts it.
+    if not path.is_absolute() and not PurePosixPath(path.as_posix()).is_absolute():
+        message = f"{str(path)!r} must be an absolute path, such as /srv/models"
+        raise ValueError(message)
+    return path
+
+
+def _allow_home(path: Path) -> Path:
+    """Accept a path under ~ as well as an absolute one.
+
+    Args:
+        path (Path): Host directory that only bind reads, so ~ always means the operator's home.
+
+    Returns:
+        Path: The unchanged path. The deployment writer translates ~ for its service manager.
+
+    Raises:
+        ValueError: The path is relative and does not start with ~/.
+    """
+    return path if path.as_posix().startswith("~/") else _require_absolute(path)
+
+
+type HostDirectory = Annotated[Path, AfterValidator(_require_absolute)]
+"""Absolute host directory that containers may mount."""
 
 
 class LychdSettings(BaseModel):
@@ -37,16 +64,20 @@ class LychdSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    models_dir: Path = Field(default_factory=lambda: Path.home() / "models")
-    default_soulstone_mounts: list[str] = Field(
-        default_factory=_models_mount,
-        description="Mount specifications for Soulstones. Defaults to mounting models_dir read-only at /models.",
+    models_dir: Annotated[Path, AfterValidator(_allow_home)] = Field(
+        default=Path("~/models"),
+        description=(
+            "Host directory containing local model files, as an absolute path or under ~/. "
+            "Soulstones mount it read-only at /models by default."
+        ),
     )
-    library_sources: list[Path] = Field(
-        default_factory=list, description="Host directories designated for read-only access."
+    library_sources: list[HostDirectory] = Field(
+        default_factory=list,
+        description="Host directories designated for read-only access, as absolute paths without ~.",
     )
-    work_sources: list[Path] = Field(
-        default_factory=list, description="Host directories designated for read-write access."
+    work_sources: list[HostDirectory] = Field(
+        default_factory=list,
+        description="Host directories designated for read-write access, as absolute paths without ~.",
     )
     alliances: list[list[str]] = Field(
         default_factory=list,
@@ -59,14 +90,18 @@ class ViteSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    dev_mode: bool = False
+    dev_mode: bool = Field(default=False, description="Serve the frontend through the Vite development server.")
     use_server_lifespan: bool = Field(
         default=True,
         description="Whether application startup and shutdown also manage the Vite development server.",
     )
-    host: str = Field(default=DEFAULT_SERVER_HOST, min_length=1)
-    port: Annotated[int, HOST_PORT] = Field(default=5173, ge=1, le=65535)
-    hot_reload: bool = True
+    host: str = Field(
+        default=DEFAULT_SERVER_HOST, min_length=1, description="Address the Vite development server listens on."
+    )
+    port: Annotated[int, HOST_PORT] = Field(
+        default=5173, ge=1, le=65535, description="TCP port of the Vite development server."
+    )
+    hot_reload: bool = Field(default=True, description="Replace changed frontend modules without a full page reload.")
     asset_url: str = Field(
         default="/static/",
         min_length=1,
@@ -83,10 +118,10 @@ class ViteSettings(BaseModel):
         return self.asset_url.startswith("/") and not self.asset_url.startswith("//")
 
 
-class _SettingsValues(BaseModel):
-    """Validate the root TOML tables without consulting the filesystem or environment."""
+class SettingsDocument(BaseModel):
+    """Validate the root TOML tables of lychd.toml without consulting the filesystem or environment."""
 
-    model_config = ConfigDict(hide_input_in_errors=True)
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     server: ServerSettings = Field(default_factory=ServerSettings)
     lychd: LychdSettings = Field(default_factory=LychdSettings)
@@ -107,7 +142,7 @@ class _SettingsValues(BaseModel):
         return self
 
 
-class Settings(_SettingsValues, BaseSettings):
+class Settings(SettingsDocument, BaseSettings):
     """Load defaults, lychd.toml and nested environment overrides such as SERVER__PORT."""
 
     model_config = SettingsConfigDict(env_nested_delimiter="__", extra="ignore", hide_input_in_errors=True)
@@ -143,7 +178,7 @@ class Settings(_SettingsValues, BaseSettings):
         )
         # A process-local override must not hide a conflict in the shared file.
         if toml_source.toml_data:
-            _SettingsValues.model_validate(toml_source.toml_data)
+            SettingsDocument.model_validate(toml_source.toml_data)
         return (
             init_settings,
             env_settings,

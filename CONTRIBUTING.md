@@ -13,7 +13,7 @@ For backend work, start the application with Litestar.
 uv run --locked --extra server litestar --app lychd.app:create_app run --host 127.0.0.1 --port 7134
 ```
 
-Set the listener host, port, HTTP worker count, and reload on the Litestar command line. Use `uv run --locked lychd config-path` to locate `lychd.toml`. Set `[server.database].url` or `SERVER__DATABASE__URL` to enable PostgreSQL.
+Set the listener host, port, HTTP worker count, and reload on the Litestar command line. The [layout](docs/covenants/13-layout.md#user-directories) lists where `lychd.toml` lives on each OS. Set `[server.database].url` or `SERVER__DATABASE__URL` to enable PostgreSQL.
 The HTTP and Vite listeners reserve their configured ports even while stopped. Database connections and remote providers can target the same port number.
 Standalone CLI commands print their results to stdout. Diagnostic logs go to stderr as readable text on a terminal and as JSON when redirected.
 Server logs use JSON outside a terminal by default. Use `[server.logging].json_format` to choose the server log format explicitly.
