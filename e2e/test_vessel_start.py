@@ -179,7 +179,9 @@ def runtime_environment(database_name: str) -> dict[str, str]:
         dict[str, str]: Environment for the container. The password moves to a mounted file later.
     """
     return {
-        "SERVER__HOST": "0.0.0.0",  # noqa: S104 - A container listens on every address, and the port is published separately.
+        # lychd bind sets these two in Vessel's unit. Litestar reads them, and the supervisor does too.
+        "LITESTAR_HOST": "0.0.0.0",  # noqa: S104 - A container listens on every address, and the port is published separately.
+        "LITESTAR_PORT": str(PORT),
         "SERVER__DATABASE__PROFILE": "postgres",
         "SERVER__DATABASE__HOST": DATABASE_ALIAS,
         "SERVER__DATABASE__USER": "lychd_runtime",

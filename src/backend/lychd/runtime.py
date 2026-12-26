@@ -9,6 +9,7 @@ credential. It records the Ghoul's state in a file that ``GET /health/ready`` re
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import socket
 import subprocess
@@ -17,17 +18,20 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Protocol
+from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
 from lychd.server.ghoul_state import GhoulPhase, GhoulState, write_state
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from lychd.config.server import ServerSettings
 
 APP_FACTORY: Final = "lychd.app:create_app"
 LOGGER: Final = logging.getLogger("lychd.runtime")
+HOST_VARIABLE: Final = "LITESTAR_HOST"
+PORT_VARIABLE: Final = "LITESTAR_PORT"
+MAX_PORT: Final = 65535
 WILDCARD_HOSTS: Final = frozenset({"0.0.0.0", "::", ""})  # noqa: S104 - Compared with, never bound.
 
 
@@ -273,17 +277,56 @@ class Supervisor:
             process.wait()
 
 
-def build_commands(settings: ServerSettings) -> tuple[list[str], list[str]]:
-    """Build the commands for HTTP and for the Ghoul from the server settings.
+class Listener(NamedTuple):
+    """The address that Vessel's HTTP process listens on."""
+
+    host: str
+    port: int
+
+
+def resolve_listener(settings: ServerSettings, environ: Mapping[str, str] | None = None) -> Listener:
+    """Choose the listener from the environment first and from the server settings second.
+
+    lychd bind sets LITESTAR_HOST and LITESTAR_PORT in Vessel's container, because Litestar's run command
+    reads them and the container must listen on every interface. A Vessel started some other way falls back
+    to [server] host and port. The same answer is used to start HTTP and to check that it is up.
 
     Args:
-        settings (ServerSettings): Listener host and port.
+        settings (ServerSettings): Fallback host and port.
+        environ (Mapping[str, str] | None): Environment to read. None means the process environment.
+
+    Returns:
+        Listener: Host and port for HTTP.
+
+    Raises:
+        ValueError: LITESTAR_PORT is not a port number.
+    """
+    environ = os.environ if environ is None else environ
+    host = environ.get(HOST_VARIABLE) or settings.host
+    raw_port = environ.get(PORT_VARIABLE)
+    if not raw_port:
+        return Listener(host, settings.port)
+    try:
+        port = int(raw_port)
+    except ValueError:
+        port = 0
+    if not 1 <= port <= MAX_PORT:
+        message = f"{PORT_VARIABLE} must be a port number from 1 to {MAX_PORT}, not {raw_port!r}."
+        raise ValueError(message)
+    return Listener(host, port)
+
+
+def build_commands(listener: Listener) -> tuple[list[str], list[str]]:
+    """Build the commands for HTTP and for the Ghoul.
+
+    Args:
+        listener (Listener): Host and port for HTTP.
 
     Returns:
         tuple[list[str], list[str]]: The HTTP command and the Ghoul command.
     """
     base = [sys.executable, "-m", "litestar", "--app", APP_FACTORY]
-    http = [*base, "run", "--host", settings.host, "--port", str(settings.port)]
+    http = [*base, "run", "--host", listener.host, "--port", str(listener.port)]
     return http, [*base, "queues", "run"]
 
 
@@ -330,8 +373,12 @@ def main() -> int:
     from lychd.config.settings import get_settings
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    settings = get_settings().server
-    http, ghoul = build_commands(settings)
+    try:
+        listener = resolve_listener(get_settings().server)
+    except ValueError as error:
+        LOGGER.error("%s", error)  # noqa: TRY400 - The message is complete and has no secret.
+        return 1
+    http, ghoul = build_commands(listener)
     stop = threading.Event()
 
     def request_stop(_signal_number: int, _frame: object) -> None:
@@ -342,7 +389,7 @@ def main() -> int:
     supervisor = Supervisor(
         SupervisorConfig(http_command=http, ghoul_command=ghoul),
         launch=_spawn,
-        listener_ready=listener_check(settings.host, settings.port),
+        listener_ready=listener_check(listener.host, listener.port),
         stop_requested=stop.is_set,
     )
     return supervisor.run()

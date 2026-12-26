@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from lychd.config.server import ServerSettings
-from lychd.runtime import Supervisor, SupervisorConfig, build_commands, listener_check
+from lychd.runtime import Listener, Supervisor, SupervisorConfig, build_commands, listener_check, resolve_listener
 from lychd.server.ghoul_state import GhoulPhase, GhoulState
 
 if TYPE_CHECKING:
@@ -336,12 +336,47 @@ def test_write_failure_does_not_stop_the_supervisor() -> None:
 
 
 @pytest.mark.unit
-def test_commands_use_the_litestar_app_factory_and_the_configured_listener() -> None:
-    """Start HTTP on the configured host and port, and the Ghoul with Litestar's queue command."""
-    http, ghoul = build_commands(ServerSettings(host="0.0.0.0", port=7200))  # noqa: S104 - A container listens on all addresses.
+def test_commands_use_the_litestar_app_factory_and_the_given_listener() -> None:
+    """Start HTTP on the given host and port, and the Ghoul with Litestar's queue command."""
+    http, ghoul = build_commands(Listener("0.0.0.0", 7200))  # noqa: S104 - A container listens on all addresses.
 
     assert http[1:] == ["-m", "litestar", "--app", "lychd.app:create_app", "run", "--host", "0.0.0.0", "--port", "7200"]  # noqa: S104
     assert ghoul[1:] == ["-m", "litestar", "--app", "lychd.app:create_app", "queues", "run"]
+
+
+@pytest.mark.unit
+def test_listener_comes_from_the_environment_that_bind_sets() -> None:
+    """Take the host and port from LITESTAR_HOST and LITESTAR_PORT, ahead of [server]."""
+    environ = {"LITESTAR_HOST": "0.0.0.0", "LITESTAR_PORT": "7134"}  # noqa: S104 - A container listens on all addresses.
+
+    assert resolve_listener(ServerSettings(host="127.0.0.1", port=9000), environ) == ("0.0.0.0", 7134)  # noqa: S104
+
+
+@pytest.mark.unit
+def test_listener_falls_back_to_the_server_settings() -> None:
+    """Use [server] host and port for whatever the environment leaves out."""
+    settings = ServerSettings(host="127.0.0.2", port=9000)
+
+    assert resolve_listener(settings, {}) == ("127.0.0.2", 9000)
+    assert resolve_listener(settings, {"LITESTAR_HOST": "", "LITESTAR_PORT": ""}) == ("127.0.0.2", 9000)
+    assert resolve_listener(settings, {"LITESTAR_PORT": "8100"}) == ("127.0.0.2", 8100)
+
+
+@pytest.mark.unit
+def test_listener_reads_the_process_environment_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Look at os.environ when no mapping is given."""
+    monkeypatch.setenv("LITESTAR_PORT", "8200")
+    monkeypatch.delenv("LITESTAR_HOST", raising=False)
+
+    assert resolve_listener(ServerSettings(host="127.0.0.2")) == ("127.0.0.2", 8200)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("value", ["http", "0", "65536", "-1", "80.5"])
+def test_listener_refuses_a_port_that_is_not_a_port(value: str) -> None:
+    """Name the variable and the bad value instead of passing it on to Litestar."""
+    with pytest.raises(ValueError, match="LITESTAR_PORT"):
+        resolve_listener(ServerSettings(), {"LITESTAR_PORT": value})
 
 
 @pytest.mark.unit
