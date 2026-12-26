@@ -21,16 +21,20 @@ before it left behind. Run the whole file. Selecting one test on its own is not 
 3. `test_prepare_grants_the_runtime_role_exactly_what_it_needs` reads the grants back from PostgreSQL. It then
    logs in as `lychd_runtime` and tries to write the version table and to create, alter and drop tables, and it
    expects every attempt to be refused.
-4. `test_vessel_becomes_ready_without_the_owner_credential` starts Vessel as `lychd_runtime`, waits for
-   `GET /health/ready` to answer 200, and checks that Vessel has no owner secret and runs HTTP and the Ghoul
-   as two processes.
-5. `test_killed_ghoul_is_restarted_while_http_keeps_serving` kills the Ghoul with SIGKILL, expects readiness to
+4. `test_vessel_becomes_ready_without_the_owner_credential` starts Vessel as `lychd_runtime`. Its password and
+   the application key reach the container as files under `/run/secrets`, and no environment variable holds a
+   credential. The test waits for `GET /health/ready` to answer 200, and checks that the owner's password is
+   absent and that HTTP and the Ghoul run as two processes.
+5. `test_ghoul_runs_a_job_that_the_runtime_role_enqueued` queues the worker probe from inside that container,
+   which connects as `lychd_runtime`, and waits for the Ghoul to complete it. This shows that the grants are
+   enough for real work, and replaces the old host-side worker test.
+6. `test_killed_ghoul_is_restarted_while_http_keeps_serving` kills the Ghoul with SIGKILL, expects readiness to
    report it as not operational, and then expects the supervisor to restart it.
-6. `test_stopped_database_fails_readiness_but_not_liveness` stops PostgreSQL. `/health/ready` must answer 503
+7. `test_stopped_database_fails_readiness_but_not_liveness` stops PostgreSQL. `/health/ready` must answer 503
    and `/health` must still answer 200. It then starts PostgreSQL again and expects readiness to recover.
-7. `test_unmigrated_database_stops_vessel_with_a_clear_message` starts a second Vessel against the `fresh`
+8. `test_unmigrated_database_stops_vessel_with_a_clear_message` starts a second Vessel against the `fresh`
    database. It must exit with code 1 and print the next step, and the password must not appear in its log.
-8. `test_stop_signal_drains_the_ghoul_before_http` stops the first Vessel with SIGTERM. It must exit with code
+9. `test_stop_signal_drains_the_ghoul_before_http` stops the first Vessel with SIGTERM. It must exit with code
    0, and the log must show the supervisor's stop request before Granian's shutdown.
 
 Requirements
@@ -38,12 +42,6 @@ Requirements
 A Docker-compatible runtime that testcontainers can reach, and the image `localhost/lychd:latest`. With Podman,
 point `DOCKER_HOST` at the Podman socket and set `TESTCONTAINERS_RYUK_DISABLED=true`. Set `LYCHD_IMAGE` to test
 another image. The file is skipped, not failed, when the image does not exist. Run it with `make test-vessel`.
-
-Known gap
----------
-Vessel's runtime password still arrives as `SERVER__DATABASE__PASSWORD` until the strict credential change
-lands, so only the owner's password is read from a mounted file here. The `runtime_environment` helper is the
-one place to change then.
 """
 
 import json
@@ -53,6 +51,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
 from http import HTTPStatus
+from pathlib import Path
 from secrets import token_hex
 from typing import Any
 
@@ -66,7 +65,10 @@ PORT = 7134
 DATABASE_ALIAS = "db"
 OWNER_PASSWORD = token_hex(16)
 RUNTIME_PASSWORD = token_hex(16)
+APP_KEY = token_hex(16)
 OWNER_SECRET = "lychd_db_owner_password"  # noqa: S105 - The name of a secret file, not a password.
+RUNTIME_SECRET = "lychd_db_runtime_password"  # noqa: S105 - The name of a secret file, not a password.
+APP_KEY_SECRET = "lychd_app_secret_key"  # noqa: S105 - The name of a secret file, not a secret.
 QUEUE_TABLES = ("queue_task", "queue_task_event_history", "queue_maintenance", "queue_task_reservation")
 VERSION_TABLE = "lychd_db_version"
 OK = HTTPStatus.OK
@@ -169,14 +171,32 @@ def database(network: Network) -> Iterator[PostgresContainer]:
         yield running
 
 
+def secret_file(directory: Path, name: str, value: str) -> Path:
+    """Write one secret file the way Podman would mount it.
+
+    Args:
+        directory (Path): Folder for the file.
+        name (str): File name, which is also the secret's name.
+        value (str): Throwaway credential.
+
+    Returns:
+        Path: The file.
+    """
+    path = directory / name
+    path.write_text(value, encoding="utf-8")
+    # The image runs as a numeric user that the host user cannot be. These files hold throwaway values.
+    path.chmod(0o644)
+    return path
+
+
 def runtime_environment(database_name: str) -> dict[str, str]:
-    """Build the settings that Vessel receives as the runtime role.
+    """Build the settings that Vessel receives as the runtime role. No credential is among them.
 
     Args:
         database_name (str): Database that Vessel connects to.
 
     Returns:
-        dict[str, str]: Environment for the container. The password moves to a mounted file later.
+        dict[str, str]: Environment for the container. It names the role and the file that holds its password.
     """
     return {
         # lychd bind sets these two in Vessel's unit. Litestar reads them, and the supervisor does too.
@@ -186,25 +206,42 @@ def runtime_environment(database_name: str) -> dict[str, str]:
         "SERVER__DATABASE__HOST": DATABASE_ALIAS,
         "SERVER__DATABASE__USER": "lychd_runtime",
         "SERVER__DATABASE__DATABASE": database_name,
-        "SERVER__DATABASE__PASSWORD": RUNTIME_PASSWORD,
+        "SERVER__DATABASE__PASSWORD_SECRET": RUNTIME_SECRET,
     }
 
 
-def vessel_container(image: str, network: Network, database_name: str) -> DockerContainer:
+def vessel_container(image: str, network: Network, database_name: str, secrets: list[Path]) -> DockerContainer:
     """Create, without starting, a Vessel container that runs as the runtime role.
 
     Args:
         image (str): Image under test.
         network (Network): Network shared with PostgreSQL.
         database_name (str): Database that Vessel connects to.
+        secrets (list[Path]): Secret files to mount under `/run/secrets` by their own names.
 
     Returns:
-        DockerContainer: Container with the HTTP port published and no secret mounted.
+        DockerContainer: Container with the HTTP port published and the secret files mounted.
     """
     container = DockerContainer(image).with_network(network).with_exposed_ports(PORT)
     for key, value in runtime_environment(database_name).items():
         container = container.with_env(key, value)
+    for path in secrets:
+        container = container.with_volume_mapping(str(path), f"/run/secrets/{path.name}", "ro")
     return container
+
+
+@pytest.fixture(scope="module")
+def runtime_secrets(tmp_path_factory: pytest.TempPathFactory) -> list[Path]:
+    """Write the two secret files that Vessel's container receives.
+
+    Args:
+        tmp_path_factory (pytest.TempPathFactory): Makes the folder for the files.
+
+    Returns:
+        list[Path]: The runtime role's password file and the application key file.
+    """
+    directory = tmp_path_factory.mktemp("runtime-secrets")
+    return [secret_file(directory, RUNTIME_SECRET, RUNTIME_PASSWORD), secret_file(directory, APP_KEY_SECRET, APP_KEY)]
 
 
 @pytest.fixture(scope="module")
@@ -222,10 +259,7 @@ def prepared(
     Returns:
         str: Output of the job. The job must have exited with code 0.
     """
-    secret = tmp_path_factory.mktemp("secrets") / OWNER_SECRET
-    secret.write_text(OWNER_PASSWORD, encoding="utf-8")
-    # The image runs as a numeric user that the host user cannot be. This file holds a throwaway value.
-    secret.chmod(0o644)
+    secret = secret_file(tmp_path_factory.mktemp("secrets"), OWNER_SECRET, OWNER_PASSWORD)
     job = (
         DockerContainer(image)
         .with_network(network)
@@ -246,19 +280,20 @@ def prepared(
 
 
 @pytest.fixture(scope="module")
-def vessel(image: str, network: Network, prepared: str) -> Iterator[DockerContainer]:
+def vessel(image: str, network: Network, prepared: str, runtime_secrets: list[Path]) -> Iterator[DockerContainer]:
     """Start Vessel as the runtime role on the prepared database.
 
     Args:
         image (str): Image under test.
         network (Network): Network shared with PostgreSQL.
         prepared (str): Ensures the migration job ran first.
+        runtime_secrets (list[Path]): Secret files for the container.
 
     Yields:
         DockerContainer: Running Vessel, stopped by its own test at the end of the file.
     """
     assert "revision" in prepared
-    container = vessel_container(image, network, "lychd")
+    container = vessel_container(image, network, "lychd", runtime_secrets)
     container.start()
     try:
         yield container
@@ -362,7 +397,11 @@ def test_vessel_becomes_ready_without_the_owner_credential(vessel: DockerContain
     assert status == OK
     assert {check["name"]: check["ok"] for check in body["checks"]} == {"database": True, "schema": True, "ghoul": True}
 
-    assert vessel.exec(["ls", "/run/secrets"]).exit_code != 0
+    assert sorted(vessel.exec(["ls", "/run/secrets"]).output.decode().split()) == [APP_KEY_SECRET, RUNTIME_SECRET]
+    assert OWNER_SECRET not in vessel.exec(["ls", "/run/secrets"]).output.decode()
+    environment = vessel.exec(["env"]).output.decode()
+    assert RUNTIME_PASSWORD not in environment
+    assert APP_KEY not in environment
     processes = vessel.exec(
         [
             "python",
@@ -372,6 +411,28 @@ def test_vessel_becomes_ready_without_the_owner_credential(vessel: DockerContain
     ).output.decode()
     assert "litestar --app lychd.app:create_app run" in processes
     assert "litestar --app lychd.app:create_app queues run" in processes
+
+
+PROBE = ["python", "-m", "litestar", "--app", "lychd.app:create_app", "worker-probe"]
+
+
+def test_ghoul_runs_a_job_that_the_runtime_role_enqueued(vessel: DockerContainer) -> None:
+    """Queue the worker probe as `lychd_runtime` and wait for the Ghoul to complete it.
+
+    Args:
+        vessel (DockerContainer): Running Vessel.
+    """
+    wait_ready(vessel)
+    queued = vessel.exec(PROBE)
+    assert queued.exit_code == 0, queued.output.decode()
+    task_id = queued.output.decode().strip().splitlines()[-1]
+
+    def completed() -> bool:
+        record = json.loads(vessel.exec([*PROBE, task_id]).output.decode().strip().splitlines()[-1])
+        assert record["status"] in {"pending", "running", "completed"}, record
+        return record["status"] == "completed"
+
+    wait_until(completed, timeout=60, message="The Ghoul did not complete the probe job.")
 
 
 KILL_GHOUL = """
@@ -437,7 +498,7 @@ def test_stopped_database_fails_readiness_but_not_liveness(
 
 
 def test_unmigrated_database_stops_vessel_with_a_clear_message(
-    image: str, network: Network, database: PostgresContainer
+    image: str, network: Network, database: PostgresContainer, runtime_secrets: list[Path]
 ) -> None:
     """Refuse to serve on a database without a revision, name the next step, and leak no password.
 
@@ -445,9 +506,10 @@ def test_unmigrated_database_stops_vessel_with_a_clear_message(
         image (str): Image under test.
         network (Network): Network shared with PostgreSQL.
         database (PostgresContainer): Running database that holds the empty `fresh` database.
+        runtime_secrets (list[Path]): Secret files for the container.
     """
     assert database is not None
-    container = vessel_container(image, network, "fresh")
+    container = vessel_container(image, network, "fresh", runtime_secrets)
     with container as running:
         code = running.get_wrapped_container().wait(timeout=120)["StatusCode"]
         output = logs(running)
@@ -456,6 +518,7 @@ def test_unmigrated_database_stops_vessel_with_a_clear_message(
     assert "lychd db prepare" in output
     assert RUNTIME_PASSWORD not in output
     assert OWNER_PASSWORD not in output
+    assert APP_KEY not in output
 
 
 def test_stop_signal_drains_the_ghoul_before_http(vessel: DockerContainer) -> None:

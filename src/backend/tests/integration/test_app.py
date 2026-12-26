@@ -1,5 +1,6 @@
 """Verify ASGI startup, plugin registration, and HTTP liveness."""
 
+from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from unittest.mock import Mock
@@ -18,21 +19,24 @@ from pydantic import SecretStr
 from structlog.testing import capture_logs
 
 from lychd import app
-from lychd.config import settings
+from lychd.config import db, settings
 from lychd.config.server import ServerSettings
 from lychd.server.startup import verify_database_on_startup
 
 
 @pytest.fixture
-def server_settings(monkeypatch: pytest.MonkeyPatch) -> ServerSettings:
+def server_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ServerSettings:
     """Supply in-memory settings and preserve the test runner's logging configuration.
 
     Args:
         monkeypatch (pytest.MonkeyPatch): Isolates settings loading and process-wide logger setup.
+        tmp_path (Path): Holds a password file for tests that enable PostgreSQL, in place of /run/secrets.
 
     Returns:
         ServerSettings: Settings the app factory will read for this test.
     """
+    (tmp_path / "lychd_db_password").write_text("test password", encoding="utf-8")
+    monkeypatch.setattr(db, "build_database_config", partial(db.build_database_config, secrets_dir=tmp_path))
     configured = settings.Settings.model_construct()
     monkeypatch.setattr(settings, "get_settings", lambda: configured)
     monkeypatch.setattr("logging.config.dictConfig", Mock())

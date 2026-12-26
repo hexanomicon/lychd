@@ -20,7 +20,7 @@ def build_plugins(settings: ServerSettings) -> list[PluginProtocol]:
         list[PluginProtocol]: Fresh plugin instances in registration order.
 
     Raises:
-        ValueError: The configured database URL is invalid or uses an unsupported driver.
+        SecretFileError: PostgreSQL is enabled and its password file is missing or unusable.
     """
     from litestar.plugins.problem_details import ProblemDetailsPlugin
     from litestar.plugins.structlog import StructlogPlugin

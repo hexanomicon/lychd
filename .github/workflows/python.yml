@@ -33,9 +33,11 @@ jobs:
         if: runner.os != 'Linux'
         run: uv run --locked --no-dev --group test --extra server pytest
 
-      - name: Migrate a clean PostgreSQL database and run the external worker
+      - name: Build the Vessel image, migrate a clean PostgreSQL database and start Vessel
         if: runner.os == 'Linux'
-        run: make test-worker
+        run: |
+          docker build --tag localhost/lychd:latest --file Containerfile .
+          make test-vessel
 
       - name: Check code quality
         if: runner.os == 'Linux'

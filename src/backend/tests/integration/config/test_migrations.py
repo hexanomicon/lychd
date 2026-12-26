@@ -20,7 +20,8 @@ def test_postgres_upgrade_creates_queue_schema(
         capsys (pytest.CaptureFixture[str]): Captures the offline SQL written to stdout.
     """
     monkeypatch.chdir(tmp_path)
-    config = build_database_config(DatabaseSettings(profile="postgres"))
+    (tmp_path / "lychd_db_password").write_text("not used, offline SQL", encoding="utf-8")
+    config = build_database_config(DatabaseSettings(profile="postgres"), tmp_path)
     assert config is not None
 
     AlembicCommands(config).upgrade(sql=True)
@@ -48,7 +49,8 @@ def test_postgres_upgrade_opens_each_table_to_the_runtime_role_one_by_one(
         capsys (pytest.CaptureFixture[str]): Captures the offline SQL written to stdout.
     """
     monkeypatch.chdir(tmp_path)
-    config = build_database_config(DatabaseSettings(profile="postgres"))
+    (tmp_path / "lychd_db_password").write_text("not used, offline SQL", encoding="utf-8")
+    config = build_database_config(DatabaseSettings(profile="postgres"), tmp_path)
     assert config is not None
 
     AlembicCommands(config).upgrade(sql=True)

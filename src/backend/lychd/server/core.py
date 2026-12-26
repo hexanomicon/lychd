@@ -55,7 +55,7 @@ class AppInit:
             AppConfig: The same configuration object after initialization.
 
         Raises:
-            ValueError: The database URL is invalid or uses an unsupported driver.
+            SecretFileError: PostgreSQL is enabled and its password file is missing or unusable.
         """
         from litestar import get
         from litestar.openapi.config import OpenAPIConfig
@@ -63,7 +63,6 @@ class AppInit:
 
         from lychd.__about__ import __version__
         from lychd.config.components import build_cors_config, build_csrf_config
-        from lychd.config.db import build_database_config
         from lychd.config.execution import ExecutionSettings
         from lychd.config.settings import LychdSettings
         from lychd.domain.altar.nexus.files import build_nexus_file_route
@@ -85,7 +84,7 @@ class AppInit:
         )
 
         app_config.plugins.extend(build_plugins(settings))
-        database_enabled = build_database_config(settings.database) is not None
+        database_enabled = settings.database.uses_connection_fields
         if database_enabled:
             # An ordinary start never migrates, so a schema this release cannot use must stop it here.
             app_config.on_startup.append(verify_database_on_startup)

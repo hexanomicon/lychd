@@ -43,20 +43,6 @@ def test_owner_connection_uses_the_role_and_the_password_file(tmp_path: Path) ->
 
 
 @pytest.mark.unit
-def test_owner_connection_ignores_a_password_in_the_settings(tmp_path: Path) -> None:
-    """Never take the owner's password from settings, environment or a URL."""
-    (tmp_path / "lychd_db_owner_password").write_text("from-file", encoding="utf-8")
-    settings = _settings()
-    settings.password = "from-settings"  # noqa: S105 - A test value.
-    settings.url = "postgresql://other:from-url@elsewhere/other"
-
-    config = build_owner_config(settings, tmp_path)
-
-    url = make_url(config.connection_string or "")
-    assert (url.username, url.password, url.host) == ("lychd_owner", "from-file", "db")
-
-
-@pytest.mark.unit
 def test_owner_connection_points_at_the_shipped_migrations(tmp_path: Path) -> None:
     """Run the migrations that ship with this release, with the version table the schema check reads."""
     (tmp_path / "lychd_db_owner_password").write_text("x", encoding="utf-8")

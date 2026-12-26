@@ -131,8 +131,6 @@ def _other_database(database: DatabaseSettings) -> list[str]:
     """
     advice = "lychd bind always runs PostgreSQL itself. Remove this setting."
     problems: list[str] = []
-    if database.url is not None:
-        problems.append(f"lychd.toml: server.database.url: {advice}")
     if database.profile == "memory":
         problems.append(f"lychd.toml: server.database.profile: {advice}")
     if database.host not in LOCAL_HOSTS:
