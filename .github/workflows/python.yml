@@ -77,7 +77,19 @@ jobs:
           smoke/bin/python -I -c "from importlib.util import find_spec; assert find_spec('litestar') is None"
 
           uv pip install --python smoke --constraints constraints.txt "${wheel[0]}[server]"
-          SERVER__DATABASE__PROFILE=postgres smoke/bin/litestar --app lychd.app:create_app database upgrade --sql --no-prompt > queue-schema.sql
+          # The password is only read from a file, so the offline SQL gets a throwaway one in a temporary folder.
+          mkdir secrets
+          printf 'offline' > secrets/lychd_db_password
+          smoke/bin/python -I - > queue-schema.sql <<'PY'
+          from pathlib import Path
+
+          from advanced_alchemy.alembic.commands import AlembicCommands
+          from lychd.config.db import DatabaseSettings, build_database_config
+
+          config = build_database_config(DatabaseSettings(profile="postgres"), Path("secrets"))
+          assert config is not None
+          AlembicCommands(config).upgrade(sql=True)
+          PY
           grep -Fq 'CREATE TABLE queue_task (' queue-schema.sql
           smoke/bin/python -I - <<'PY'
           import asyncio
