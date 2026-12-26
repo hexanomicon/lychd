@@ -107,7 +107,7 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
         notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
 
     services.extend(
-        _soulstone(rune, _mounts(rune, settings.lychd.models_dir)) for rune in codex.runes_of(SoulstoneConfig)
+        _soulstone(rune, soulstone_mounts(rune, settings.lychd.models_dir)) for rune in codex.runes_of(SoulstoneConfig)
     )
     notes.extend(
         f"{service.id}: image {service.image} is not pinned by digest (@sha256:...)."
@@ -379,7 +379,7 @@ def _soulstone(rune: SoulstoneConfig, mounts: tuple[Mount, ...]) -> ContainerSer
     )
 
 
-def _mounts(rune: SoulstoneConfig, models_dir: Path) -> tuple[Mount, ...]:
+def soulstone_mounts(rune: SoulstoneConfig, models_dir: Path) -> tuple[Mount, ...]:
     """Split a Soulstone's validated mounts, or mount the models directory by default.
 
     Args:

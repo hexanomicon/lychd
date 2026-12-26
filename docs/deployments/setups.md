@@ -23,6 +23,12 @@ port = 7134
 port = 15432
 ```
 
+A `port` other than the default needs an [approval](../sepulcher/extensions/runes.md#approvals). For this example, `~/.local/share/lychd/reactor/policy.toml` contains:
+
+```toml
+ports = [15432]
+```
+
 1. The operator stores four different values in Podman secrets. Bind does not create secrets, and no value belongs in the Codex.
     - `lychd_db_password` — the database administrator's password
     - `lychd_db_owner_password` — the password for the migration job
