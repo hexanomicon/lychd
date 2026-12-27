@@ -81,6 +81,21 @@ def test_postgres_keeps_its_data_on_the_host() -> None:
 
 
 @pytest.mark.unit
+def test_missing_codex_folder_is_reported(tmp_path: Path) -> None:
+    """Warn that Vessel cannot start, but only while the folder it mounts is missing.
+
+    Args:
+        tmp_path (Path): Stands in for the operator's folders.
+    """
+    paths = SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
+    warning = f"{paths.config} does not exist yet. Run lychd install before starting Vessel."
+
+    assert warning in build_deployment(_codex(), paths).notes
+    paths.config.mkdir()
+    assert warning not in build_deployment(_codex(), paths).notes
+
+
+@pytest.mark.unit
 def test_database_is_created_once_before_postgres_starts() -> None:
     """Give the passwords to a job that runs only while the cluster is missing."""
     settings = {"server": {"database": {"password_secret": "pg_pass"}}}

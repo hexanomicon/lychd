@@ -105,6 +105,9 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
     notes: list[str] = []
     if not data_dir.is_dir():
         notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
+    if not paths.config.is_dir():
+        # Podman refuses to mount a missing folder, and Vessel would fail on every start.
+        notes.append(f"{paths.config} does not exist yet. Run lychd install before starting Vessel.")
 
     services.extend(
         _soulstone(rune, soulstone_mounts(rune, settings.lychd.models_dir)) for rune in codex.runes_of(SoulstoneConfig)
