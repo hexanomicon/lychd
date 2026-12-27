@@ -45,6 +45,21 @@ def test_files_for_network_volume_and_container() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("one_shot", [True, False])
+def test_only_restarted_services_limit_their_starts(one_shot: bool) -> None:  # noqa: FBT001
+    """Stop restarting a service that keeps failing, and leave jobs the operator starts by hand alone.
+
+    Args:
+        one_shot (bool): Whether the service is a job that ends by itself.
+    """
+    service = ContainerService(id="s", description="s", image="i", one_shot=one_shot)
+
+    unit = _render(service)["s.container"].split("[Container]")[0]
+
+    assert ("StartLimitIntervalSec=300\n" in unit) is not one_shot
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(("container_user", "expected"), [(None, "keep-id"), (999, "keep-id:uid=999,gid=999")])
 def test_kept_user_maps_to_the_requested_ids(container_user: int | None, expected: str) -> None:
     """Keep the operator's own IDs, or map the operator to a fixed user inside the container.

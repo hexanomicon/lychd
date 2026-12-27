@@ -31,6 +31,8 @@ The operator reviews the plan with `lychd bind --dry-run`, then runs `lychd bind
 
 Prepare the credentials, then create the database once with `systemctl --user start lychd-provision.service`. Start PostgreSQL with `systemctl --user start lychd-postgres.service`. The command returns once PostgreSQL accepts connections. On a new database, `systemctl --user start lychd-migrate.service` runs the first migration as the table owner and returns when it ends. This needs the Vessel image from [issue #19](https://github.com/hexanomicon/lychd/issues/19). Until then, contributors [migrate from a checkout](setups.md#vessel-from-a-checkout). The operator then starts Vessel with `systemctl --user start lychd-vessel.service`. Later starts need only this command. They create no database and run no migration. A working Vessel responds at `/health`. Start any model runtimes required by the selected workload before sending model requests.
 
+A service that fails is restarted, but systemd gives up after five starts within five minutes. `journalctl --user -u lychd-vessel.service` shows why Vessel failed. After fixing the cause, the operator runs `systemctl --user reset-failed lychd-vessel.service` and starts it again. Without the reset, systemd can refuse the start until the five minutes have passed.
+
 ## On demand or immediately
 
 Services start on demand by default. After a login or a reboot, nothing runs until the operator starts Vessel, which starts PostgreSQL first. `systemctl --user stop lychd-postgres.service` stops both, because Vessel needs the database.
