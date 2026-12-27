@@ -62,6 +62,28 @@ MODELS_TARGET: Final = "/models"
 LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", POSTGRES_ALIAS})
 # Over TCP, because the temporary server that prepares a new database listens only on a socket.
 POSTGRES_READY: Final = 'pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+# The supervisor gives the Ghoul 30 seconds and then HTTP 10. Podman alone would kill both after 10.
+# systemd gives up after 90 seconds by default, so this stays below that.
+VESSEL_STOP_SECONDS: Final = 50
+
+
+def _vessel_ready(port: int) -> str:
+    """Build the command that checks inside the container whether Vessel serves HTTP.
+
+    It asks /health and not /health/ready, which also fails while the Ghoul is down. systemd would then stop a
+    Vessel that still serves. The schema needs no check here, because Vessel verifies it before it serves HTTP.
+
+    Args:
+        port (int): Port Vessel listens on.
+
+    Returns:
+        str: Shell command. It uses Python because the image has no curl.
+    """
+    return (
+        'python -c "import http.client, sys; '
+        f"c = http.client.HTTPConnection('127.0.0.1', {port}, timeout=5); "
+        "c.request('GET', '/health'); sys.exit(c.getresponse().status != 200)\""
+    )
 
 
 def soulstone_id(name: str) -> str:
@@ -347,6 +369,8 @@ def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
         environment=listener | _client_environment(RUNTIME_ROLE, password),
         aliases=(VESSEL_ALIAS,),
         keep_user=True,
+        ready_command=_vessel_ready(server.port),
+        stop_timeout=VESSEL_STOP_SECONDS,
         requires=(POSTGRES_ID,),
         after=(MIGRATE_ID,),
     )

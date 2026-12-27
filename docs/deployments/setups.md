@@ -38,7 +38,7 @@ ports = [15432]
 3. `lychd bind` registers `lychd-provision.service`, `lychd-postgres.service`, `lychd-migrate.service`, `lychd-vessel.service` and `lychd-network.service`, and starts none of them.
 4. `systemctl --user start lychd-provision.service` creates the database and its roles. This is needed once.
 5. `systemctl --user start lychd-postgres.service` returns once PostgreSQL accepts connections.
-6. After the [first migration](startup.md#starting-the-services), `systemctl --user start lychd-vessel.service` starts Vessel. It responds at `http://127.0.0.1:7134/health`.
+6. After the [first migration](startup.md#starting-the-services), `systemctl --user start lychd-vessel.service` starts Vessel and returns once it responds at `http://127.0.0.1:7134/health`.
 
 ## Building the Vessel image
 

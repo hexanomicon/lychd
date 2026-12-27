@@ -113,6 +113,21 @@ def test_required_services_start_first() -> None:
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(("seconds", "expected"), [(None, False), (50, True)])
+def test_stop_timeout_is_written_only_when_set(seconds: int | None, expected: bool) -> None:  # noqa: FBT001
+    """Leave Podman's default alone unless a service needs longer to stop.
+
+    Args:
+        seconds (int | None): Stop timeout of the service.
+        expected (bool): Whether the unit sets one.
+    """
+    container = _render(ContainerService(id="s", description="s", image="i", stop_timeout=seconds))["s.container"]
+
+    assert ("StopTimeout=50\n" in container) is expected
+    assert ("StopTimeout" in container) is expected
+
+
+@pytest.mark.unit
 def test_one_shot_services_run_once_per_request() -> None:
     """Neither retry a failed job nor start the services it only waits for."""
     service = ContainerService(id="s", description="s", image="i", after=("db",), one_shot=True)
