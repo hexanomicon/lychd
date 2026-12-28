@@ -5,6 +5,7 @@
   import Chip from "#lib/components/controls/Chip.svelte";
   import Icon from "#lib/components/controls/Icon.svelte";
   import Loaded from "#lib/components/layout/Loaded.svelte";
+  import StaleNotice from "#lib/components/layout/StaleNotice.svelte";
   import Workspace from "#lib/components/layout/Workspace.svelte";
   import ListSection from "#lib/components/list/ListSection.svelte";
   import { can } from "#lib/nexus/access/permissions.ts";
@@ -64,6 +65,7 @@
   </Loaded>
 
   {#snippet inspector()}
+    <div class="covers-list"><StaleNotice resource={paths} /></div>
     {#if selected && paths.data}
       <PathInspector entry={selected} snapshot={paths.data} />
     {:else}
@@ -86,5 +88,16 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 14px;
+  }
+
+  /* `Workspace` hides the list at this width while the Inspector is open, and the list's own warning with it. */
+  .covers-list {
+    display: none;
+  }
+
+  @media (max-width: 1000px) {
+    .covers-list {
+      display: block;
+    }
   }
 </style>

@@ -1,6 +1,7 @@
 <!--
   @component The dialog for every Nexus edit. It stages or saves the change, depending on the Codex mode.
-  A failed save keeps the dialog open with everything the user entered.
+  A failed save keeps the dialog open with everything the user entered. Nothing can be saved while the mode is unknown.
+  The dialog stays open while it saves, because a request that was sent cannot be taken back.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -30,46 +31,57 @@
 
   const codex = getCodex();
   const formId = $props.id();
-  const locked = $derived(!codex.writable);
+  // The host may have switched the mode since the last answer, so a failed reload makes it unknown again.
+  const mode = $derived(codex.status.failed ? undefined : codex.status.data?.mode);
   const label = $derived(
-    action ?? (locked && effect === "later" ? `Stage ${removes ? "removal" : "change"}` : "Save"),
+    action ?? (mode === "locked" && effect === "later" ? `Stage ${removes ? "removal" : "change"}` : "Save"),
   );
   const note = $derived.by(() => {
+    if (!mode) return codex.status.failed ? "" : "Checking the Codex mode…";
     if (effect === "now") return "This takes effect now.";
-    if (effect === "both") return `Removals take effect now. Additions wait for ${locked ? "the host" : "a restart"}.`;
-    if (locked) return "The Codex is locked, so this change is staged.";
+    if (effect === "both") {
+      return `Removals take effect now. Additions wait for ${mode === "locked" ? "the host" : "a restart"}.`;
+    }
+    if (mode === "locked") return "The Codex is locked, so this change is staged.";
     return `The Codex is writable, so this change is saved.${codex.waitsUntil ? " It waits for a restart." : ""}`;
   });
-  let dialog: Dialog;
+  let dialog: Dialog | undefined;
 
   export function close(): void {
-    dialog.close();
+    // Leaving the view removes the dialog, even while a save is still running.
+    dialog?.close();
   }
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (ready && (await edit.submit())) {
+    if (ready && mode && (await edit.submit())) {
       codex.changed();
       close();
     }
   }
 </script>
 
-<Dialog bind:this={dialog} {title} {onclose}>
+<Dialog bind:this={dialog} {title} closable={!edit.saving} {onclose}>
   <form id={formId} novalidate onsubmit={submit}>
     {@render children()}
     {#if edit.error}
       <Notice tone="red"><p>{edit.error} Your change is still here, so you can try again.</p></Notice>
     {/if}
+    {#if codex.status.failed}
+      <Notice tone="red">
+        <p>The Codex mode could not be loaded, so this change cannot be saved yet.</p>
+        <Button onclick={() => codex.status.refresh()}>Try again</Button>
+      </Notice>
+    {/if}
   </form>
 
   {#snippet footer()}
-    <p class={locked ? "locked" : "writable"}>
-      <Icon name={effect !== "later" ? "info" : locked ? "clock" : "warning"} />
+    <p class={["outcome", mode]}>
+      {#if mode}<Icon name={effect !== "later" ? "info" : mode === "locked" ? "clock" : "warning"} />{/if}
       {note}
     </p>
-    <Button onclick={close}>Cancel</Button>
-    <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready}>
+    <Button disabled={edit.saving} onclick={close}>Cancel</Button>
+    <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready || !mode}>
       {edit.saving ? "Saving…" : label}
     </Button>
   {/snippet}
@@ -81,8 +93,7 @@
     gap: 14px;
   }
 
-  .locked,
-  .writable {
+  .outcome {
     display: flex;
     flex: 1;
     align-items: center;

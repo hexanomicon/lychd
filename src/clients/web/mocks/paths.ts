@@ -1,7 +1,7 @@
 /** The mock Paths API. It stages or saves changes to the mock Codex, as Vessel will. */
 import type { StagedChange } from "#lib/api/codex.ts";
 import type { PathEntry, PathsApi, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
-import { expandHome, isDirectory, nameOf, refusalFor, shortenHome } from "#lib/nexus/paths/rules.ts";
+import { asKind, expandHome, nameOf, refusalFor, shortenHome } from "#lib/nexus/paths/rules.ts";
 import { accessText, describeWithoutRule } from "#lib/nexus/paths/wording.ts";
 import { type DraftPart, type Entries, saveEntry } from "./codex.ts";
 import { isFolder, listFolder, pathExists } from "./files.ts";
@@ -130,7 +130,8 @@ export function createPathsApi(scenario: Scenario, checkSave: () => void, userNa
       const refusal = refusalFor({ path, access, mountPath }, snapshot(), pathExists(resolved));
       if (refusal) throw new Error(refusal.message);
 
-      const resolvedPath = isFolder(resolved) && !isDirectory(resolved) ? `${resolved}/` : resolved;
+      // One spelling for each path, so that a file never gets two rules.
+      const resolvedPath = asKind(resolved, isFolder(resolved) ? "folder" : "file");
       save(resolvedPath, { path: shortenHome(resolvedPath, HOME), access, ...(mountPath && { mountPath }) });
     },
 

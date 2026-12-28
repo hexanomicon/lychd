@@ -1,9 +1,13 @@
-<!-- @component The right panel. Its tabs are the same across Altar, and the open view fills the Inspector. -->
+<!--
+  @component The right panel. Its tabs are the same across Altar, and the open view fills the Inspector.
+  Saving a change can replace the button that had the focus, so the panel then takes the focus itself.
+-->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Button from "#lib/components/controls/Button.svelte";
   import Icon from "#lib/components/controls/Icon.svelte";
   import IconButton from "#lib/components/controls/IconButton.svelte";
+  import { keepFocus } from "./keep-focus.ts";
 
   let { inspector, onback }: { inspector: Snippet; onback: () => void } = $props();
 
@@ -11,20 +15,9 @@
   function focusWhenShown(back: HTMLElement): void {
     if (back.offsetParent) back.querySelector("button")?.focus();
   }
-
-  /** A button can disappear with its own action. The focus then moves to the panel, not to the top of the page. */
-  function keepFocus(content: HTMLElement): () => void {
-    let focused: Element | null = null;
-    content.addEventListener("focusin", () => (focused = document.activeElement));
-    const observer = new MutationObserver(() => {
-      if (focused?.isConnected === false && document.activeElement === document.body) content.focus();
-    });
-    observer.observe(content, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }
 </script>
 
-<aside aria-label="Side panel">
+<aside aria-label="Side panel" {@attach keepFocus}>
   <header>
     <div class="back" {@attach focusWhenShown}><Button onclick={onback}>Back</Button></div>
     <IconButton icon="bridge" label="Bridge is not built yet" disabled />
@@ -33,7 +26,7 @@
     <IconButton icon="folder" label="Files is not built yet" disabled />
     <IconButton icon="browser" label="Browser is not built yet" disabled />
   </header>
-  <div class="content" tabindex="-1" {@attach keepFocus}>{@render inspector()}</div>
+  <div class="content">{@render inspector()}</div>
 </aside>
 
 <style>
@@ -44,6 +37,11 @@
     width: 365px;
     border-left: 1px solid var(--line-soft);
     background: var(--surface-nav);
+  }
+
+  /* The panel touches the window edge, which would cut off an outline around it. */
+  aside:focus-visible {
+    outline-offset: -2px;
   }
 
   header {
@@ -72,7 +70,6 @@
     flex: 1;
     overflow-y: auto;
     padding: 24px 16px;
-    outline-offset: -2px;
   }
 
   .back {

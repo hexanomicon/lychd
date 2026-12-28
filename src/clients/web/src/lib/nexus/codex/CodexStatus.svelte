@@ -16,7 +16,7 @@
   };
 </script>
 
-<Loaded resource={codex.status}>
+<Loaded resource={codex.status} compact={collapsed}>
   {#snippet children({ mode, capturedAt, reactor, staged })}
     {@const locked = mode === "locked"}
     {#if collapsed}

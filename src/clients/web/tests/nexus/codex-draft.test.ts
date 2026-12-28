@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { createMockApi } from "#mocks/index.ts";
 import { scenarios } from "#mocks/scenarios.ts";
-import { dialog, findRow, inspector, queryRow, sidebar } from "../support/nexus.ts";
+import { dialog, findRow, inspector, queryRow, selectRow, sidebar } from "../support/nexus.ts";
 import { openPaths } from "../support/paths.ts";
 
 /** Open Paths with a new path and an access change in the draft. */
@@ -31,6 +31,25 @@ it("keeps the mode and the draft reachable when the sidebar is collapsed", async
   await user.click(sidebar().getByRole("button", { name: "Codex locked, 2 staged. Review draft" }));
 
   expect(dialog().getAllByRole("listitem")).toHaveLength(2);
+});
+
+it("warns in the collapsed sidebar when the status cannot be loaded again", async () => {
+  const user = userEvent.setup();
+  const api = createMockApi();
+  const { status } = api.codex;
+  openPaths(api);
+  await user.click(screen.getByRole("button", { name: "Collapse Nexus navigation" }));
+  await selectRow(user, "Projects");
+  await user.click(inspector().getByRole("button", { name: "Stop sharing" }));
+  api.codex.status = () => Promise.reject(new Error("Vessel did not answer"));
+  await user.click(dialog().getByRole("button", { name: "Stage removal" }));
+  const retry = await sidebar().findByRole("button", { name: /may be out of date. Try again/ });
+
+  api.codex.status = status;
+  await user.click(retry);
+
+  expect(await sidebar().findByRole("button", { name: "Codex locked, 1 staged. Review draft" })).toBeTruthy();
+  expect(sidebar().queryByRole("alert")).toBeNull();
 });
 
 it("discards one change and keeps the others", async () => {

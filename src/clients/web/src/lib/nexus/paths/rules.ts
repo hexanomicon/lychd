@@ -1,5 +1,5 @@
 /** How path rules work. The dialogs use them for early feedback, and the mock API for its check on save. */
-import type { PathEntry, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
+import type { FolderEntry, PathEntry, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
 
 /** What a rule needs to say to be compared with others. */
 export type PathRule = Pick<PathEntry, "path" | "resolvedPath" | "access">;
@@ -12,6 +12,10 @@ export const isDirectory = (path: string): boolean => /[\\/]$/.test(path);
 /** Write a path as a directory, with a separator at the end. */
 export const asDirectory = (path: string): string =>
   isDirectory(path) ? path : `${path}${path.includes("\\") ? "\\" : "/"}`;
+
+/** Write a path the way its kind is written: a directory ends with a separator, and a file does not. */
+export const asKind = (path: string, kind: FolderEntry["kind"]): string =>
+  kind === "folder" ? asDirectory(path) : withoutEnd(path);
 
 /** Whether a path is absolute or begins with `~`. */
 export const isAbsolute = (path: string): boolean => /^(~([\\/]|$)|[\\/]|[A-Za-z]:[\\/])/.test(path);
@@ -93,10 +97,18 @@ export function refusalFor(
     return { message: "LychD settings stay read-only to the agent." };
   }
 
-  const existing = rulesAfterDraft(entries).find((entry) => samePath(entry.resolvedPath, resolved));
+  const rules = rulesAfterDraft(entries);
+  const existing = rules.find((entry) => samePath(entry.resolvedPath, resolved));
   if (existing?.owner === "lychd") return { message: "LychD sets the access of this path.", existing };
   if (existing?.access === access && (existing.mountPath ?? "") === (mountPath ?? "")) {
     return { message: "This path is already shared with the same access. Nothing would change.", existing };
+  }
+
+  // `lychd bind` refuses two mounts at one place. Without a mount path, a path is mounted at its host path.
+  const target = mountPath || resolved;
+  const occupant = rules.find((entry) => entry !== existing && samePath(entry.mountPath || entry.resolvedPath, target));
+  if (occupant) {
+    return { message: `${occupant.path} is already mounted at ${target} in containers. Choose another path in Mount as.` };
   }
   return undefined;
 }

@@ -86,6 +86,7 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 - Selecting a row switches to the Inspector without closing the Bridge conversation, which stays one click away.
 - **Open in Files** opens the Files tab at the path, as Vessel sees it.
 - Escape closes the Inspector and returns focus to the selected row.
+- Saving or discarding a change keeps the focus in the right panel, even when the button that had it disappears.
 - In a narrow window, the Inspector replaces the list, and **Back** returns to the same row.
 
 ## Sharing a path
@@ -98,7 +99,7 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 4. **After this change** describes the resulting access in plain words, including inherited access and whether the change will be staged or saved.
 5. **Stage change** in locked mode, or **Save** in writable mode, submits the change. Next to the button, a colored icon and one line state the outcome: **The Codex is locked, so this change is staged** or **The Codex is writable, so this change is saved**.
 
-If the Magus picks a path that is already shared with the other access mode, the change switches its access. Vessel checks the request again when it saves. The checks in the dialog only give early feedback. When Reactor cannot list directories, the Magus can still type a path, and the dialog says that it is not checked yet.
+If the Magus picks a path that is already shared with the other access mode, the change switches its access. **Mount as** then starts with the path’s current value. Emptying it returns the path to its host location. Vessel checks the request again when it saves. The checks in the dialog only give early feedback. When Reactor cannot list directories, the Magus can still type a path, and the dialog says that it is not checked yet.
 
 ### What cannot be shared
 
@@ -116,6 +117,7 @@ The picker marks these paths and cannot select them, so the Magus never reaches 
 | Write access to the Codex | LychD settings stay read-only to the agent. |
 | Already shared with the same access | Nothing would change. The message links to the existing row. |
 | Relative path in **Mount as** | Containers need an absolute path. |
+| Another path is already mounted there | A container can mount only one path at each place. This also covers a path without **Mount as**, which uses its host path. |
 
 ## Changing or withdrawing access
 
@@ -170,7 +172,7 @@ Altar calls these operations. The mock API implements them until Vessel does.
 Beyond these types, the view relies on Vessel to:
 
 - **Resolve paths before checking them** — Altar compares paths as text. Vessel expands `~`, resolves `..` and links, and only then applies [What cannot be shared](#what-cannot-be-shared), so a link cannot open a closed path.
-- **Tell directories from files** — a typed path may lack the separator at the end. Vessel adds it when the path is a directory.
+- **Tell directories from files** — a typed path may lack the separator at the end, or have one by mistake. Vessel adds it when the path is a directory and removes it when the path is a file, so that one file never gets two rules.
 - **Return active rules and the draft together** — each row keeps the access in force and carries its staged change, including the access a removed path keeps through its parent.
 - **Discard one change** — [Saving changes](../index.md#saving-changes) needs an operation that removes a single change from the draft and leaves the others.
 - **Explain each refusal** — Altar shows the message of a failed save as it is and keeps the dialog open for another attempt.
