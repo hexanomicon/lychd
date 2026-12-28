@@ -57,7 +57,7 @@ The Containerfile builds one image for Vessel for R1, on the machine that runs i
 
 The image sets a numeric non-root user so a plain container run works, and the deployment definition maps the host user over it. Vessel rejects UID 0. The image cannot rely on a home directory or a writable application directory. The deployment definition references the approved output digest of the local image and never pulls at startup, so a missing image fails with a clear message.
 
-The deployment definition publishes `server.port` on host loopback and mounts the Codex read-only. Credentials arrive as files. One image runs both the long-running Vessel and the short-lived preparation step through different commands, so the code and its migrations always match. [Vessel](../sepulcher/vessel/index.md#starting)
+The deployment definition publishes `server.port` on host loopback and mounts the Codex read-only. Credentials arrive as files. One image runs both the long-running Vessel and the one-shot migration job through different commands, so the code and its migrations always match. [Vessel](../sepulcher/vessel/index.md#starting)
 
 ### Deployment definitions
 

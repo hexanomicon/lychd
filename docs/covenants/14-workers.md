@@ -25,6 +25,6 @@ Jobs that need stored records carry their IDs so the worker can load them with i
 
 ### Starting the Ghoul
 
-Vessel owns migrations and its worker, called the Ghoul. One start request makes Vessel check the schema and apply any missing migrations once, then start HTTP, then the Ghoul (R3). Nobody runs a migration or queue command by hand.
+Vessel owns migrations and its worker, called the Ghoul. An ordinary start makes Vessel check the schema with the runtime credentials, then start HTTP, then the Ghoul (R3). It never migrates. Nobody runs a queue command by hand.
 
-A short-lived preparation step from the Vessel image runs the migrations with the table owner credentials, and only that step holds them. The long-running container then starts HTTP and a separate Ghoul process under one supervisor, and the Ghoul claims no job until this release owns the HTTP listener and the database works. A crashed Ghoul restarts with a retry limit while HTTP keeps serving. [Ghouls](../sepulcher/vessel/ghouls.md)
+On a fresh cluster, a one-shot migration job from the Vessel image applies the initial migrations with the table owner credentials, and only that job holds them. A schema mismatch at a normal start never starts it. The long-running container then starts HTTP and a separate Ghoul process under one supervisor, and the Ghoul claims no job until this release owns the HTTP listener and the database works. A crashed Ghoul restarts with a retry limit while HTTP keeps serving. [Ghouls](../sepulcher/vessel/ghouls.md)

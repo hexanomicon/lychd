@@ -22,14 +22,14 @@ LychD keeps the queue's `external` placement and runs the Litestar worker comman
 
 ## When a Ghoul may work
 
-The Ghoul claims no job until the supervisor has confirmed that this release owns the HTTP listener and the runtime database role can use the database. Process startup and permission to claim work are separate events. If HTTP never binds or a migration fails, queued jobs stay untouched.
+The Ghoul claims no job until the supervisor has confirmed that this release owns the HTTP listener and the runtime database role can use the database. Process startup and permission to claim work are separate events. If HTTP never binds or the schema check fails, queued jobs stay untouched.
 
 ## When a Ghoul fails
 
 | Event | Result |
 | --- | --- |
 | A job raises an error | The job fails or retries by its own settings. The Ghoul takes the next job. |
-| The Ghoul process crashes | HTTP keeps serving and readiness reports 503. The supervisor restarts the Ghoul with a retry limit and skips migration. |
+| The Ghoul process crashes | HTTP keeps serving and readiness reports 503. The supervisor restarts the Ghoul after a pause that doubles up to 30 seconds, and skips migration. After more than five crashes within five minutes it stops trying, and the operator restarts Vessel. |
 | The database stops responding | Readiness reports 503, new work pauses and the Ghoul resumes when the database returns. |
 | A hard crash leaves a job marked running | Startup detects the abandoned job and retries only when that is safe. |
 

@@ -41,9 +41,11 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 | Codex | `runes/access/users/`, `runes/access/sigils/` | User and Sigil definitions |
 | Crypt | `lab/`, `core/`, `compositions/` | Working files, editable source mirror, installed Compositions |
 | Crypt | `reactor/policy.toml` | The operator's [approvals](../sepulcher/extensions/runes.md#approvals) for bind, which no container can change |
-| Crypt | `postgres/data/` | Host folder bind-mounted as the data directory of the LychD-managed PostgreSQL container |
+| Crypt | `postgres/data/` | Host folder bind-mounted into the LychD-managed PostgreSQL container. The database cluster lives in its `cluster/` subfolder |
 | Crypt | `postgres/snapshots/` | Database snapshots, kept on the same filesystem as `postgres/data/` |
 | Cache | The cache root itself | Rebuildable artifacts |
+
+The one-time provisioning job builds a new cluster in `postgres/data/cluster.new/` and renames it to `postgres/data/cluster/` only when it is complete, so an interrupted job can simply run again. A fixed subfolder is used because PostgreSQL images before version 18 declare a volume at their data path, which would hide the host folder and be deleted with the container.
 
 Changing how Vessel runs can reuse the same workspace and database endpoint. Moving PostgreSQL itself can reuse its data directory if the old server has stopped, the new server can access the complete cluster, and its version and storage format are compatible. For example, a server on another machine may need a [backup and restore](07-snapshots.md#decision) to move data out of a volume inside Podman Machine.
 
