@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from lychd.config.constants import APP_NAME, DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
 from lychd.config.db import DatabaseSettings
@@ -14,14 +14,21 @@ from lychd.config.unique import HOST_PORT
 class WebSettings(BaseModel):
     """Web application metadata, CORS origins, and CSRF options."""
 
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
     name: str = Field(default=APP_NAME, min_length=1, description="Application name shown as the OpenAPI title.")
-    debug: bool = False
+    debug: bool = Field(default=False, description="Show detailed error pages and enable Litestar debug mode.")
     image: str = Field(
-        default="ghcr.io/hexanomicon/lychd:latest",
-        description="Container image reference for Vessel.",
+        default="localhost/lychd:latest",
+        description=(
+            "Container image for Vessel, built on this machine. Podman never downloads it. "
+            "lychd bind pins the build it finds, so run bind again after a rebuild."
+        ),
     )
-    url: str = "http://localhost:8000"
-    allowed_cors_origins: list[str] = Field(default_factory=list)
+    url: str = Field(default="http://localhost:8000", description="Public base URL for links that Vessel generates.")
+    allowed_cors_origins: list[str] = Field(
+        default_factory=list, description="Browser origins allowed to make cross-origin requests."
+    )
     secret_key_secret: str = Field(
         default="lychd_app_secret_key",
         description="Name of the Podman secret that holds the application key.",
@@ -33,7 +40,7 @@ class WebSettings(BaseModel):
         repr=False,
         description="Signing key for CSRF tokens. The application enables CSRF when the key is set.",
     )
-    csrf_cookie_name: str = "csrftoken"
+    csrf_cookie_name: str = Field(default="csrftoken", description="Name of the cookie that carries the CSRF token.")
     csrf_cookie_secure: bool = Field(default=False, description="Require HTTPS when browsers send the CSRF cookie.")
     nexus_read_token: SecretStr | None = Field(
         default=None,
@@ -54,32 +61,47 @@ class WebSettings(BaseModel):
 class LoggingSettings(BaseModel):
     """Log levels, output format, and fields extracted from requests and responses."""
 
-    level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(
+        default="INFO", description="Minimum level for application log records."
+    )
     json_format: bool | None = Field(
         default=None,
         description="True emits JSON and false emits console text. Omission selects console text if either output stream is a terminal.",
     )
     request_fields: list[RequestExtractorField] = Field(
         default_factory=lambda: ["path", "method", "query", "path_params"],
+        description="Request attributes included in each request log record.",
     )
-    response_fields: list[ResponseExtractorField] = Field(default_factory=lambda: ["status_code"])
+    response_fields: list[ResponseExtractorField] = Field(
+        default_factory=lambda: ["status_code"], description="Response attributes included in each request log record."
+    )
     sqlalchemy_level: int = Field(
         default=30,
         description="Numeric Python log level for SQLAlchemy. The engine logger uses INFO or a less verbose level.",
     )
-    queues_level: int = 30
-    granian_level: int = 30
-    pydantic_ai_level: int = 10
+    queues_level: int = Field(default=30, description="Numeric Python log level for the job queue.")
+    granian_level: int = Field(default=30, description="Numeric Python log level for the Granian HTTP server.")
+    pydantic_ai_level: int = Field(default=10, description="Numeric Python log level for Pydantic AI.")
 
 
 class ServerSettings(BaseModel):
     """Server listener, worker process options, and application component settings."""
 
-    host: str = Field(default=DEFAULT_SERVER_HOST, min_length=1)
-    port: Annotated[int, HOST_PORT] = Field(default=DEFAULT_SERVER_PORT, ge=1, le=65535)
-    reload: bool = False
-    workers: int = Field(default=1, ge=1)
-    keep_alive: int = Field(default=65, ge=0)
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    host: str = Field(
+        default=DEFAULT_SERVER_HOST,
+        min_length=1,
+        description="Address Vessel listens on. In a container, bind listens on all of the container's interfaces instead.",
+    )
+    port: Annotated[int, HOST_PORT] = Field(
+        default=DEFAULT_SERVER_PORT, ge=1, le=65535, description="TCP port for Vessel's HTTP API on host loopback."
+    )
+    reload: bool = Field(default=False, description="Restart the server when source files change. For development.")
+    workers: int = Field(default=1, ge=1, description="Number of HTTP worker processes.")
+    keep_alive: int = Field(default=65, ge=0, description="Seconds to keep an idle HTTP connection open.")
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     web: WebSettings = Field(default_factory=WebSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
