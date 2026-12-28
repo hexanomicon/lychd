@@ -161,6 +161,22 @@ describe("when the path already has a Mount as", () => {
   });
 });
 
+it("keeps one rule for a file, even when it is typed like a folder", async () => {
+  const user = userEvent.setup();
+  const api = createMockApi();
+  await api.paths.share({ path: "~/Documents/budget.xlsx", access: "read-only" });
+  openPaths(api);
+  await enterPath(user, "~/Documents/budget.xlsx/");
+
+  await user.click(dialog().getByRole("radio", { name: /Read and write/ }));
+  expect(await dialog().findByText(/change and delete this file/)).toBeTruthy();
+  await user.click(submitButton());
+
+  const row = await findRow("budget.xlsx");
+  expect(await within(row).findByText("Read and write")).toBeTruthy();
+  expect(screen.getAllByRole("row", { name: /^budget\.xlsx / })).toHaveLength(1);
+});
+
 it("still accepts a typed path when folders cannot be listed", async () => {
   const user = userEvent.setup();
   openPaths(createMockApi(scenarios["reactor-down"]));

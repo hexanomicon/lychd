@@ -14,6 +14,7 @@
   import PathPicker from "./PathPicker.svelte";
   import {
     asDirectory,
+    asKind,
     expandHome,
     folderOf,
     isAbsolute,
@@ -72,9 +73,9 @@
   );
   const ready = $derived(!!request.path && checked && !refusal);
   const preview = $derived.by(() => {
-    const isFolder = found.data?.entry?.kind === "folder";
+    const kind = found.data?.entry?.kind;
     const lines = explainRule(
-      { path: isFolder ? asDirectory(request.path) : request.path, resolvedPath, access: request.access },
+      { path: kind ? asKind(request.path, kind) : request.path, resolvedPath, access: request.access },
       rulesAfterDraft(snapshot.entries),
     );
     if (request.mountPath) lines.push({ tone: "info", text: `Containers see it at ${request.mountPath}.` });
@@ -108,8 +109,7 @@
   }
 
   function pick({ path, kind }: FolderEntry): void {
-    const shown = shortenHome(path, home);
-    choose(kind === "folder" ? asDirectory(shown) : shown);
+    choose(asKind(shortenHome(path, home), kind));
   }
 
   function show(entry: PathEntry): void {

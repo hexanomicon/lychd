@@ -1,5 +1,5 @@
 /** How path rules work. The dialogs use them for early feedback, and the mock API for its check on save. */
-import type { PathEntry, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
+import type { FolderEntry, PathEntry, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
 
 /** What a rule needs to say to be compared with others. */
 export type PathRule = Pick<PathEntry, "path" | "resolvedPath" | "access">;
@@ -12,6 +12,10 @@ export const isDirectory = (path: string): boolean => /[\\/]$/.test(path);
 /** Write a path as a directory, with a separator at the end. */
 export const asDirectory = (path: string): string =>
   isDirectory(path) ? path : `${path}${path.includes("\\") ? "\\" : "/"}`;
+
+/** Write a path the way its kind is written: a directory ends with a separator, and a file does not. */
+export const asKind = (path: string, kind: FolderEntry["kind"]): string =>
+  kind === "folder" ? asDirectory(path) : withoutEnd(path);
 
 /** Whether a path is absolute or begins with `~`. */
 export const isAbsolute = (path: string): boolean => /^(~([\\/]|$)|[\\/]|[A-Za-z]:[\\/])/.test(path);

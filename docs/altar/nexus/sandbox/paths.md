@@ -170,7 +170,7 @@ Altar calls these operations. The mock API implements them until Vessel does.
 Beyond these types, the view relies on Vessel to:
 
 - **Resolve paths before checking them** — Altar compares paths as text. Vessel expands `~`, resolves `..` and links, and only then applies [What cannot be shared](#what-cannot-be-shared), so a link cannot open a closed path.
-- **Tell directories from files** — a typed path may lack the separator at the end. Vessel adds it when the path is a directory.
+- **Tell directories from files** — a typed path may lack the separator at the end, or have one by mistake. Vessel adds it when the path is a directory and removes it when the path is a file, so that one file never gets two rules.
 - **Return active rules and the draft together** — each row keeps the access in force and carries its staged change, including the access a removed path keeps through its parent.
 - **Discard one change** — [Saving changes](../index.md#saving-changes) needs an operation that removes a single change from the draft and leaves the others.
 - **Explain each refusal** — Altar shows the message of a failed save as it is and keeps the dialog open for another attempt.
