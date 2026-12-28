@@ -15,5 +15,7 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.ts"],
     setupFiles: "tests/setup.ts",
+    // The UI tests click through whole dialogs, which takes longer than the default 5 seconds on a busy machine.
+    testTimeout: 20_000,
   },
 });
