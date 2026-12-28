@@ -87,6 +87,20 @@ it("gives a removed permission back when the change is discarded", async () => {
   expect(await within(await findRow("Member")).findByText("5")).toBeTruthy();
 });
 
+it("removes a custom Sigil while an edit of it is staged", async () => {
+  const user = userEvent.setup();
+  openSigils();
+  await openSigilDialog(user, "Docs editor", "Edit");
+  await togglePermissions(user, ["Use applications"]);
+  await press(user, "Save");
+  expect(await inspector().findByRole("button", { name: "Discard and restore access" })).toBeTruthy();
+
+  await user.click(inspector().getByRole("button", { name: "Remove" }));
+  await press(user, "Remove Sigil");
+
+  expect(await within(await findRow("Docs editor")).findByText("Removed")).toBeTruthy();
+});
+
 it("starts a copy with the permissions of the Sigil, and without its name", async () => {
   const user = userEvent.setup();
   openSigils();

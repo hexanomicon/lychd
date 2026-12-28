@@ -25,7 +25,8 @@
   {#if sigil.change}
     <DiscardButton change={sigil.change} />
     <Button onclick={() => (codex.reviewing = true)}>Review draft</Button>
-  {:else if sigil.custom && sigil.state === "active"}
+  {/if}
+  {#if sigil.custom && sigil.state === "active"}
     <Button variant="danger" onclick={() => (open = "remove")}>Remove</Button>
   {/if}
 </InspectorActions>
