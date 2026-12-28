@@ -117,6 +117,7 @@ The picker marks these paths and cannot select them, so the Magus never reaches 
 | Write access to the Codex | LychD settings stay read-only to the agent. |
 | Already shared with the same access | Nothing would change. The message links to the existing row. |
 | Relative path in **Mount as** | Containers need an absolute path. |
+| Another path is already mounted there | A container can mount only one path at each place. This also covers a path without **Mount as**, which uses its host path. |
 
 ## Changing or withdrawing access
 

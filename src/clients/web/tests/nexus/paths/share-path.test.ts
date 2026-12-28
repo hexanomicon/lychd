@@ -45,6 +45,17 @@ it("refuses a relative path inside containers", async () => {
   expect((await dialog().findByRole("alert")).textContent).toMatch(/Mount as needs an absolute path/);
 });
 
+it("refuses a path inside containers that another path uses", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await enterPath(user, "~/Music/");
+
+  await user.type(dialog().getByLabelText("Mount as"), "/models");
+
+  expect((await dialog().findByRole("alert")).textContent).toMatch(/~\/models\/ is already mounted at \/models/);
+  expect(submitButton().disabled).toBe(true);
+});
+
 it("leads to the row of a path that is already shared", async () => {
   const user = userEvent.setup();
   openPaths();

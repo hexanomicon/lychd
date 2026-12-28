@@ -97,10 +97,18 @@ export function refusalFor(
     return { message: "LychD settings stay read-only to the agent." };
   }
 
-  const existing = rulesAfterDraft(entries).find((entry) => samePath(entry.resolvedPath, resolved));
+  const rules = rulesAfterDraft(entries);
+  const existing = rules.find((entry) => samePath(entry.resolvedPath, resolved));
   if (existing?.owner === "lychd") return { message: "LychD sets the access of this path.", existing };
   if (existing?.access === access && (existing.mountPath ?? "") === (mountPath ?? "")) {
     return { message: "This path is already shared with the same access. Nothing would change.", existing };
+  }
+
+  // `lychd bind` refuses two mounts at one place. Without a mount path, a path is mounted at its host path.
+  const target = mountPath || resolved;
+  const occupant = rules.find((entry) => entry !== existing && samePath(entry.mountPath || entry.resolvedPath, target));
+  if (occupant) {
+    return { message: `${occupant.path} is already mounted at ${target} in containers. Choose another path in Mount as.` };
   }
   return undefined;
 }
