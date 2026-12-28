@@ -24,6 +24,8 @@ While the mode is unknown, because it is still loading or could not be loaded, N
 
 While a save is running, the dialog cannot be closed, because a request that was sent cannot be taken back. If the save fails, the dialog explains why and can be cancelled again.
 
+When a view cannot be loaded again after a save, it keeps the last known values, warns that they may be out of date, and offers a retry.
+
 If the active Codex changed after the draft was staged, the Updater refuses it and the rows show **Out of date**. [When a change takes effect](../../covenants/12-configuration.md#when-a-change-takes-effect)
 
 ## Instance overview

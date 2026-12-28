@@ -230,6 +230,29 @@ describe("while the Codex mode is unknown", () => {
   });
 });
 
+it("warns that the list is old when it cannot be loaded again after a save", async () => {
+  const user = userEvent.setup();
+  const api = createMockApi();
+  const { list } = api.paths;
+  openPaths(api);
+  await selectRow(user, "Projects");
+  await user.click(inspector().getByRole("button", { name: "Make read and write" }));
+  api.paths.list = () => Promise.reject(new Error("Vessel did not answer"));
+  await user.click(dialog().getByRole("button", { name: "Stage change" }));
+
+  const main = within(screen.getByRole("main"));
+  expect((await main.findByRole("alert")).textContent).toContain("may be out of date");
+  expect(within(await findRow("Projects")).getByText("Active")).toBeTruthy();
+  // In a narrow window the Inspector covers the list, so it carries the warning too.
+  expect(inspector().getByRole("alert").textContent).toContain("may be out of date");
+
+  api.paths.list = list;
+  await user.click(main.getByRole("button", { name: "Try again" }));
+
+  expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 it("says which access remains through a shared parent", async () => {
   const user = userEvent.setup();
   openPaths();
