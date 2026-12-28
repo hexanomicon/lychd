@@ -20,8 +20,8 @@
 
 {#each groups as { heading, items } (heading)}
   {#if heading && !collapsed}<p class="heading {size}" aria-hidden="true">{heading}</p>{/if}
-  <ul class={size} aria-label={heading}>
-    {#each items as { label, icon, href } (label)}
+  <ul class={[size, { collapsed }]} aria-label={heading}>
+    {#each items as { label, icon, href, attention } (label)}
       <li>
         <a
           {href}
@@ -29,10 +29,11 @@
           aria-current={isCurrent(href) ? "page" : undefined}
           aria-disabled={href ? undefined : "true"}
           aria-label={collapsed ? label : undefined}
-          title={href ? (collapsed ? label : undefined) : `${label} is not built yet`}
+          title={href ? [collapsed && label, attention].filter((text) => text).join(": ") : `${label} is not built yet`}
         >
           <Icon name={icon} />
           {#if !collapsed}<span>{label}</span>{/if}
+          {#if attention}<i></i>{/if}
         </a>
       </li>
     {/each}
@@ -45,6 +46,7 @@
   }
 
   a {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -71,6 +73,21 @@
   a[aria-disabled] {
     color: var(--text-dim);
     cursor: default;
+  }
+
+  /* The dot of a view that needs attention. The title of the link says why. */
+  i {
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+
+  .collapsed i {
+    position: absolute;
+    top: 4px;
+    right: 4px;
   }
 
   .heading {

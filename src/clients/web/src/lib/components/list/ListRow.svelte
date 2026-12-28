@@ -8,7 +8,9 @@
     icon: IconName;
     name: string;
     /** The second line, under the name. */
-    detail: string;
+    detail?: string;
+    /** Show the second line as code, such as a path. */
+    code?: boolean;
     selected: boolean;
     /** Cross the row out, because it is about to be removed. */
     struck?: boolean;
@@ -17,7 +19,7 @@
     children: Snippet;
   }
 
-  let { icon, name, detail, selected, struck = false, onselect, children }: Props = $props();
+  let { icon, name, detail, code = false, selected, struck = false, onselect, children }: Props = $props();
 </script>
 
 <tr class={{ selected, struck }}>
@@ -28,7 +30,7 @@
       onclick={(event) => onselect(event.currentTarget)}
     >
       <span class="icon"><Icon name={icon} /></span>
-      <span class="text"><b>{name}</b> <small>{detail}</small></span>
+      <span class="text"><b>{name}</b> {#if detail}<small class={{ code }}>{detail}</small>{/if}</span>
     </button>
   </th>
   {@render children()}
@@ -93,6 +95,10 @@
     display: block;
     overflow-wrap: anywhere;
     color: var(--text-muted);
+    font-size: var(--size-small);
+  }
+
+  .code {
     font-family: var(--font-mono);
     font-size: var(--size-label);
   }

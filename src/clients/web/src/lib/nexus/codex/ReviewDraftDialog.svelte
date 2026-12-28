@@ -16,7 +16,10 @@
   <Loaded resource={codex.status}>
     {#snippet children({ staged })}
       {#if staged.length}
-        <p>Vessel keeps using the active Codex until the operator applies this draft on the host.</p>
+        <p>
+          Vessel keeps using the active Codex until the operator applies this draft on the host.
+          {#if staged.some(({ reduces }) => reduces)}Access that a change takes away has already ended.{/if}
+        </p>
         <ul>
           {#each staged as change (change.id)}
             <li aria-label={change.subject}>

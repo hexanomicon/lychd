@@ -1,23 +1,26 @@
 <!-- @component Everything Nexus knows about the selected path, and what can be done with it. -->
 <script lang="ts">
+  import { getApi } from "#lib/api/context.ts";
   import type { PathEntry, PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
   import Button from "#lib/components/controls/Button.svelte";
   import Chip from "#lib/components/controls/Chip.svelte";
   import Notice from "#lib/components/controls/Notice.svelte";
-  import BeforeAfter from "#lib/components/dialog/BeforeAfter.svelte";
   import InspectorActions from "#lib/components/inspector/InspectorActions.svelte";
   import InspectorHeader from "#lib/components/inspector/InspectorHeader.svelte";
   import InspectorSection from "#lib/components/inspector/InspectorSection.svelte";
   import KeyValue from "#lib/components/inspector/KeyValue.svelte";
   import { formatTimestamp } from "#lib/format.ts";
+  import { can } from "#lib/nexus/access/permissions.ts";
   import { getCodex } from "#lib/nexus/codex/codex.svelte.ts";
   import DiscardButton from "#lib/nexus/codex/DiscardButton.svelte";
+  import StagedChangeSection from "#lib/nexus/codex/StagedChangeSection.svelte";
   import ChangePathDialog from "./ChangePathDialog.svelte";
   import { isDirectory, rulesInForce } from "./rules.ts";
   import { accessText, explainRule, layerLabels, statusLabels } from "./wording.ts";
 
   let { entry, snapshot }: { entry: PathEntry; snapshot: PathsSnapshot } = $props();
 
+  const { user } = getApi();
   const codex = getCodex();
   const status = $derived(statusLabels[entry.status]);
   const kind = $derived(isDirectory(entry.path) ? "folder" : "file");
@@ -38,13 +41,7 @@
   {/snippet}
 </InspectorHeader>
 
-{#if entry.change}
-  <InspectorSection title="Change">
-    <BeforeAfter before={entry.change.before} after={entry.change.after} labels={["Active", "Draft"]} />
-    <KeyValue label="Staged">{formatTimestamp(entry.change.stagedAt)}</KeyValue>
-    <KeyValue label="Staged by">{entry.change.stagedBy}</KeyValue>
-  </InspectorSection>
-{/if}
+{#if entry.change}<StagedChangeSection change={entry.change} />{/if}
 
 <InspectorSection title="What it allows">
   {#if entry.warning}<Notice tone="amber"><p>{entry.warning}</p></Notice>{/if}
@@ -77,7 +74,7 @@
     <DiscardButton change={entry.change} />
     <Button onclick={() => (codex.reviewing = true)}>Review draft</Button>
   </InspectorActions>
-{:else if entry.owner === "operator"}
+{:else if entry.owner === "operator" && can(user, "edit-sandbox")}
   <InspectorActions>
     {#if entry.status !== "missing"}
       <Button onclick={() => (confirming = { access: otherAccess })}>

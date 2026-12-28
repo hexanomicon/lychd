@@ -12,7 +12,7 @@ icon: material/draw-pen
     A Sigil is a named set of permissions. Setup creates three default Sigils, **Operator**, **Member**, and **Viewer**, and a user with **Manage access** can edit them or create more. **Owner** is a role, not a Sigil. A **major** permission covers a whole Altar area, such as **Run workflows**. A **minor** permission limits a major one to named items, such as running only the Release review workflow. [Users](users.md) shows who holds which Sigil, and this page defines what each one allows. Changes follow [Changing access](index.md#changing-access).
 
 !!! note "Design draft"
-    The mockups show the planned view. See [Current API](index.md#current-api) for what exists now.
+    Altar has this view on a mock API. See [Current API](index.md#current-api) for what exists now. The mockups came first, so the text is right where they differ.
 
 ## Purpose
 
@@ -112,11 +112,12 @@ The Inspector shows no list of missing permissions. A Sigil only allows, so anyt
 
 ![Edit Docs editor dialog adding Approve steps on the Update docs workflow and removing Use applications, with a preview saying the removal takes effect now for Ivo and the addition is staged](../../../assets/altar/nexus/sigils-edit.png)
 
-**New Sigil** and **Copy** open the editor with a copy of an existing Sigil. **Edit** opens the same editor for any Sigil, defaults included.
+**Copy** opens the editor with the permissions of an existing Sigil. **New Sigil** opens it empty, and **Start from** fills in the permissions of any Sigil. **Edit** opens the same editor for any Sigil, defaults included.
 
 | Field | Content |
 | --- | --- |
 | Name | Unique on the instance. It names the Sigil's Rune when created. |
+| Summary | An optional line that tells the Sigil apart in lists. |
 | Held by | The current holders, read only. Sigils are given in [Users](users.md). |
 | Permissions | A checklist by area. Atlas and Loom permissions offer **All** or **Only** with named items. Added and removed permissions are marked. |
 

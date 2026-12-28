@@ -6,6 +6,8 @@
 export class Resource<T> {
   data = $state.raw<T>();
   failed = $state(false);
+  /** Whether `data` may be older than the values that `load` read. */
+  loading = $state(true);
   readonly #load: () => Promise<T>;
   #latest = 0;
 
@@ -21,11 +23,14 @@ export class Resource<T> {
     // Answers can arrive out of order, so only the latest request may set the value.
     const request = ++this.#latest;
     this.failed = false;
+    this.loading = true;
     try {
       const data = await this.#load();
       if (request === this.#latest) this.data = data;
     } catch {
       if (request === this.#latest) this.failed = true;
+    } finally {
+      if (request === this.#latest) this.loading = false;
     }
   }
 }

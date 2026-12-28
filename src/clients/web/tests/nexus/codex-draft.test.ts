@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import { createMockApi } from "#mocks/index.ts";
 import { scenarios } from "#mocks/scenarios.ts";
-import { dialog, findRow, inspector, openPaths, queryRow, selectRow, sidebar } from "../support/paths.ts";
+import { dialog, findRow, inspector, queryRow, selectRow, sidebar } from "../support/nexus.ts";
+import { openPaths } from "../support/paths.ts";
 
 /** Open Paths with a new path and an access change in the draft. */
 async function openWithDraft() {

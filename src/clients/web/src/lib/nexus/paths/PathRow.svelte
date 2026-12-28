@@ -4,6 +4,7 @@
   import Chip from "#lib/components/controls/Chip.svelte";
   import type { IconName } from "#lib/components/controls/icons.ts";
   import ListRow from "#lib/components/list/ListRow.svelte";
+  import DraftValue from "#lib/nexus/codex/DraftValue.svelte";
   import type { Selection } from "#lib/state/selection.svelte.ts";
   import { isDirectory } from "./rules.ts";
   import { accessText, statusLabels } from "./wording.ts";
@@ -22,6 +23,7 @@
   {icon}
   name={entry.name}
   detail={entry.mountPath ? `${entry.path} → ${entry.mountPath}` : entry.path}
+  code
   selected={selection.key === entry.resolvedPath}
   struck={entry.status === "removal-staged"}
   onselect={(row) => selection.select(entry.resolvedPath, row)}
@@ -35,17 +37,9 @@
       {accessText[entry.access]}
     {/if}
     {#if entry.stagedAccess && entry.stagedAccess !== entry.access}
-      <small>Draft: {accessText[entry.stagedAccess]}</small>
+      <DraftValue text={accessText[entry.stagedAccess]} />
     {/if}
   </td>
   <td class="secondary">{entry.mountedIn.join(", ") || "None"}</td>
   <td><Chip text={status.text} tone={status.tone} dot={entry.owner === "operator"} /></td>
 </ListRow>
-
-<style>
-  small {
-    display: block;
-    color: var(--accent-text);
-    font-size: var(--size-label);
-  }
-</style>

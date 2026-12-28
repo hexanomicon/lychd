@@ -4,7 +4,8 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createMockApi } from "#mocks/index.ts";
 import { scenarios } from "#mocks/scenarios.ts";
-import { dialog, enterPath, findRow, inspector, openPaths, selectRow } from "../../support/paths.ts";
+import { dialog, findRow, inspector, selectRow } from "../../support/nexus.ts";
+import { enterPath, openPaths } from "../../support/paths.ts";
 
 const submitButton = () => dialog().getByRole<HTMLButtonElement>("button", { name: "Stage change" });
 

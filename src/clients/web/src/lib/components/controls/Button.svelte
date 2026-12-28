@@ -1,17 +1,24 @@
-<!-- @component A text button. -->
+<!-- @component A text button, or a link that looks like one. -->
 <script lang="ts">
   import type { HTMLButtonAttributes } from "svelte/elements";
 
   interface Props extends HTMLButtonAttributes {
     variant?: "plain" | "primary" | "danger";
+    /** Where it leads. A button without it acts in place. */
+    href?: string;
   }
 
-  let { variant = "plain", children, ...rest }: Props = $props();
+  let { variant = "plain", href, children, ...rest }: Props = $props();
 </script>
 
-<button type="button" class={variant} {...rest}>{@render children?.()}</button>
+{#if href}
+  <a {href} class={variant}>{@render children?.()}</a>
+{:else}
+  <button type="button" class={variant} {...rest}>{@render children?.()}</button>
+{/if}
 
 <style>
+  a,
   button {
     display: inline-flex;
     align-items: center;
@@ -25,6 +32,7 @@
     white-space: nowrap;
   }
 
+  a:hover,
   button:hover:not(:disabled) {
     border-color: var(--line-strong);
   }

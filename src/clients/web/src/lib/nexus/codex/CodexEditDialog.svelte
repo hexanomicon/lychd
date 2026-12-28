@@ -19,17 +19,32 @@
     ready?: boolean;
     /** Whether the change takes something away. */
     removes?: boolean;
+    /** Whether the change takes effect as it is saved: later, now, or only the part that takes something away. */
+    effect?: "later" | "now" | "both";
+    /** The text of the button. It names a change that is more than a saved edit. */
+    action?: string;
     onclose: () => void;
     children: Snippet;
   }
 
-  let { title, edit, ready = true, removes = false, onclose, children }: Props = $props();
+  let { title, edit, ready = true, removes = false, effect = "later", action, onclose, children }: Props = $props();
 
   const codex = getCodex();
   const formId = $props.id();
   // The host may have switched the mode since the last answer, so a failed reload makes it unknown again.
   const mode = $derived(codex.status.failed ? undefined : codex.status.data?.mode);
-  const action = $derived(mode === "locked" ? `Stage ${removes ? "removal" : "change"}` : "Save");
+  const label = $derived(
+    action ?? (mode === "locked" && effect === "later" ? `Stage ${removes ? "removal" : "change"}` : "Save"),
+  );
+  const note = $derived.by(() => {
+    if (!mode) return codex.status.failed ? "" : "Checking the Codex mode…";
+    if (effect === "now") return "This takes effect now.";
+    if (effect === "both") {
+      return `Removals take effect now. Additions wait for ${mode === "locked" ? "the host" : "a restart"}.`;
+    }
+    if (mode === "locked") return "The Codex is locked, so this change is staged.";
+    return `The Codex is writable, so this change is saved.${codex.waitsUntil ? " It waits for a restart." : ""}`;
+  });
   let dialog: Dialog | undefined;
 
   export function close(): void {
@@ -47,7 +62,7 @@
 </script>
 
 <Dialog bind:this={dialog} {title} closable={!edit.saving} {onclose}>
-  <form id={formId} onsubmit={submit}>
+  <form id={formId} novalidate onsubmit={submit}>
     {@render children()}
     {#if edit.error}
       <Notice tone="red"><p>{edit.error} Your change is still here, so you can try again.</p></Notice>
@@ -62,17 +77,12 @@
 
   {#snippet footer()}
     <p class={["outcome", mode]}>
-      {#if mode === "locked"}
-        <Icon name="clock" />The Codex is locked, so this change is staged.
-      {:else if mode === "writable"}
-        <Icon name="warning" />The Codex is writable, so this change is saved.
-      {:else if !codex.status.failed}
-        Checking the Codex mode…
-      {/if}
+      {#if mode}<Icon name={effect !== "later" ? "info" : mode === "locked" ? "clock" : "warning"} />{/if}
+      {note}
     </p>
     <Button disabled={edit.saving} onclick={close}>Cancel</Button>
     <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready || !mode}>
-      {edit.saving ? "Saving…" : action}
+      {edit.saving ? "Saving…" : label}
     </Button>
   {/snippet}
 </Dialog>

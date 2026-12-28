@@ -1,5 +1,5 @@
 /** The paths that Vessel and its jobs can open, as Nexus › Paths needs them. */
-import type { StagedChange } from "./codex.ts";
+import type { CodexState, StagedChange } from "./codex.ts";
 import type { components } from "./openapi";
 
 export type FolderListing = components["schemas"]["FolderListing"];
@@ -7,14 +7,7 @@ export type FolderEntry = components["schemas"]["FolderEntry"];
 
 export type PathAccess = "read-only" | "read-write" | "closed";
 
-export type PathStatus =
-  | "active"
-  | "missing"
-  | "staged"
-  | "removal-staged"
-  | "restart-required"
-  | "out-of-date"
-  | "built-in";
+export type PathStatus = CodexState | "active" | "missing" | "removal-staged" | "built-in";
 
 export interface PathEntry {
   name: string;

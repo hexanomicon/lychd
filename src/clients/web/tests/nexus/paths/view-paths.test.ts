@@ -5,7 +5,8 @@ import { expect, it } from "vitest";
 import type { PathStatus } from "#lib/api/paths.ts";
 import { createMockApi } from "#mocks/index.ts";
 import { scenarios } from "#mocks/scenarios.ts";
-import { findRow, inspector, openPaths, selectRow } from "../../support/paths.ts";
+import { findRow, inspector, selectRow } from "../../support/nexus.ts";
+import { openPaths } from "../../support/paths.ts";
 
 it("lists operator paths and LychD paths separately", async () => {
   openPaths();

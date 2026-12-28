@@ -29,7 +29,18 @@ npm --prefix src/clients/web run check  # check types and Svelte code
 npm --prefix src/clients/web run build  # write the static site to src/clients/web/build
 ```
 
-App code lives in `src/`, the mock API in `mocks/` and tests in `tests/`. Altar uses the mock API until Vessel serves the real one. Mock changes last until the browser tab closes. Add `?mock=writable`, `?mock=save-fails` or `?mock=reactor-down` to the address to see a writable Codex, a failed save or an unreachable Reactor. [Frontend](docs/covenants/15-frontend.md) explains the structure.
+App code lives in `src/`, the mock API in `mocks/` and tests in `tests/`. Altar uses the mock API until Vessel serves the real one. Mock changes last until the browser tab closes. Add a state from the table to the address, such as `?mock=writable`. [Frontend](docs/covenants/15-frontend.md) explains the structure.
+
+| State | What it shows |
+| --- | --- |
+| `writable` | A Codex that saves changes at once |
+| `restart-only` | A writable Codex that takes effect when Vessel restarts |
+| `save-fails` | A first save that fails |
+| `draft-refused` | A draft the host refused, and an expired sign-in link |
+| `reactor-down` | An unreachable Reactor |
+| `as-viewer` | Altar as a user who holds only the Viewer Sigil |
+| `as-manager` | Altar as a user who manages access but is not an Owner |
+| `solo` | An instance with only its owner |
 
 ### Altar API client
 

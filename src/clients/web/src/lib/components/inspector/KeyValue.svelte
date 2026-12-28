@@ -2,10 +2,20 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { label, children }: { label: string; children: Snippet } = $props();
+  interface Props {
+    label: string;
+    /** Turns the label into a link. */
+    href?: string;
+    children: Snippet;
+  }
+
+  let { label, href, children }: Props = $props();
 </script>
 
-<div><span>{label}</span><span class="value">{@render children()}</span></div>
+<div>
+  {#if href}<a {href}>{label}</a>{:else}<span>{label}</span>{/if}
+  <span class="value">{@render children()}</span>
+</div>
 
 <style>
   div {
@@ -14,6 +24,14 @@
     justify-content: space-between;
     gap: 12px;
     padding: 4px 0;
+  }
+
+  a {
+    color: var(--accent-text);
+  }
+
+  a:hover {
+    text-decoration: underline;
   }
 
   .value {
