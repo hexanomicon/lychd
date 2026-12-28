@@ -1,10 +1,10 @@
 /** Choosing a path to share, and the paths that are refused. */
 import { screen, within } from "@testing-library/svelte";
-import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
 import { createMockApi } from "#mocks/index.ts";
 import { scenarios } from "#mocks/scenarios.ts";
-import { dialog, enterPath, findRow, inspector, openPaths } from "../../support/paths.ts";
+import { dialog, enterPath, findRow, inspector, openPaths, selectRow } from "../../support/paths.ts";
 
 const submitButton = () => dialog().getByRole<HTMLButtonElement>("button", { name: "Stage change" });
 
@@ -94,6 +94,71 @@ it("keeps the path inside containers with the change", async () => {
   await user.click(within(await findRow("Music")).getByRole("button"));
 
   expect(inspector().getByText("Read only, mounted at /music")).toBeTruthy();
+});
+
+describe("when the path already has a Mount as", () => {
+  const mountAs = () => dialog().getByLabelText<HTMLInputElement>("Mount as");
+
+  /** Open the dialog with Music shared read-only at /music and Receipts at /receipts. */
+  async function openWithMounts(user: UserEvent, path: string): Promise<void> {
+    const api = createMockApi();
+    await api.paths.share({ path: "~/Music/", access: "read-only", mountPath: "/music" });
+    await api.paths.share({ path: "~/Documents/Receipts/", access: "read-only", mountPath: "/receipts" });
+    openPaths(api);
+    await enterPath(user, path);
+  }
+
+  async function changePath(user: UserEvent, path: string): Promise<void> {
+    await user.clear(dialog().getByLabelText("Path"));
+    await user.click(dialog().getByLabelText("Path"));
+    await user.paste(path);
+  }
+
+  it("keeps it when only the access changes", async () => {
+    const user = userEvent.setup();
+    await openWithMounts(user, "~/Music");
+    expect(mountAs().value).toBe("/music");
+
+    await user.click(dialog().getByRole("radio", { name: /Read and write/ }));
+    await expect.poll(() => submitButton().disabled).toBe(false);
+    await user.click(submitButton());
+
+    await selectRow(user, "Music");
+    expect(await inspector().findByText("Read and write, mounted at /music")).toBeTruthy();
+  });
+
+  it("removes it only when the field is emptied, and says so", async () => {
+    const user = userEvent.setup();
+    await openWithMounts(user, "~/Music/");
+
+    await user.clear(mountAs());
+    expect(await dialog().findByText("Containers no longer see it at /music.")).toBeTruthy();
+    await user.click(submitButton());
+
+    await selectRow(user, "Music");
+    await expect.poll(() => inspector().queryByText(/mounted at/)).toBeNull();
+  });
+
+  it("follows the chosen path", async () => {
+    const user = userEvent.setup();
+    await openWithMounts(user, "~/Music/");
+    await user.clear(mountAs());
+
+    await changePath(user, "~/Documents/Receipts/");
+    expect(mountAs().value).toBe("/receipts");
+    await changePath(user, "~/Documents/Invoices/");
+    expect(mountAs().value).toBe("");
+  });
+
+  it("does not replace what the user typed", async () => {
+    const user = userEvent.setup();
+    await openWithMounts(user, "~/Documents/Invoices/");
+    await user.type(mountAs(), "/mine");
+
+    await changePath(user, "~/Music/");
+
+    expect(mountAs().value).toBe("/mine");
+  });
 });
 
 it("still accepts a typed path when folders cannot be listed", async () => {

@@ -45,16 +45,26 @@
 
   const api = getApi();
   const home = untrack(() => snapshot.home);
-  const edit = new Edit<Required<ShareRequest>>({ path: "", access: "read-only", mountPath: "" }, (value) =>
-    api.paths.share(toRequest(value)),
+  // Without a `mountPath`, the field shows the one that the chosen path already has.
+  const edit: Edit<ShareRequest> = new Edit<ShareRequest>({ path: "", access: "read-only" }, () =>
+    api.paths.share(request),
   );
   let folder = $state(asDirectory(home));
   let dialog: CodexEditDialog;
 
-  const request = $derived(toRequest(edit.value));
-  const resolvedPath = $derived(expandHome(request.path, home));
+  const path = $derived(edit.value.path.trim());
+  const resolvedPath = $derived(expandHome(path, home));
+  const shared = $derived(
+    snapshot.entries.find((entry) => entry.owner === "operator" && samePath(entry.resolvedPath, resolvedPath)),
+  );
+  const mountPath = $derived(edit.value.mountPath ?? shared?.mountPath ?? "");
+  const request = $derived<ShareRequest>({
+    path,
+    access: edit.value.access,
+    mountPath: mountPath.trim() || undefined,
+  });
 
-  const found = new Resource(() => lookUp(request.path));
+  const found = new Resource(() => lookUp(path));
   // Vessel checks the path again when it saves, so a lookup that fails does not block the change.
   const checked = $derived(found.failed || found.data?.path === request.path);
   const refusal = $derived(
@@ -68,15 +78,14 @@
       rulesAfterDraft(snapshot.entries),
     );
     if (request.mountPath) lines.push({ tone: "info", text: `Containers see it at ${request.mountPath}.` });
+    if (shared?.mountPath && !samePath(shared.mountPath, request.mountPath ?? "")) {
+      lines.push({ tone: "warning", text: `Containers no longer see it at ${shared.mountPath}.` });
+    }
     if (found.failed) {
       lines.push({ tone: "warning", text: "This path could not be checked yet. Vessel checks it when it saves." });
     }
     return lines;
   });
-
-  function toRequest({ path, access, mountPath }: Required<ShareRequest>): ShareRequest {
-    return { path: path.trim(), access, mountPath: mountPath.trim() || undefined };
-  }
 
   /** Look a path up in its folder, to learn whether it exists and whether it is a folder itself. */
   async function lookUp(path: string): Promise<{ path: string; exists: boolean; entry?: FolderEntry }> {
@@ -87,14 +96,20 @@
     return { path, entry, exists: !!entry || !!listing?.truncated };
   }
 
-  function type(path: string): void {
+  function choose(path: string): void {
     edit.value.path = path;
+    // Emptying Mount as only counts for the path it was emptied for.
+    edit.value.mountPath ||= undefined;
+  }
+
+  function type(path: string): void {
+    choose(path);
     if (isAbsolute(path.trim())) folder = folderOf(expandHome(path.trim(), home));
   }
 
   function pick({ path, kind }: FolderEntry): void {
     const shown = shortenHome(path, home);
-    edit.value.path = kind === "folder" ? asDirectory(shown) : shown;
+    choose(kind === "folder" ? asDirectory(shown) : shown);
   }
 
   function show(entry: PathEntry): void {
@@ -117,7 +132,7 @@
     label="Mount as"
     placeholder={resolvedPath}
     hint="The path inside containers. Leave it empty to use the same path as on the host."
-    bind:value={edit.value.mountPath}
+    bind:value={() => mountPath, (value) => (edit.value.mountPath = value)}
   />
 
   {#if refusal}

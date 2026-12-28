@@ -98,7 +98,7 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 4. **After this change** describes the resulting access in plain words, including inherited access and whether the change will be staged or saved.
 5. **Stage change** in locked mode, or **Save** in writable mode, submits the change. Next to the button, a colored icon and one line state the outcome: **The Codex is locked, so this change is staged** or **The Codex is writable, so this change is saved**.
 
-If the Magus picks a path that is already shared with the other access mode, the change switches its access. Vessel checks the request again when it saves. The checks in the dialog only give early feedback. When Reactor cannot list directories, the Magus can still type a path, and the dialog says that it is not checked yet.
+If the Magus picks a path that is already shared with the other access mode, the change switches its access. **Mount as** then starts with the path’s current value. Emptying it returns the path to its host location. Vessel checks the request again when it saves. The checks in the dialog only give early feedback. When Reactor cannot list directories, the Magus can still type a path, and the dialog says that it is not checked yet.
 
 ### What cannot be shared
 
