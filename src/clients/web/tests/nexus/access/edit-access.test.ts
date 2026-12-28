@@ -219,7 +219,20 @@ it("keeps the role of the last Owner", async () => {
 
   expect(sigilBox("Owner").checked).toBe(true);
   expect(sigilBox("Owner").disabled).toBe(true);
-  expect(dialog().getByText("The last Owner keeps the role.")).toBeTruthy();
+  expect(dialog().getByText("The last Owner who has signed in keeps the role.")).toBeTruthy();
+});
+
+it("does not leave the instance to an Owner who has never signed in", async () => {
+  const user = userEvent.setup();
+  const api = createMockApi(scenarios.writable);
+  await api.access.editSigils("ivo", { owner: true, grants: [] });
+  openUsers(api);
+  expect((await findRow("Ivo")).textContent).toMatch(/Owner.*Invited/s);
+
+  await toggleSigils(user, "Magus", []);
+
+  expect(sigilBox("Owner").disabled).toBe(true);
+  await expect(api.access.editSigils("magus", { owner: false, grants: [] })).rejects.toThrow("last Owner");
 });
 
 it("takes a discarded new user out of the list", async () => {

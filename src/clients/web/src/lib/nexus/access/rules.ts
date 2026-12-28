@@ -195,13 +195,20 @@ export function refuseGrant(
     : "Only a Sigil whose permissions you also hold can be given.";
 }
 
-/** Whether nobody else can act as an Owner now. */
-export const isLastOwner = (user: Versions<Holding>, users: User[]): boolean =>
-  holdingInForce(user).owner && users.filter((each) => !each.ended && holdingInForce(each).owner).length === 1;
+/** A user as the Owner rules see them. Someone who is being added has no id and holds nothing yet. */
+export type OwnerCandidate = Versions<Holding> & Partial<Pick<User, "id">>;
+
+/**
+ * Whether nobody else can act as an Owner now.
+ * An invited Owner does not count, because the sign-in link may expire before anyone uses it.
+ */
+export const isLastOwner = (user: OwnerCandidate, users: User[]): boolean =>
+  holdingInForce(user).owner &&
+  !users.some((other) => other.id !== user.id && other.state === "active" && holdingInForce(other).owner);
 
 /** Explain why a user cannot be suspended or removed, or return undefined when they can. */
 export function refuseSuspension(user: User, users: User[], actor: SignedInUser): string | undefined {
-  if (isLastOwner(user, users)) return "The last Owner cannot be suspended or removed.";
+  if (isLastOwner(user, users)) return "The last Owner who has signed in cannot be suspended or removed.";
   return user.id === actor.id ? "You cannot suspend yourself. Sign out a lost device instead." : undefined;
 }
 
@@ -212,11 +219,11 @@ export const refuseLink = (user: Versions<Holding>, actor: SignedInUser): string
 /** Explain why the Owner role may not be given or taken away, or return undefined when it may. */
 export function refuseOwner(
   owner: boolean,
-  user: Versions<Holding>,
+  user: OwnerCandidate,
   users: User[],
   actor: SignedInUser,
 ): string | undefined {
-  if (!owner) return isLastOwner(user, users) ? "The last Owner keeps the role." : undefined;
+  if (!owner) return isLastOwner(user, users) ? "The last Owner who has signed in keeps the role." : undefined;
   const isKnown = !!user.active?.owner || !!user.draft?.owner;
   return isKnown || actor.owner ? undefined : "Only an Owner can make another Owner.";
 }
@@ -224,7 +231,7 @@ export function refuseOwner(
 /** Explain why Vessel would refuse a holding, or return undefined when it accepts it. */
 export const refuseHolding = (
   { owner, grants }: Holding,
-  user: Versions<Holding>,
+  user: OwnerCandidate,
   { users, sigils }: { users: User[]; sigils: Sigil[] },
   actor: SignedInUser,
 ): string | undefined =>

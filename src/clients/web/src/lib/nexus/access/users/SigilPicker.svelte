@@ -1,18 +1,18 @@
 <!-- @component Chooses the Owner role and the Sigils of a user, each Sigil with its own end date. -->
 <script lang="ts">
-  import type { Grant, Holding, Sigil, User, Versions } from "#lib/api/access.ts";
+  import type { Grant, Sigil, User } from "#lib/api/access.ts";
   import { getApi } from "#lib/api/context.ts";
   import CheckRow from "#lib/components/controls/CheckRow.svelte";
   import Notice from "#lib/components/controls/Notice.svelte";
   import TextField from "#lib/components/controls/TextField.svelte";
   import { isoDay } from "#lib/format.ts";
-  import { refuseGrant, refuseOwner } from "../rules.ts";
+  import { type OwnerCandidate, refuseGrant, refuseOwner } from "../rules.ts";
 
   interface Props {
     owner: boolean;
     grants: Grant[];
-    /** What the user holds without this edit. It is empty for a new user. */
-    held?: Versions<Holding>;
+    /** The user, with what they hold without this edit. It is empty for a new user. */
+    held?: OwnerCandidate;
     users: User[];
     sigils: Sigil[];
   }

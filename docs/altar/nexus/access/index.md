@@ -46,7 +46,7 @@ Access opens from the Nexus sidebar. From a user, the reader goes to that user's
 
 Installation creates the first user and makes that user an Owner. Most instances start with this one person, so Access must be useful before anyone else joins. For a single owner, Access is a security check rather than a list of people: it shows which devices are signed in, where Altar can be reached, and what sharing would allow. [Users](users.md#one-owner) shows this view.
 
-The last user with **Owner** cannot be suspended, removed, or lose the role. If the owner is locked out, an authorized operator runs `lychd recovery` on the host. The command prints a short-lived, single-use code and keeps only its hash, expiry, and target Owner in protected host storage. The owner enters the code in Altar, Vessel forwards it to the host for verification, and the host invalidates it once redeemed. Vessel cannot issue or verify a code on its own.
+The last user with **Owner** cannot be suspended, removed, or lose the role. An invited Owner does not count until the first sign-in, because the sign-in link may expire unused. If the owner is locked out, an authorized operator runs `lychd recovery` on the host. The command prints a short-lived, single-use code and keeps only its hash, expiry, and target Owner in protected host storage. The owner enters the code in Altar, Vessel forwards it to the host for verification, and the host invalidates it once redeemed. Vessel cannot issue or verify a code on its own.
 
 ## Changing access
 

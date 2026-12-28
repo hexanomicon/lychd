@@ -169,15 +169,21 @@ describe("who may be suspended", () => {
     id,
     name: id,
     active: { owner, grants: [] },
+    state: "active",
     devices: [],
     history: [],
     ...rest,
   });
+  const lin = user("lin", true);
 
-  it("protects the last Owner, without counting a suspended one", () => {
-    const suspended = user("ivo", true, { ended: { at: "", by: "", devices: 0, runs: [] } });
-    expect(refuseSuspension(user("lin", true), [user("lin", true), user("noor", true)], actor({}))).toBeUndefined();
-    expect(refuseSuspension(user("lin", true), [user("lin", true), suspended], actor({}))).toMatch(/last Owner/);
+  it("lets one of two Owners go", () => {
+    expect(refuseSuspension(lin, [lin, user("noor", true)], actor({}))).toBeUndefined();
+  });
+
+  it.each(["suspended", "invited"] as const)("protects the last Owner, without counting one who is %s", (state) => {
+    const other = user("ivo", true, { state });
+    expect(refuseSuspension(lin, [lin, other], actor({}))).toMatch(/last Owner/);
+    expect(refuseSuspension(other, [lin, other], actor({}))).toBeUndefined();
   });
 
   it("protects the account of the acting user", () => {

@@ -133,7 +133,7 @@ it("removes a user for good when the Codex is writable", async () => {
 });
 
 it.each([
-  ["the last Owner", "Magus", scenarios.usual, "The last Owner cannot be suspended or removed."],
+  ["the last Owner", "Magus", scenarios.usual, "The last Owner who has signed in cannot be suspended or removed."],
   ["one's own account", "Ada", scenarios["as-manager"], "You cannot suspend yourself. Sign out a lost device instead."],
 ])("does not suspend %s", async (_, name, scenario, reason) => {
   const user = userEvent.setup();
