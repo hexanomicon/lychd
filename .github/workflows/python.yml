@@ -59,6 +59,11 @@ jobs:
           make types
           git diff --exit-code -- src/clients/web/src/lib/api/openapi.d.ts
           npm --prefix src/clients/web run check
+      - name: Test and build Altar
+        if: runner.os == 'Linux'
+        run: |
+          npm --prefix src/clients/web test
+          npm --prefix src/clients/web run build
 
       - name: Build and test the installed wheel
         if: runner.os == 'Linux'

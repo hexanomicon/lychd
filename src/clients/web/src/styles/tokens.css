@@ -1,0 +1,57 @@
+/* Design tokens taken from the Altar mockups. Components use these names, never raw values. */
+:root {
+  /* Surfaces */
+  --surface-page: #0e0e10;
+  --surface-nav: #121214;
+  --surface-card: #16161a;
+  --surface-dialog: #17171c;
+  --surface-input: #111114;
+  --surface-raised: #1c1c22;
+  --surface-selected: #23223a;
+
+  /* Lines */
+  --line: #26262c;
+  --line-soft: #1e1e23;
+  --line-strong: #3a3a44;
+
+  /* Text */
+  --text: #ececef;
+  --text-muted: #9b9ba4;
+  --text-dim: #8a8a94; /* Lighter than the mockups, so small text stays readable. */
+
+  /* Accent and status. Each status has a text, background and border colour. */
+  --accent: #8b7cf6;
+  --accent-fill: #7363e6; /* Darker than the accent, so white text on it stays readable. */
+  --accent-text: #b9aefc;
+  --accent-bg: #23223a;
+  --accent-line: #5b50c8;
+  --green: #4ade80;
+  --green-bg: #11291b;
+  --green-line: #1f5a36;
+  --amber: #f2b552;
+  --amber-bg: #2d2410;
+  --amber-line: #6a5120;
+  --red: #f87171;
+  --red-bg: #2c1414;
+  --red-line: #6b2a2a;
+  --blue: #7cb7ff;
+  --blue-bg: #132235;
+  --blue-line: #284a70;
+
+  /* Type. Sizes use rem so they follow the browser's font size. */
+  --font-serif: "Iowan Old Style", "Palatino", Georgia, serif;
+  --font-sans: "Inter", -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SF Mono", Menlo, Consolas, monospace;
+  --size-label: 0.6875rem;
+  --size-small: 0.75rem;
+  --size-body: 0.8125rem;
+  --size-nav: 0.9375rem;
+  --size-heading: 1.4375rem;
+  --size-title: 1.875rem;
+  --size-display: 2.75rem;
+
+  /* Shape */
+  --radius: 7px;
+  --radius-large: 12px;
+  --radius-pill: 999px;
+}

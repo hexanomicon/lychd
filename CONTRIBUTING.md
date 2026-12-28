@@ -13,14 +13,38 @@ For backend work, start the application with Litestar.
 uv run --locked --extra server litestar --app lychd.app:create_app run --host 127.0.0.1 --port 7134
 ```
 
-Set the listener host, port, HTTP worker count, and reload on the Litestar command line. Use `uv run --locked lychd config-path` to locate `lychd.toml`. Set `[server.database].url` or `SERVER__DATABASE__URL` to enable PostgreSQL.
+Set the listener host, port, HTTP worker count, and reload on the Litestar command line. The [layout](docs/covenants/13-layout.md#user-directories) lists where `lychd.toml` lives on each OS. Set `[server.database].url` or `SERVER__DATABASE__URL` to enable PostgreSQL.
 The HTTP and Vite listeners reserve their configured ports even while stopped. Database connections and remote providers can target the same port number.
 Standalone CLI commands print their results to stdout. Diagnostic logs go to stderr as readable text on a terminal and as JSON when redirected.
 Server logs use JSON outside a terminal by default. Use `[server.logging].json_format` to choose the server log format explicitly.
 
+### Altar
+
+Altar is the SvelteKit client in `src/clients/web`. With Node.js 24 installed, `make deps` installs its locked dependencies.
+
+```sh
+npm --prefix src/clients/web run dev    # serve at http://127.0.0.1:5173
+npm --prefix src/clients/web test       # run the tests, no backend needed
+npm --prefix src/clients/web run check  # check types and Svelte code
+npm --prefix src/clients/web run build  # write the static site to src/clients/web/build
+```
+
+App code lives in `src/`, the mock API in `mocks/` and tests in `tests/`. Altar uses the mock API until Vessel serves the real one. Mock changes last until the browser tab closes. Add a state from the table to the address, such as `?mock=writable`. [Frontend](docs/covenants/15-frontend.md) explains the structure.
+
+| State | What it shows |
+| --- | --- |
+| `writable` | A Codex that saves changes at once |
+| `restart-only` | A writable Codex that takes effect when Vessel restarts |
+| `save-fails` | A first save that fails |
+| `draft-refused` | A draft the host refused, and an expired sign-in link |
+| `reactor-down` | An unreachable Reactor |
+| `as-viewer` | Altar as a user who holds only the Viewer Sigil |
+| `as-manager` | Altar as a user who manages access but is not an Owner |
+| `solo` | An instance with only its owner |
+
 ### Altar API client
 
-With Node.js 24 installed, `make deps` installs the locked Altar dependencies. After changing an HTTP endpoint, run `make types` to regenerate the TypeScript declarations from Vessel's OpenAPI schema and `npm --prefix src/clients/web run check` to check the client. Include the updated declarations in the same change as the endpoint.
+After changing an HTTP endpoint, run `make types` to regenerate the TypeScript declarations from Vessel's OpenAPI schema and `npm --prefix src/clients/web run check` to check the client. Include the updated declarations in the same change as the endpoint.
 
 ### Background worker
 
