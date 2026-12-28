@@ -20,6 +20,12 @@ Every edit in Sandbox, Animators, and Access is a Codex edit, so the [configurat
 | **Locked** (default) | Vessel adds the change to the one draft per deployment under `shared/`. The active Codex stays the same until the host applies the draft with the [Updater](../../covenants/12-configuration.md#applying-a-staged-edit). | **Staged**. The Nexus sidebar counts staged changes and opens **Review draft**, where **Discard this change** removes one. |
 | **Writable** | Vessel validates the change and writes it to the Codex, keeping other settings and comments. | **Active** once Vessel reloads, or **Restart required** where the deployment applies changes only at restart. |
 
+While the mode is unknown, because it is still loading or could not be loaded, Nexus blocks saving. After a failed load, the dialog offers a retry.
+
+While a save is running, the dialog cannot be closed, because a request that was sent cannot be taken back. If the save fails, the dialog explains why and can be cancelled again.
+
+When a view cannot be loaded again after a save, it keeps the last known values, warns that they may be out of date, and offers a retry.
+
 If the active Codex changed after the draft was staged, the Updater refuses it and the rows show **Out of date**. [When a change takes effect](../../covenants/12-configuration.md#when-a-change-takes-effect)
 
 ## Instance overview

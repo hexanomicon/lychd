@@ -18,9 +18,22 @@ The HTTP and Vite listeners reserve their configured ports even while stopped. D
 Standalone CLI commands print their results to stdout. Diagnostic logs go to stderr as readable text on a terminal and as JSON when redirected.
 Server logs use JSON outside a terminal by default. Use `[server.logging].json_format` to choose the server log format explicitly.
 
+### Altar
+
+Altar is the SvelteKit client in `src/clients/web`. With Node.js 24 installed, `make deps` installs its locked dependencies.
+
+```sh
+npm --prefix src/clients/web run dev    # serve at http://127.0.0.1:5173
+npm --prefix src/clients/web test       # run the tests, no backend needed
+npm --prefix src/clients/web run check  # check types and Svelte code
+npm --prefix src/clients/web run build  # write the static site to src/clients/web/build
+```
+
+App code lives in `src/`, the mock API in `mocks/` and tests in `tests/`. Altar uses the mock API until Vessel serves the real one. Mock changes last until the browser tab closes. Add `?mock=writable`, `?mock=save-fails` or `?mock=reactor-down` to the address to see a writable Codex, a failed save or an unreachable Reactor. [Frontend](docs/covenants/15-frontend.md) explains the structure.
+
 ### Altar API client
 
-With Node.js 24 installed, `make deps` installs the locked Altar dependencies. After changing an HTTP endpoint, run `make types` to regenerate the TypeScript declarations from Vessel's OpenAPI schema and `npm --prefix src/clients/web run check` to check the client. Include the updated declarations in the same change as the endpoint.
+After changing an HTTP endpoint, run `make types` to regenerate the TypeScript declarations from Vessel's OpenAPI schema and `npm --prefix src/clients/web run check` to check the client. Include the updated declarations in the same change as the endpoint.
 
 ### Background worker
 

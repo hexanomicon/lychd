@@ -13,6 +13,7 @@ icon: material/compass-rose
 
 | Term | Meaning |
 | --- | --- |
+| [Altar](../covenants/15-frontend.md) | The web client through which people use an instance. |
 | Animator | A handle for running a model locally or calling a remote provider. |
 | [Codex](../covenants/13-layout.md#user-directories) | The configuration directory containing `lychd.toml` and the Runes. |
 | [Coffin](../sepulcher/coffin.md) | A launcher that applies an OS sandbox profile to Vessel or a job and its descendants. |
