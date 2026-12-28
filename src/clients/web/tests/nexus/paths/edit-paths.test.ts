@@ -1,5 +1,5 @@
 /** What every edit in Paths has in common: saving, cancelling and trying again after a failure. */
-import { screen, within } from "@testing-library/svelte";
+import { fireEvent, screen, within } from "@testing-library/svelte";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { createMockApi } from "#mocks/index.ts";
@@ -114,6 +114,65 @@ it("applies a change at once when the Codex is writable", async () => {
 
   expect(await within(await findRow("Contracts")).findByText("Read and write")).toBeTruthy();
   expect(within(await findRow("Contracts")).getByText("Active")).toBeTruthy();
+});
+
+describe("while a change is being saved", () => {
+  const button = (name: string) => dialog().getByRole<HTMLButtonElement>("button", { name });
+
+  /** Stage an access change that Vessel answers only once `answer` is called, with an error to refuse it. */
+  async function beginSlowSave(user: UserEvent) {
+    const api = createMockApi();
+    const { share } = api.paths;
+    const { promise, resolve } = Promise.withResolvers<Error | undefined>();
+    api.paths.share = async (request) => {
+      const error = await promise;
+      if (error) throw error;
+      await share(request);
+    };
+    const { unmount } = openPaths(api);
+    await selectRow(user, "Projects");
+    await user.click(inspector().getByRole("button", { name: "Make read and write" }));
+    await user.click(button("Stage change"));
+    return { api, answer: resolve, unmount };
+  }
+
+  it("cannot be closed until the change is saved", async () => {
+    const user = userEvent.setup();
+    const { answer } = await beginSlowSave(user);
+
+    expect(button("Cancel").disabled).toBe(true);
+    expect(button("Close").disabled).toBe(true);
+    // Escape makes the browser send this event first, and closes the dialog unless it is prevented.
+    const closes = await fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    expect(closes).toBe(false);
+
+    answer(undefined);
+    expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("can be cancelled again once the save has failed", async () => {
+    const user = userEvent.setup();
+    const { answer } = await beginSlowSave(user);
+
+    answer(new Error("Vessel refused the change."));
+    expect((await dialog().findByRole("alert")).textContent).toContain("Vessel refused the change.");
+    await user.click(button("Cancel"));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(await findRow("Projects")).getByText("Active")).toBeTruthy();
+  });
+
+  it("finishes without an error after the view is left", async () => {
+    const user = userEvent.setup();
+    const { api, answer, unmount } = await beginSlowSave(user);
+
+    unmount();
+    answer(undefined);
+
+    // Vitest fails the run when closing the removed dialog throws.
+    await expect.poll(async () => (await api.codex.status()).staged).toHaveLength(1);
+  });
 });
 
 describe("while the Codex mode is unknown", () => {

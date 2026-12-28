@@ -22,6 +22,8 @@ Every edit in Sandbox, Animators, and Access is a Codex edit, so the [configurat
 
 While the mode is unknown, because it is still loading or could not be loaded, Nexus blocks saving. After a failed load, the dialog offers a retry.
 
+While a save is running, the dialog cannot be closed, because a request that was sent cannot be taken back. If the save fails, the dialog explains why and can be cancelled again.
+
 If the active Codex changed after the draft was staged, the Updater refuses it and the rows show **Out of date**. [When a change takes effect](../../covenants/12-configuration.md#when-a-change-takes-effect)
 
 ## Instance overview

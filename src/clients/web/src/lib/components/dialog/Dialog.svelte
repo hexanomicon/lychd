@@ -8,18 +8,20 @@
 
   interface Props {
     title: string;
+    /** Whether the dialog can be closed now. While it cannot, Escape and the Close button do nothing. */
+    closable?: boolean;
     /** Runs once the dialog has closed. Remove the dialog here. */
     onclose: () => void;
     children: Snippet;
     footer: Snippet;
   }
 
-  let { title, onclose, children, footer }: Props = $props();
+  let { title, closable = true, onclose, children, footer }: Props = $props();
   const id = $props.id();
   let element: HTMLDialogElement;
 
   export function close(): void {
-    element.close();
+    if (closable) element.close();
   }
 </script>
 
@@ -27,13 +29,18 @@
 <dialog
   bind:this={element}
   aria-labelledby={id}
+  closedby={closable ? "closerequest" : "none"}
   {onclose}
+  oncancel={(event) => {
+    // Browsers that do not know `closedby` still ask here before they close the dialog.
+    if (!closable) event.preventDefault();
+  }}
   onkeydown={(event) => event.stopPropagation()}
   {@attach (node) => node.showModal()}
 >
   <header>
     <h2 {id}>{title}</h2>
-    <IconButton icon="close" label="Close" onclick={close} />
+    <IconButton icon="close" label="Close" disabled={!closable} onclick={close} />
   </header>
   <div class="body">{@render children()}</div>
   <footer>{@render footer()}</footer>

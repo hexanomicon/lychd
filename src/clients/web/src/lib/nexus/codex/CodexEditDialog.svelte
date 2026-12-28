@@ -1,6 +1,7 @@
 <!--
   @component The dialog for every Nexus edit. It stages or saves the change, depending on the Codex mode.
   A failed save keeps the dialog open with everything the user entered. Nothing can be saved while the mode is unknown.
+  The dialog stays open while it saves, because a request that was sent cannot be taken back.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -29,10 +30,11 @@
   // The host may have switched the mode since the last answer, so a failed reload makes it unknown again.
   const mode = $derived(codex.status.failed ? undefined : codex.status.data?.mode);
   const action = $derived(mode === "locked" ? `Stage ${removes ? "removal" : "change"}` : "Save");
-  let dialog: Dialog;
+  let dialog: Dialog | undefined;
 
   export function close(): void {
-    dialog.close();
+    // Leaving the view removes the dialog, even while a save is still running.
+    dialog?.close();
   }
 
   async function submit(event: SubmitEvent): Promise<void> {
@@ -44,7 +46,7 @@
   }
 </script>
 
-<Dialog bind:this={dialog} {title} {onclose}>
+<Dialog bind:this={dialog} {title} closable={!edit.saving} {onclose}>
   <form id={formId} onsubmit={submit}>
     {@render children()}
     {#if edit.error}
@@ -68,7 +70,7 @@
         Checking the Codex mode…
       {/if}
     </p>
-    <Button onclick={close}>Cancel</Button>
+    <Button disabled={edit.saving} onclick={close}>Cancel</Button>
     <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready || !mode}>
       {edit.saving ? "Saving…" : action}
     </Button>
