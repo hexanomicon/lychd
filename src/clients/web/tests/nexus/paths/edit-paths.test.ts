@@ -1,7 +1,8 @@
 /** What every edit in Paths has in common: saving, cancelling and trying again after a failure. */
 import { fireEvent, screen, within } from "@testing-library/svelte";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { PathsSnapshot, ShareRequest } from "#lib/api/paths.ts";
 import { createMockApi } from "#mocks/index.ts";
 import { scenarios } from "#mocks/scenarios.ts";
 import { dialog, enterPath, findRow, inspector, openPaths, queryRow, selectRow } from "../../support/paths.ts";
@@ -124,16 +125,17 @@ describe("while a change is being saved", () => {
     const api = createMockApi();
     const { share } = api.paths;
     const { promise, resolve } = Promise.withResolvers<Error | undefined>();
-    api.paths.share = async (request) => {
+    const slowShare = vi.fn(async (request: ShareRequest) => {
       const error = await promise;
       if (error) throw error;
       await share(request);
-    };
+    });
+    api.paths.share = slowShare;
     const { unmount } = openPaths(api);
     await selectRow(user, "Projects");
     await user.click(inspector().getByRole("button", { name: "Make read and write" }));
     await user.click(button("Stage change"));
-    return { api, answer: resolve, unmount };
+    return { api, slowShare, answer: resolve, unmount };
   }
 
   it("cannot be closed until the change is saved", async () => {
@@ -149,6 +151,17 @@ describe("while a change is being saved", () => {
     answer(undefined);
     expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is saved only once when the button is pressed again", async () => {
+    const user = userEvent.setup();
+    const { slowShare, answer } = await beginSlowSave(user);
+
+    await user.click(button("Saving…"));
+    answer(undefined);
+
+    expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
+    expect(slowShare).toHaveBeenCalledTimes(1);
   });
 
   it("can be cancelled again once the save has failed", async () => {
@@ -250,6 +263,36 @@ it("warns that the list is old when it cannot be loaded again after a save", asy
   await user.click(main.getByRole("button", { name: "Try again" }));
 
   expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it.each([
+  ["an old list", (late: PromiseWithResolvers<PathsSnapshot>, old: PathsSnapshot) => late.resolve(old)],
+  ["a failure", (late: PromiseWithResolvers<PathsSnapshot>) => late.reject(new Error("Vessel did not answer"))],
+])("ignores %s that arrives after a newer list", async (_, answer) => {
+  const user = userEvent.setup();
+  const api = createMockApi();
+  const { list } = api.paths;
+  const old = await list();
+  const late = Promise.withResolvers<PathsSnapshot>();
+  openPaths(api);
+  const change = async (name: string): Promise<void> => {
+    await selectRow(user, name);
+    await user.click(inspector().getByRole("button", { name: /^Make read/ }));
+    await user.click(dialog().getByRole("button", { name: "Stage change" }));
+  };
+
+  await findRow("Projects");
+  api.paths.list = () => late.promise;
+  await change("Projects");
+  api.paths.list = list;
+  await change("site");
+  expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
+
+  answer(late, old);
+  // Nothing should change, so wait long enough for a wrong update to show.
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(within(await findRow("Projects")).getByText("Draft: Read and write")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 

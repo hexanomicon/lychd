@@ -188,6 +188,18 @@ it("keeps one rule for a file, even when it is typed like a folder", async () =>
   expect(screen.getAllByRole("row", { name: /^budget\.xlsx / })).toHaveLength(1);
 });
 
+it("stages a change of only the path inside containers", async () => {
+  const user = userEvent.setup();
+  openPaths();
+  await enterPath(user, "~/Projects/");
+  await user.type(dialog().getByLabelText("Mount as"), "/work");
+
+  await user.click(submitButton());
+
+  await selectRow(user, "Projects");
+  expect(await inspector().findByText("Read only, mounted at /work")).toBeTruthy();
+});
+
 it("still accepts a typed path when folders cannot be listed", async () => {
   const user = userEvent.setup();
   openPaths(createMockApi(scenarios["reactor-down"]));
