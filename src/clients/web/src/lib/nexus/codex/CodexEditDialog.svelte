@@ -1,6 +1,6 @@
 <!--
   @component The dialog for every Nexus edit. It stages or saves the change, depending on the Codex mode.
-  A failed save keeps the dialog open with everything the user entered.
+  A failed save keeps the dialog open with everything the user entered. Nothing can be saved while the mode is unknown.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -26,8 +26,9 @@
 
   const codex = getCodex();
   const formId = $props.id();
-  const locked = $derived(codex.status.data?.mode !== "writable");
-  const action = $derived(locked ? `Stage ${removes ? "removal" : "change"}` : "Save");
+  // The host may have switched the mode since the last answer, so a failed reload makes it unknown again.
+  const mode = $derived(codex.status.failed ? undefined : codex.status.data?.mode);
+  const action = $derived(mode === "locked" ? `Stage ${removes ? "removal" : "change"}` : "Save");
   let dialog: Dialog;
 
   export function close(): void {
@@ -36,7 +37,7 @@
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (ready && (await edit.submit())) {
+    if (ready && mode && (await edit.submit())) {
       codex.changed();
       close();
     }
@@ -49,15 +50,26 @@
     {#if edit.error}
       <Notice tone="red"><p>{edit.error} Your change is still here, so you can try again.</p></Notice>
     {/if}
+    {#if codex.status.failed}
+      <Notice tone="red">
+        <p>The Codex mode could not be loaded, so this change cannot be saved yet.</p>
+        <Button onclick={() => codex.status.refresh()}>Try again</Button>
+      </Notice>
+    {/if}
   </form>
 
   {#snippet footer()}
-    <p class={locked ? "locked" : "writable"}>
-      <Icon name={locked ? "clock" : "warning"} />
-      {locked ? "The Codex is locked, so this change is staged." : "The Codex is writable, so this change is saved."}
+    <p class={["outcome", mode]}>
+      {#if mode === "locked"}
+        <Icon name="clock" />The Codex is locked, so this change is staged.
+      {:else if mode === "writable"}
+        <Icon name="warning" />The Codex is writable, so this change is saved.
+      {:else if !codex.status.failed}
+        Checking the Codex mode…
+      {/if}
     </p>
     <Button onclick={close}>Cancel</Button>
-    <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready}>
+    <Button type="submit" form={formId} variant={removes ? "danger" : "primary"} disabled={!ready || !mode}>
       {edit.saving ? "Saving…" : action}
     </Button>
   {/snippet}
@@ -69,8 +81,7 @@
     gap: 14px;
   }
 
-  .locked,
-  .writable {
+  .outcome {
     display: flex;
     flex: 1;
     align-items: center;

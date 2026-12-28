@@ -116,6 +116,61 @@ it("applies a change at once when the Codex is writable", async () => {
   expect(within(await findRow("Contracts")).getByText("Active")).toBeTruthy();
 });
 
+describe("while the Codex mode is unknown", () => {
+  const noAnswer = () => Promise.reject(new Error("Vessel did not answer"));
+  const saveButton = () => dialog().getByRole<HTMLButtonElement>("button", { name: "Save" });
+
+  async function beginChange(user: UserEvent, name: string): Promise<void> {
+    await selectRow(user, name);
+    await user.click(inspector().getByRole("button", { name: /^Make read/ }));
+  }
+
+  it("blocks saving until the mode has loaded", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(scenarios.writable);
+    api.codex.status = () => new Promise(() => {});
+    openPaths(api);
+
+    await beginChange(user, "Contracts");
+
+    expect(saveButton().disabled).toBe(true);
+    expect(dialog().queryByText(/this change is (staged|saved)/)).toBeNull();
+  });
+
+  it("offers a retry when the mode cannot be loaded", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi(scenarios.writable);
+    const { status } = api.codex;
+    api.codex.status = noAnswer;
+    openPaths(api);
+    await beginChange(user, "Contracts");
+    expect((await dialog().findByRole("alert")).textContent).toContain("cannot be saved yet");
+    expect(saveButton().disabled).toBe(true);
+    expect(dialog().queryByText(/this change is (staged|saved)/)).toBeNull();
+
+    api.codex.status = status;
+    await user.click(dialog().getByRole("button", { name: "Try again" }));
+
+    expect(await dialog().findByText("The Codex is writable, so this change is saved.")).toBeTruthy();
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it("does not rely on the last known mode when it cannot be loaded again", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    openPaths(api);
+    await beginChange(user, "Projects");
+    api.codex.status = noAnswer;
+    await user.click(dialog().getByRole("button", { name: "Stage change" }));
+    expect(await within(await findRow("Projects")).findByText("Draft: Read and write")).toBeTruthy();
+
+    await beginChange(user, "site");
+
+    expect(await dialog().findByRole("alert")).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+  });
+});
+
 it("says which access remains through a shared parent", async () => {
   const user = userEvent.setup();
   openPaths();
