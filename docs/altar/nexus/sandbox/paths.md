@@ -86,6 +86,7 @@ The right panel keeps the tabs Altar uses everywhere: Bridge, Inspector, Termina
 - Selecting a row switches to the Inspector without closing the Bridge conversation, which stays one click away.
 - **Open in Files** opens the Files tab at the path, as Vessel sees it.
 - Escape closes the Inspector and returns focus to the selected row.
+- Saving or discarding a change keeps the focus in the right panel, even when the button that had it disappears.
 - In a narrow window, the Inspector replaces the list, and **Back** returns to the same row.
 
 ## Sharing a path

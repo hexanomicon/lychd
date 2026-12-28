@@ -253,6 +253,57 @@ it("warns that the list is old when it cannot be loaded again after a save", asy
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+describe("the focus stays in the side panel", () => {
+  const focusIsInPanel = () => screen.getByRole("complementary").contains(document.activeElement);
+
+  it("after a change is saved from the Inspector", async () => {
+    const user = userEvent.setup();
+    openPaths();
+    await selectRow(user, "Projects");
+    await user.click(inspector().getByRole("button", { name: "Make read and write" }));
+
+    await user.click(dialog().getByRole("button", { name: "Stage change" }));
+
+    expect(await inspector().findByRole("button", { name: "Discard this change" })).toBeTruthy();
+    expect(focusIsInPanel()).toBe(true);
+  });
+
+  it("after a new path is discarded and leaves the list", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    await api.paths.share({ path: "~/Music/", access: "read-only" });
+    openPaths(api);
+    await selectRow(user, "Music");
+
+    await user.click(inspector().getByRole("button", { name: "Discard this change" }));
+
+    expect(await inspector().findByText(/Select a path/)).toBeTruthy();
+    expect(focusIsInPanel()).toBe(true);
+  });
+
+  it("unless the user has moved it elsewhere", async () => {
+    const user = userEvent.setup();
+    const api = createMockApi();
+    await api.paths.share({ path: "~/Music/", access: "read-only" });
+    const { discard } = api.codex;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    api.codex.discard = async (id) => {
+      await promise;
+      await discard(id);
+    };
+    openPaths(api);
+    await selectRow(user, "Music");
+    await user.click(inspector().getByRole("button", { name: "Discard this change" }));
+    const share = screen.getByRole("button", { name: "Share path" });
+    share.focus();
+
+    resolve();
+
+    expect(await inspector().findByText(/Select a path/)).toBeTruthy();
+    expect(document.activeElement).toBe(share);
+  });
+});
+
 it("says which access remains through a shared parent", async () => {
   const user = userEvent.setup();
   openPaths();

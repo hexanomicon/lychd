@@ -1,9 +1,13 @@
-<!-- @component The right panel. Its tabs are the same across Altar, and the open view fills the Inspector. -->
+<!--
+  @component The right panel. Its tabs are the same across Altar, and the open view fills the Inspector.
+  Saving a change can replace the button that had the focus, so the panel then takes the focus itself.
+-->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Button from "#lib/components/controls/Button.svelte";
   import Icon from "#lib/components/controls/Icon.svelte";
   import IconButton from "#lib/components/controls/IconButton.svelte";
+  import { keepFocus } from "./keep-focus.ts";
 
   let { inspector, onback }: { inspector: Snippet; onback: () => void } = $props();
 
@@ -13,7 +17,7 @@
   }
 </script>
 
-<aside aria-label="Side panel">
+<aside aria-label="Side panel" {@attach keepFocus}>
   <header>
     <div class="back" {@attach focusWhenShown}><Button onclick={onback}>Back</Button></div>
     <IconButton icon="bridge" label="Bridge is not built yet" disabled />
@@ -33,6 +37,11 @@
     width: 365px;
     border-left: 1px solid var(--line-soft);
     background: var(--surface-nav);
+  }
+
+  /* The panel touches the window edge, which would cut off an outline around it. */
+  aside:focus-visible {
+    outline-offset: -2px;
   }
 
   header {
