@@ -55,7 +55,7 @@ class AppInit:
             AppConfig: The same configuration object after initialization.
 
         Raises:
-            ValueError: The database URL is invalid or uses an unsupported driver.
+            SecretFileError: PostgreSQL is enabled and its password file is missing or unusable.
         """
         from litestar import get
         from litestar.openapi.config import OpenAPIConfig
@@ -70,6 +70,8 @@ class AppInit:
         from lychd.domain.altar.nexus.sandbox.paths.controllers import build_paths_routes
         from lychd.domain.altar.nexus.security import NEXUS_SCHEMES
         from lychd.server.plugins import build_plugins
+        from lychd.server.readiness import build_ready_route
+        from lychd.server.startup import verify_database_on_startup
 
         # Application metadata and OpenAPI
         settings = self.settings
@@ -82,6 +84,10 @@ class AppInit:
         )
 
         app_config.plugins.extend(build_plugins(settings))
+        database_enabled = settings.database.uses_connection_fields
+        if database_enabled:
+            # An ordinary start never migrates, so a schema this release cannot use must stop it here.
+            app_config.on_startup.append(verify_database_on_startup)
 
         # HTTP middleware
         app_config.cors_config = build_cors_config(settings.web)
@@ -95,6 +101,7 @@ class AppInit:
                 get("/health", operation_id="health", description="Check whether Vessel is serving HTTP.", security=[])(
                     health
                 ),
+                build_ready_route(database=database_enabled),
                 build_nexus_file_route(paths, settings.web),
                 *build_paths_routes(paths, operator_token),
                 build_execution_route(self.execution or ExecutionSettings(), operator_token),

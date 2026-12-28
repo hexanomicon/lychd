@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from lychd.config.constants import APP_NAME
+from lychd.config.secret_files import SECRETS_DIR, read_secret_file
 
 if TYPE_CHECKING:
     from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
-    from sqlalchemy.engine import URL
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "db" / "migrations"
 
@@ -28,14 +28,6 @@ class DatabaseSettings(BaseModel):
             "When unset, explicit connection settings enable PostgreSQL."
         ),
     )
-    url: str | None = Field(
-        default=None,
-        repr=False,
-        description=(
-            "Connection URL normalized to asyncpg. Overrides individual connection fields when PostgreSQL is enabled. "
-            "lychd bind rejects it, because it always runs PostgreSQL itself."
-        ),
-    )
     host: str = Field(
         default="localhost",
         min_length=1,
@@ -46,8 +38,8 @@ class DatabaseSettings(BaseModel):
         default="lich",
         min_length=1,
         description=(
-            "Administrator role that a new PostgreSQL database starts with. A Vessel started outside bind "
-            "connects as this role. Vessel's container uses a role with fewer rights."
+            "Administrator role that a new PostgreSQL database starts with. Vessel's container connects "
+            "as a role with fewer rights, which lychd bind sets."
         ),
     )
     database: str = Field(default="lychd", min_length=1, description="Name of the database that Vessel uses.")
@@ -58,26 +50,51 @@ class DatabaseSettings(BaseModel):
     password_secret: str = Field(
         default="lychd_db_password",
         description=(
-            "Name of the Podman secret holding the administrator role's password. lychd bind hands it only to "
-            "the job that creates the database."
+            "Name of the secret that holds the password of the role in user. Vessel reads it from a file of "
+            "that name under /run/secrets, and nowhere else. lychd bind hands the administrator's password "
+            "only to the job that creates the database."
         ),
     )
-    password: str | None = Field(default=None, min_length=1, exclude=True, repr=False)
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_credentials(cls, data: object) -> object:
+        """Refuse a password or URL in the settings, with the place to put the password instead.
+
+        Args:
+            data (object): Raw settings before validation.
+
+        Returns:
+            object: The same data when it carries no credential.
+
+        Raises:
+            ValueError: A password or a connection URL was supplied.
+        """
+        # Narrowing a copy keeps the type of data, which is returned unchanged.
+        candidate: object = data
+        given = cast("dict[str, object]", candidate) if isinstance(candidate, dict) else {}
+        for name in ("password", "url"):
+            if name in given:
+                message = (
+                    f"server.database.{name} is not accepted, because a database credential never comes from "
+                    "settings, the environment or a URL. Put the password in a secret file and name the "
+                    "file in server.database.password_secret."
+                )
+                raise ValueError(message)
+        return data
 
     @property
     def uses_connection_fields(self) -> bool:
-        """Whether PostgreSQL is enabled and reached through host, port, user, database and password.
+        """Whether PostgreSQL is enabled and reached through host, port, user, database and a password file.
 
         Returns:
-            bool: False for the memory profile, when url is set, or when nothing enables PostgreSQL.
+            bool: False for the memory profile or when nothing enables PostgreSQL.
         """
-        if self.profile == "memory" or self.url is not None:
+        if self.profile == "memory":
             return False
         # Explicit connection settings opt into PostgreSQL even when the profile is omitted.
-        return (
-            self.profile == "postgres"
-            or self.password is not None
-            or bool(self.model_fields_set.intersection({"host", "port", "user", "database"}))
+        return self.profile == "postgres" or bool(
+            self.model_fields_set.intersection({"host", "port", "user", "database", "password_secret"})
         )
 
     echo: bool = Field(default=False, description="Log SQL statements through SQLAlchemy.")
@@ -104,37 +121,35 @@ class DatabaseSettings(BaseModel):
 
 
 # --8<-- [start:database-config-docstring]
-def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig | None:
+def build_database_config(settings: DatabaseSettings, secrets_dir: Path = SECRETS_DIR) -> SQLAlchemyAsyncConfig | None:
     """Build database configuration without opening a connection.
 
+    The password comes from the secret file named by password_secret and from nowhere else.
+
     Args:
-        settings (DatabaseSettings): Profile, connection URL or fields, and engine pool options.
+        settings (DatabaseSettings): Profile, connection fields, the password file name and engine pool options.
+        secrets_dir (Path): Folder that holds the mounted secret files.
 
     Returns:
         SQLAlchemyAsyncConfig | None: Async PostgreSQL configuration, or None for the memory
             profile or when no PostgreSQL profile or connection details were supplied.
 
     Raises:
-        ValueError: The selected database URL cannot be parsed or names an unsupported driver.
+        SecretFileError: PostgreSQL is enabled and the password file is missing or unusable.
     """
     # --8<-- [end:database-config-docstring]
-    if settings.profile == "memory":
+    if not settings.uses_connection_fields:
         return None
-    if settings.url is not None:
-        url = _asyncpg_url(settings.url)
-    elif settings.uses_connection_fields:
-        from sqlalchemy.engine import URL
+    from sqlalchemy.engine import URL
 
-        url = URL.create(
-            "postgresql+asyncpg",
-            username=settings.user,
-            password=settings.password,
-            host=settings.host,
-            port=settings.port,
-            database=settings.database,
-        )
-    else:
-        return None
+    url = URL.create(
+        "postgresql+asyncpg",
+        username=settings.user,
+        password=read_secret_file(settings.password_secret, secrets_dir),
+        host=settings.host,
+        port=settings.port,
+        database=settings.database,
+    )
 
     from advanced_alchemy.extensions.litestar import (
         AlembicAsyncConfig,
@@ -169,34 +184,6 @@ def build_database_config(settings: DatabaseSettings) -> SQLAlchemyAsyncConfig |
             json_deserializer=decode_json,
         ),
     )
-
-
-def _asyncpg_url(value: str) -> URL:
-    """Normalize a PostgreSQL connection URL to the asyncpg driver.
-
-    Args:
-        value (str): Connection URL using postgres, postgresql, or postgresql+asyncpg.
-
-    Returns:
-        URL: Parsed connection URL with the asyncpg driver selected.
-
-    Raises:
-        ValueError: The input cannot be parsed or names an unsupported driver.
-    """
-    from sqlalchemy.engine import make_url
-    from sqlalchemy.exc import ArgumentError
-
-    try:
-        url = make_url(value)
-    except (ArgumentError, ValueError):
-        message = "server.database.url must be a PostgreSQL connection URL"
-        raise ValueError(message) from None
-
-    if url.drivername not in {"postgres", "postgresql", "postgresql+asyncpg"}:
-        message = "server.database.url must use PostgreSQL with asyncpg"
-        raise ValueError(message)
-
-    return url.set(drivername="postgresql+asyncpg")
 
 
 def _encode_json(value: Any) -> str:

@@ -1,6 +1,6 @@
 ---
 title: Setups
-description: Linux walkthrough for running Vessel and PostgreSQL with bind, and for running Vessel from a checkout until its image exists.
+description: Linux walkthrough for running Vessel and PostgreSQL with bind, and for building the Vessel image from a checkout.
 icon: material/transit-connection-variant
 ---
 
@@ -29,7 +29,7 @@ A `port` other than the default needs an [approval](../sepulcher/extensions/rune
 ports = [15432]
 ```
 
-1. The operator stores four different values in Podman secrets. Bind does not create secrets, and no value belongs in the Codex.
+1. A contributor [builds the Vessel image](#building-the-vessel-image) first. The operator stores four different values in Podman secrets. Bind does not create secrets, and no value belongs in the Codex.
     - `lychd_db_password` — the database administrator's password
     - `lychd_db_owner_password` — the password for the migration job
     - `lychd_db_runtime_password` — the password for Vessel
@@ -38,16 +38,21 @@ ports = [15432]
 3. `lychd bind` registers `lychd-provision.service`, `lychd-postgres.service`, `lychd-migrate.service`, `lychd-vessel.service` and `lychd-network.service`, and starts none of them.
 4. `systemctl --user start lychd-provision.service` creates the database and its roles. This is needed once.
 5. `systemctl --user start lychd-postgres.service` returns once PostgreSQL accepts connections.
-6. After the [first migration](startup.md#starting-the-services), `systemctl --user start lychd-vessel.service` starts Vessel. It responds at `http://127.0.0.1:7134/health`.
+6. After the [first migration](startup.md#starting-the-services), `systemctl --user start lychd-vessel.service` starts Vessel and returns once it responds at `http://127.0.0.1:7134/health`.
 
-## Vessel from a checkout
+## Building the Vessel image
 
-!!! note "Until the image exists"
-    The [Vessel image](https://github.com/hexanomicon/lychd/issues/19) is not built yet, so step 6 above cannot work. Contributors can run Vessel directly against the PostgreSQL that bind registered.
-
-The contributor follows steps 1 to 5 and leaves `lychd-vessel.service` stopped. `SERVER__DATABASE__USER` is `lychd_owner`, and the value of `lychd_db_owner_password` goes into `SERVER__DATABASE__PASSWORD`, which also enables PostgreSQL. Vessel then connects as the table owner to `localhost` at the `port` in `lychd.toml`.
+Bind runs `localhost/lychd:latest`, which Podman never downloads. A contributor builds it from a checkout with `make image`, and then runs `lychd bind` again so that the generated files pin the new build.
 
 ```sh
-litestar --app lychd.app:create_app database upgrade --no-prompt
-litestar --app lychd.app:create_app run --host 127.0.0.1 --port 7134
+make image
+lychd bind
+```
+
+The image holds no credential and no `lychd.toml`. The migration job runs `lychd db prepare` as `lychd_owner`, and Vessel runs `python -m lychd.runtime` as `lychd_runtime`. Each reads its password from the file that bind mounts under `/run/secrets`.
+
+A Vessel with PostgreSQL therefore always runs in this image. A database password is never a setting, so `SERVER__DATABASE__PASSWORD` and `SERVER__DATABASE__URL` are refused. A contributor who needs Vessel on the host without a database sets `SERVER__DATABASE__PROFILE=memory`.
+
+```sh
+SERVER__DATABASE__PROFILE=memory litestar --app lychd.app:create_app run --host 127.0.0.1 --port 7134
 ```

@@ -58,7 +58,7 @@ def test_http_routes_declare_access() -> None:
         for handler in route.route_handlers:
             if not handler.fn.__module__.startswith("lychd."):
                 continue
-            if route.path == "/health" and handler.http_methods == {"GET"}:
+            if route.path in {"/health", "/health/ready"} and handler.http_methods == {"GET"}:
                 assert handler.security == []
             else:
                 assert handler.security, route.path

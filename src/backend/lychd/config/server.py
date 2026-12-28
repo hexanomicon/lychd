@@ -1,9 +1,9 @@
 """Define the settings for the [server] table and its web, logging, and jobs sections."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from litestar.data_extractors import RequestExtractorField, ResponseExtractorField
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from lychd.config.constants import APP_NAME, DEFAULT_SERVER_HOST, DEFAULT_SERVER_PORT
 from lychd.config.db import DatabaseSettings
@@ -31,14 +31,10 @@ class WebSettings(BaseModel):
     )
     secret_key_secret: str = Field(
         default="lychd_app_secret_key",
-        description="Name of the Podman secret that holds the application key.",
-    )
-    secret_key: SecretStr | None = Field(
-        default=None,
-        min_length=1,
-        exclude=True,
-        repr=False,
-        description="Signing key for CSRF tokens. The application enables CSRF when the key is set.",
+        description=(
+            "Name of the secret that holds the application key. Vessel reads it from a file of that name "
+            "under /run/secrets and nowhere else, and enables CSRF protection when the file exists."
+        ),
     )
     csrf_cookie_name: str = Field(default="csrftoken", description="Name of the cookie that carries the CSRF token.")
     csrf_cookie_secure: bool = Field(default=False, description="Require HTTPS when browsers send the CSRF cookie.")
@@ -56,6 +52,31 @@ class WebSettings(BaseModel):
         repr=False,
         description="Operator bearer token for Nexus sandbox settings and directory selection. Omission disables access.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def refuse_application_key(cls, data: object) -> object:
+        """Refuse the application key in the settings, with the place to put it instead.
+
+        Args:
+            data (object): Raw settings before validation.
+
+        Returns:
+            object: The same data when it carries no key.
+
+        Raises:
+            ValueError: A key was supplied as a setting.
+        """
+        # Narrowing a copy keeps the type of data, which is returned unchanged.
+        candidate: object = data
+        given = cast("dict[str, object]", candidate) if isinstance(candidate, dict) else {}
+        if "secret_key" in given:
+            message = (
+                "server.web.secret_key is not accepted, because the application key never comes from settings "
+                "or the environment. Put the key in a secret file and name the file in server.web.secret_key_secret."
+            )
+            raise ValueError(message)
+        return data
 
 
 class LoggingSettings(BaseModel):

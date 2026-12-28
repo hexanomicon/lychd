@@ -9,6 +9,8 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from lychd.db.grants import runtime_grant_sql
+
 config = cast("AlembicCommandConfig", context.config)
 
 
@@ -30,6 +32,8 @@ def run_migrations(connection: Connection | None = None) -> None:
     )
     with context.begin_transaction():
         context.run_migrations()
+        # The runtime role may read the revision and never change it, even when a later migration fails.
+        context.execute(runtime_grant_sql(config.version_table_name, ("SELECT",)))
 
 
 async def run_migrations_online() -> None:

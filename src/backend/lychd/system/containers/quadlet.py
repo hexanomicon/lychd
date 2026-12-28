@@ -162,15 +162,29 @@ def _container_keys(
         yield "Environment", _quote(f"{name}={value}")
     for secret in service.secrets:
         yield "Secret", f"{secret.name},type=mount"
+    yield from _lifecycle_keys(service)
+    yield "Label", label
+    if service.args:
+        yield "Exec", _exec(service, problems)
+
+
+def _lifecycle_keys(service: ContainerService) -> Iterable[tuple[str, str]]:
+    """Say when the service counts as started and how long it gets to stop.
+
+    Args:
+        service (ContainerService): Service to describe.
+
+    Yields:
+        tuple[str, str]: Key and value.
+    """
     if service.ready_command is not None:
         # The regular check alone first runs after its 30-second interval.
         yield "HealthCmd", service.ready_command
         yield "HealthStartupCmd", service.ready_command
         yield "HealthStartupInterval", "1s"
         yield "Notify", "healthy"
-    yield "Label", label
-    if service.args:
-        yield "Exec", _exec(service, problems)
+    if service.stop_timeout is not None:
+        yield "StopTimeout", str(service.stop_timeout)
 
 
 def _image_keys(service: ContainerService) -> Iterable[tuple[str, str]]:

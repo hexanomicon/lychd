@@ -10,6 +10,7 @@ from lychd.config.codex import Codex
 from lychd.config.runes.animation import SoulstoneConfig
 from lychd.config.runes.base import RuneConfig
 from lychd.config.settings import LychdSettings, SettingsDocument
+from lychd.runtime import SupervisorConfig
 from lychd.system.containers.definitions import DeploymentError, Mount, PublishedPort, SecretFile
 from lychd.system.containers.deployment import (
     CONTAINER_LISTEN_HOST,
@@ -58,6 +59,20 @@ def test_defaults_declare_postgres_vessel_and_their_jobs() -> None:
     assert vessel.environment["LITESTAR_PORT"] == "7134"
     assert vessel.requires == ("lychd-postgres",)
     assert deployment.volumes == ()
+
+
+@pytest.mark.unit
+def test_vessel_reports_readiness_and_has_time_to_stop() -> None:
+    """Check liveness on the configured port, and outlast the supervisor's own stop limits."""
+    vessel = build_deployment(_codex({"server": {"port": 8123}}), PATHS).services[-1]
+
+    assert vessel.ready_command is not None
+    assert "8123" in vessel.ready_command
+    # /health/ready also fails while the Ghoul is down, and systemd would stop a Vessel that still serves.
+    assert "'/health'" in vessel.ready_command
+    limits = SupervisorConfig(http_command=(), ghoul_command=())
+    assert vessel.stop_timeout is not None
+    assert limits.drain_timeout + limits.stop_timeout < vessel.stop_timeout < 90
 
 
 @pytest.mark.unit
@@ -199,7 +214,7 @@ def test_migration_runs_only_on_request() -> None:
 @pytest.mark.unit
 @pytest.mark.parametrize(
     ("setting", "value"),
-    [("url", "postgresql://lich:hidden@db.example/lychd"), ("profile", "memory"), ("host", "db.example")],
+    [("profile", "memory"), ("host", "db.example")],
 )
 def test_other_databases_are_rejected(setting: str, value: str) -> None:
     """Refuse to replace the database an operator configured with a new, empty one.
@@ -210,10 +225,8 @@ def test_other_databases_are_rejected(setting: str, value: str) -> None:
     """
     codex = _codex({"server": {"database": {setting: value}}})
 
-    with pytest.raises(DeploymentError, match=rf"server\.database\.{setting}: ") as error:
+    with pytest.raises(DeploymentError, match=rf"server\.database\.{setting}: "):
         build_deployment(codex, PATHS)
-
-    assert "hidden" not in str(error.value)
 
 
 @pytest.mark.unit

@@ -1,0 +1,19 @@
+# Keep the build context to what the Containerfile copies, and keep secrets and local files out of it.
+*
+!Containerfile
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!container/
+!src/backend/
+
+# Inside the allowed folders.
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+src/backend/tests
+.env
+.env.*
+lychd.toml

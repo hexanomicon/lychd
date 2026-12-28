@@ -4,14 +4,19 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from lychd.db.grants import grant_runtime_access
+
 revision = "0001_queue_tables"
 down_revision = None
 branch_labels = None
 depends_on = None
 
 
+QUEUE_TABLES = ("queue_task", "queue_task_event_history", "queue_maintenance", "queue_task_reservation")
+
+
 def upgrade() -> None:
-    """Create the queue tables, constraints and worker lookup indexes."""
+    """Create the queue tables, constraints and worker lookup indexes, then open each to the runtime role."""
     op.create_table(
         "queue_task",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -127,6 +132,10 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name="pk_queue_task_reservation"),
         sa.UniqueConstraint("identity_key", name="uq_queue_task_reservation_identity_key"),
     )
+
+    # The tables and their grants commit together, so a failed migration leaves the runtime role no access.
+    for table in QUEUE_TABLES:
+        grant_runtime_access(table)
 
 
 def downgrade() -> None:

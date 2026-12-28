@@ -102,6 +102,8 @@ class ContainerService:
             becomes inside the container. None keeps the invoking user's own IDs.
         ready_command (str | None): Shell command that succeeds inside the container once it accepts
             work. The service counts as started only then. None counts it as soon as it runs.
+        stop_timeout (int | None): Seconds the container gets to stop by itself before the engine kills it.
+            None keeps the engine's default.
         requires (tuple[str, ...]): IDs of services that must have started first. Starting this
             service starts them too, and stopping one of them stops this service.
         after (tuple[str, ...]): IDs of services to wait for if they are starting anyway. This service
@@ -128,6 +130,7 @@ class ContainerService:
     keep_user: bool = False
     container_user: int | None = None
     ready_command: str | None = None
+    stop_timeout: int | None = None
     requires: tuple[str, ...] = ()
     after: tuple[str, ...] = ()
     one_shot: bool = False

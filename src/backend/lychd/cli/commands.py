@@ -196,3 +196,13 @@ def cli(ctx: click.Context) -> None:
     """
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
+
+
+def _register_database_commands() -> None:
+    """Add the `db` group. Its heavy imports happen only when a `db` command runs."""
+    from lychd.cli.db import db_group
+
+    cli.add_command(db_group)
+
+
+_register_database_commands()
