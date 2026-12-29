@@ -39,7 +39,7 @@ def test_config_path_prints_only_settings_path(tmp_path: Path, monkeypatch: pyte
         monkeypatch (pytest.MonkeyPatch): Provides an isolated runtime layout.
     """
     config = tmp_path / "config"
-    monkeypatch.setattr(paths, "get_paths", lambda: paths.SystemPaths(config, tmp_path / "data", tmp_path / "cache"))
+    monkeypatch.setattr(paths, "get_paths", lambda: paths.SystemRoots(config, tmp_path / "data", tmp_path / "cache"))
 
     result = CliRunner().invoke(commands.cli, ["config-path"])
 
@@ -49,7 +49,7 @@ def test_config_path_prints_only_settings_path(tmp_path: Path, monkeypatch: pyte
 
 
 @pytest.fixture
-def layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> paths.SystemPaths:
+def layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> paths.SystemRoots:
     """Point the CLI at empty configuration and cache directories.
 
     Args:
@@ -57,9 +57,9 @@ def layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> paths.SystemPaths
         monkeypatch (pytest.MonkeyPatch): Replaces the path lookup for the test.
 
     Returns:
-        paths.SystemPaths: The isolated layout.
+        paths.SystemRoots: The isolated layout.
     """
-    resolved = paths.SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
+    resolved = paths.SystemRoots(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
     monkeypatch.setattr(paths, "get_paths", lambda: resolved)
     return resolved
 
@@ -150,11 +150,11 @@ def registrar(monkeypatch: pytest.MonkeyPatch) -> FakeRegistrar:
 
 
 @pytest.mark.unit
-def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+def test_bind_registers_and_shows_who_runs_each_animator(layout: paths.SystemRoots, registrar: FakeRegistrar) -> None:
     """Apply the Quadlets and name the owner of each Animator.
 
     Args:
-        layout (paths.SystemPaths): Isolated configuration directory.
+        layout (paths.SystemRoots): Isolated configuration directory.
         registrar (FakeRegistrar): Receives the definitions.
     """
     runes = layout.config / "runes" / "animators"
@@ -203,11 +203,11 @@ def test_dry_run_applies_nothing(registrar: FakeRegistrar, command: str) -> None
 
 
 @pytest.mark.unit
-def test_bind_changes_nothing_without_approval(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+def test_bind_changes_nothing_without_approval(layout: paths.SystemRoots, registrar: FakeRegistrar) -> None:
     """Name the setting, the value and the file to edit, and register nothing.
 
     Args:
-        layout (paths.SystemPaths): The isolated layout.
+        layout (paths.SystemRoots): The isolated layout.
         registrar (FakeRegistrar): Records the applied sets.
     """
     layout.config.mkdir(parents=True, exist_ok=True)
@@ -221,11 +221,11 @@ def test_bind_changes_nothing_without_approval(layout: paths.SystemPaths, regist
 
 
 @pytest.mark.unit
-def test_bind_changes_nothing_for_another_database(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+def test_bind_changes_nothing_for_another_database(layout: paths.SystemRoots, registrar: FakeRegistrar) -> None:
     """Report an external database beside other problems, and register nothing.
 
     Args:
-        layout (paths.SystemPaths): The isolated layout.
+        layout (paths.SystemRoots): The isolated layout.
         registrar (FakeRegistrar): Records the applied sets.
     """
     layout.config.mkdir(parents=True, exist_ok=True)
@@ -286,11 +286,11 @@ def test_unbind_applies_an_empty_set(registrar: FakeRegistrar) -> None:
 
 
 @pytest.mark.unit
-def test_bind_reports_every_problem_and_changes_nothing(layout: paths.SystemPaths, registrar: FakeRegistrar) -> None:
+def test_bind_reports_every_problem_and_changes_nothing(layout: paths.SystemRoots, registrar: FakeRegistrar) -> None:
     """List a port conflict together with a value that only the Quadlet writer rejects.
 
     Args:
-        layout (paths.SystemPaths): Isolated configuration directory.
+        layout (paths.SystemRoots): Isolated configuration directory.
         registrar (FakeRegistrar): Must receive nothing.
     """
     rune = layout.config / "runes" / "animators" / "soulstones" / "qwen.toml"

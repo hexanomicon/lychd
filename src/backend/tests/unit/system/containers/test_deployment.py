@@ -20,9 +20,9 @@ from lychd.system.containers.deployment import (
     RUNTIME_SECRET,
     build_deployment,
 )
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
-PATHS = SystemPaths(Path("/home/magus/.config/lychd"), Path("/home/magus/.local/share/lychd"), Path("/cache"))
+PATHS = SystemRoots(Path("/home/magus/.config/lychd"), Path("/home/magus/.local/share/lychd"), Path("/cache"))
 PINNED = "example.org/runtime@sha256:0123"
 
 

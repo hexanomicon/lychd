@@ -20,7 +20,7 @@ from lychd.system.constants import (
 )
 from lychd.system.layout.filesystems.base import Filesystem
 from lychd.system.layout.schemas import LayoutEntry, LayoutReport, PathSpec, Root, Storage, UninstallScope
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 # Parents come before children. The config and data roots and postgres/ are left out because several
 # scopes share them, so no single scope may remove them.
@@ -42,12 +42,12 @@ LAYOUT: Final[tuple[PathSpec, ...]] = (
 class LayoutService:
     """Compare the layout with the disk for one user."""
 
-    def __init__(self, filesystem: Filesystem, roots: SystemPaths) -> None:
+    def __init__(self, filesystem: Filesystem, roots: SystemRoots) -> None:
         """Bind the service to a platform adapter and one user's directories.
 
         Args:
             filesystem (Filesystem): Adapter that does all disk access.
-            roots (SystemPaths): Directories returned by `get_paths()`.
+            roots (SystemRoots): Directories returned by `get_paths()`.
         """
         self._filesystem = filesystem
         self._roots = roots

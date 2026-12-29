@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from lychd.system.paths import SystemPaths, get_config_dir, get_config_path, get_paths, get_runes_dir
+from lychd.system.paths import SystemRoots, get_config_dir, get_config_path, get_paths, get_runes_dir
 
 
 @pytest.mark.unit
@@ -23,15 +23,15 @@ def test_native_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(override))
     monkeypatch.setenv("XDG_DATA_HOME", "relative")
     monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
-    monkeypatch.setenv("APPDATA", str(override))
-    monkeypatch.setenv("LOCALAPPDATA", "relative")
+    monkeypatch.setenv("WIN_PD_OVERRIDE_APPDATA", str(override))
+    monkeypatch.setenv("WIN_PD_OVERRIDE_LOCAL_APPDATA", str(home / "AppData/Local"))
 
     support = home / "Library/Application Support/lychd"
     local = home / "AppData/Local/lychd"
     expected = {
-        "linux": SystemPaths(override / "lychd", home / ".local/share/lychd", home / ".cache/lychd"),
-        "darwin": SystemPaths(support, support, home / "Library/Caches/lychd"),
-        "win32": SystemPaths(override / "lychd", local, local / "Cache"),
+        "linux": SystemRoots(override / "lychd", home / ".local/share/lychd", home / ".cache/lychd"),
+        "darwin": SystemRoots(override / "lychd", support, home / "Library/Caches/lychd"),
+        "win32": SystemRoots(override / "lychd", local, local / "Cache"),
     }
 
     layout = get_paths()

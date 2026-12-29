@@ -10,22 +10,22 @@ from lychd.config.codex import Codex
 from lychd.config.runes.animation import SoulstoneConfig
 from lychd.config.settings import SettingsDocument
 from lychd.system.containers.policy import check_policy
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 RUNE = "runes/animators/soulstones/qwen.toml"
 
 
 @pytest.fixture
-def paths(tmp_path: Path) -> SystemPaths:
+def paths(tmp_path: Path) -> SystemRoots:
     """Create an isolated layout with an empty policy folder.
 
     Args:
         tmp_path (Path): Temporary parent of the layout directories.
 
     Returns:
-        SystemPaths: The isolated layout.
+        SystemRoots: The isolated layout.
     """
-    layout = SystemPaths(tmp_path / "etc" / "lychd", tmp_path / "data", tmp_path / "cache")
+    layout = SystemRoots(tmp_path / "etc" / "lychd", tmp_path / "data", tmp_path / "cache")
     layout.policy_file.parent.mkdir(parents=True)
     return layout
 
@@ -45,11 +45,11 @@ def _codex(settings: Mapping[str, object] | None = None, **rune: object) -> Code
 
 
 @pytest.mark.unit
-def test_defaults_need_no_policy(paths: SystemPaths) -> None:
+def test_defaults_need_no_policy(paths: SystemRoots) -> None:
     """Let a fresh installation bind before the operator writes a policy.
 
     Args:
-        paths (SystemPaths): Layout without a policy file.
+        paths (SystemRoots): Layout without a policy file.
     """
     assert check_policy(_codex(), paths) == []
 
@@ -89,12 +89,12 @@ def test_defaults_need_no_policy(paths: SystemPaths) -> None:
     ],
 )
 def test_each_request_needs_its_approval(
-    paths: SystemPaths, settings: dict[str, object], rune: dict[str, object], start: str, approval: str
+    paths: SystemRoots, settings: dict[str, object], rune: dict[str, object], start: str, approval: str
 ) -> None:
     """Refuse a value without its approval, and accept it with nothing more.
 
     Args:
-        paths (SystemPaths): Layout that receives the policy.
+        paths (SystemRoots): Layout that receives the policy.
         settings (dict[str, object]): lychd.toml data.
         rune (dict[str, object]): Soulstone settings, or empty for none.
         start (str): Setting that the message names first.
@@ -119,11 +119,11 @@ def test_each_request_needs_its_approval(
         ("/srv:/a:ro", "read_only"),
     ],
 )
-def test_read_approval_covers_only_reading_that_folder(paths: SystemPaths, mount: str, table: str) -> None:
+def test_read_approval_covers_only_reading_that_folder(paths: SystemRoots, mount: str, table: str) -> None:
     """Refuse writing, changing the owner, and folders around or inside the approved one.
 
     Args:
-        paths (SystemPaths): Layout that receives the policy.
+        paths (SystemRoots): Layout that receives the policy.
         mount (str): Requested mount.
         table (str): Table that the message names.
     """
@@ -136,11 +136,11 @@ def test_read_approval_covers_only_reading_that_folder(paths: SystemPaths, mount
 
 @pytest.mark.unit
 @pytest.mark.parametrize("approved", ["x/llama:2", "x/llam", "llama", "x"])
-def test_similar_image_names_are_refused(paths: SystemPaths, approved: str) -> None:
+def test_similar_image_names_are_refused(paths: SystemRoots, approved: str) -> None:
     """Match the full name, and the version if the operator gave one.
 
     Args:
-        paths (SystemPaths): Layout that receives the policy.
+        paths (SystemRoots): Layout that receives the policy.
         approved (str): Approved image that differs from the requested one.
     """
     paths.policy_file.write_text(f'images = ["{approved}"]\n', encoding="utf-8")
@@ -151,11 +151,11 @@ def test_similar_image_names_are_refused(paths: SystemPaths, approved: str) -> N
 @pytest.mark.unit
 @pytest.mark.skipif(os.name == "nt", reason="mounts and symlinks follow POSIX rules")
 @pytest.mark.parametrize("folder", ["data", "data/reactor", "etc", "etc/containers/systemd/lychd", "link"])
-def test_containers_never_change_the_policy(paths: SystemPaths, tmp_path: Path, folder: str) -> None:
+def test_containers_never_change_the_policy(paths: SystemRoots, tmp_path: Path, folder: str) -> None:
     """Refuse write access to the policy or the service files, even when approved.
 
     Args:
-        paths (SystemPaths): Layout that receives the policy.
+        paths (SystemRoots): Layout that receives the policy.
         tmp_path (Path): Parent of the layout.
         folder (str): Writable folder, relative to the parent. link points at the policy's folder.
     """
@@ -171,11 +171,11 @@ def test_containers_never_change_the_policy(paths: SystemPaths, tmp_path: Path, 
 
 @pytest.mark.unit
 @pytest.mark.parametrize("text", ["images = [", 'image = ["x"]', 'ports = ["many"]'])
-def test_broken_policy_approves_nothing(paths: SystemPaths, text: str) -> None:
+def test_broken_policy_approves_nothing(paths: SystemRoots, text: str) -> None:
     """Report the broken file instead of falling back to the defaults.
 
     Args:
-        paths (SystemPaths): Layout that receives the policy.
+        paths (SystemRoots): Layout that receives the policy.
         text (str): Invalid contents of policy.toml.
     """
     paths.policy_file.write_text(text, encoding="utf-8")
@@ -187,11 +187,11 @@ def test_broken_policy_approves_nothing(paths: SystemPaths, text: str) -> None:
 
 @pytest.mark.unit
 @pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home directory of an unknown user")
-def test_unknown_home_is_reported(paths: SystemPaths) -> None:
+def test_unknown_home_is_reported(paths: SystemRoots) -> None:
     """Name the approved folder whose user does not exist instead of crashing.
 
     Args:
-        paths (SystemPaths): Layout that receives the policy.
+        paths (SystemRoots): Layout that receives the policy.
     """
     paths.policy_file.write_text('read_only = ["/srv", "~no-such-user/models"]\n', encoding="utf-8")
 

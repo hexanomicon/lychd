@@ -19,7 +19,7 @@ def test_status_labels_every_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     """
     shared = tmp_path / "shared"
     (shared / "lab").mkdir(parents=True)
-    monkeypatch.setattr(paths, "get_paths", lambda: paths.SystemPaths(shared, shared, tmp_path / "cache"))
+    monkeypatch.setattr(paths, "get_paths", lambda: paths.SystemRoots(shared, shared, tmp_path / "cache"))
 
     result = CliRunner().invoke(commands.cli, ["status"])
 
@@ -39,7 +39,7 @@ def test_status_fails_when_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         tmp_path (Path): Temporary parent of the user directories.
         monkeypatch (pytest.MonkeyPatch): Points the CLI at the temporary directories.
     """
-    roots = paths.SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
+    roots = paths.SystemRoots(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
     roots.data.mkdir()
     (roots.data / "lab").touch()
     monkeypatch.setattr(paths, "get_paths", lambda: roots)

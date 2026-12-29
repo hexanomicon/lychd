@@ -8,7 +8,7 @@ import pytest
 from lychd.system.layout import LAYOUT, LayoutService, PathState, Root, Storage, UninstallScope
 from lychd.system.layout.filesystems import GenericFilesystem, LinuxFilesystem
 from lychd.system.layout.filesystems.linux import mount_type
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 MOUNTS = r"""/dev/sda1 / ext4 rw 0 0
 /dev/sdb1 /home btrfs rw 0 0
@@ -40,7 +40,7 @@ def test_status_changes_nothing(tmp_path: Path) -> None:
     Args:
         tmp_path (Path): Temporary parent of the user directories.
     """
-    roots = SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
+    roots = SystemRoots(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
     (roots.data / "lab").mkdir(parents=True)
 
     report = LayoutService(GenericFilesystem(), roots).status()

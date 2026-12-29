@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 
 class Root(StrEnum):
@@ -14,11 +14,11 @@ class Root(StrEnum):
     DATA = "data"
     CACHE = "cache"
 
-    def locate(self, roots: SystemPaths) -> Path:
+    def locate(self, roots: SystemRoots) -> Path:
         """Pick this root from one user's resolved directories.
 
         Args:
-            roots (SystemPaths): Directories returned by `get_paths()`.
+            roots (SystemRoots): Directories returned by `get_paths()`.
 
         Returns:
             Path: Absolute path of this root.

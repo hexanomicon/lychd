@@ -12,7 +12,7 @@ from lychd.config.settings import SettingsDocument
 from lychd.system.containers.deployment import build_deployment
 from lychd.system.containers.output import replace_directory
 from lychd.system.containers.quadlet import QuadletWriter
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 GENERATORS = [Path("/usr/lib/podman/quadlet"), Path("/usr/libexec/podman/quadlet")]
 GENERATOR = next((path for path in GENERATORS if path.is_file()), None)
@@ -33,7 +33,7 @@ def test_podman_accepts_every_generated_file(tmp_path: Path) -> None:
     )
     deployment = build_deployment(
         Codex(settings, {"runes/animators/soulstones/qwen.toml": rune}),
-        SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache"),
+        SystemRoots(tmp_path / "config", tmp_path / "data", tmp_path / "cache"),
     )
     output = tmp_path / "quadlet"
     replace_directory(output, QuadletWriter().render(deployment), tmp_path)
