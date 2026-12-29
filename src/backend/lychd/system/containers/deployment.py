@@ -5,7 +5,6 @@ Vessel, and one container per Soulstone rune.
 """
 
 import os
-import sys
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -213,7 +212,7 @@ def _roles_mount() -> Mount:
     """
     # SELinux hides files in a home directory from containers until z relabels them. Only the owner may
     # relabel a file, and containers can already read a system-wide installation.
-    owned = sys.platform != "win32" and ROLES_SCRIPT.stat().st_uid == os.getuid()
+    owned = hasattr(os, "getuid") and ROLES_SCRIPT.stat().st_uid == os.getuid()
     return Mount(str(ROLES_SCRIPT), ROLES_TARGET, ("ro", "z") if owned else ("ro",))
 
 
