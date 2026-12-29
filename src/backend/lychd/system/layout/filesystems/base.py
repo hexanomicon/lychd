@@ -3,11 +3,11 @@
 from pathlib import Path
 from typing import Protocol
 
-from lychd.system.layout.schemas import PathInspection
+from lychd.system.layout.schemas import PathInspection, Storage
 
 
 class Filesystem(Protocol):
-    """Read-only disk access for the layout."""
+    """Disk access for the layout."""
 
     def inspect_path(self, root: Path, relative: Path) -> PathInspection:
         """Report what is at a layout folder without changing the disk.
@@ -31,6 +31,46 @@ class Filesystem(Protocol):
 
         Returns:
             str | None: Filesystem type, such as `btrfs`, or None when unknown.
+        """
+        ...
+
+    def mount_points(self) -> tuple[Path, ...]:
+        """List every active mount point.
+
+        Returns:
+            tuple[Path, ...]: Absolute, resolved paths. Empty when the platform adapter cannot tell.
+
+        Raises:
+            OSError: The mounts cannot be read.
+        """
+        ...
+
+    def is_subvolume(self, path: Path) -> bool:
+        """Check whether a path is the top directory of a subvolume.
+
+        Args:
+            path (Path): Absolute path of an existing file or directory.
+
+        Returns:
+            bool: Whether the path is a subvolume. Symlinks never are.
+
+        Raises:
+            OSError: The path cannot be inspected.
+        """
+        ...
+
+    def create(self, path: Path, storage: Storage) -> str | None:
+        """Create a missing folder and its missing parents, readable only by the current user.
+
+        Args:
+            path (Path): Absolute path of the folder.
+            storage (Storage): Preferred storage. A regular directory is the fallback.
+
+        Returns:
+            str | None: Why the preferred storage was not used although the filesystem supports it, or None.
+
+        Raises:
+            OSError: A folder cannot be created. The error names the first one that failed.
         """
         ...
 

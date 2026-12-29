@@ -2,7 +2,8 @@
 
 `schemas` holds the plain contracts, including `PathSpec` and `UninstallScope`.
 `service.LAYOUT` lists every folder. `service.LayoutService` compares that list with the disk
-through a `filesystems.Filesystem` adapter.
+through a `filesystems.Filesystem` adapter. `install.install_layout` creates what is missing, and
+`admin.write_script` hands privileged steps to the operator.
 """
 
 from lychd.system.layout.schemas import (

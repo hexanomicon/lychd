@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 import click
 
 from lychd.__about__ import __version__
+from lychd.cli.install import install
 from lychd.cli.status import status
+from lychd.cli.uninstall import uninstall
 from lychd.config.constants import APP_NAME
 
 if TYPE_CHECKING:
@@ -183,7 +185,7 @@ def _show_animators(codex: Codex) -> None:
     echo_tree("Animators", rows)
 
 
-COMMANDS: tuple[click.Command, ...] = (bind, config_path, show_help, status, unbind)
+COMMANDS: tuple[click.Command, ...] = (bind, config_path, install, show_help, status, unbind, uninstall)
 
 
 @click.group(commands=COMMANDS, invoke_without_command=True, help=f"{APP_NAME} command-line interface.")

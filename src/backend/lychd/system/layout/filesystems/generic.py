@@ -1,11 +1,11 @@
-"""Inspect layout folders with the standard library on any platform."""
+"""Inspect and create layout folders with the standard library on any platform."""
 
 import stat
 from itertools import accumulate
 from pathlib import Path
 
 from lychd.system.layout.filesystems.base import Filesystem
-from lychd.system.layout.schemas import PathInspection, PathState
+from lychd.system.layout.schemas import PathInspection, PathState, Storage
 
 
 class GenericFilesystem(Filesystem):
@@ -47,6 +47,45 @@ class GenericFilesystem(Filesystem):
         Returns:
             str | None: Always None.
         """
+        return None
+
+    def mount_points(self) -> tuple[Path, ...]:
+        """Report that mount points are unknown.
+
+        Returns:
+            tuple[Path, ...]: Always empty.
+        """
+        return ()
+
+    def is_subvolume(self, path: Path) -> bool:  # noqa: ARG002 - Protocol method.
+        """Report that subvolumes are unknown.
+
+        Args:
+            path (Path): Ignored.
+
+        Returns:
+            bool: Always False.
+        """
+        return False
+
+    def create(self, path: Path, storage: Storage) -> str | None:  # noqa: ARG002 - Protocol method.
+        """Create a missing folder and its missing parents with mode 0700.
+
+        `Path.mkdir` applies its mode only to the last folder, so each parent is created separately.
+
+        Args:
+            path (Path): Absolute path of the folder.
+            storage (Storage): Ignored. Every folder is a regular directory.
+
+        Returns:
+            str | None: Always None.
+
+        Raises:
+            OSError: A folder cannot be created. The error names the first one that failed.
+        """
+        for folder in (*reversed(path.parents), path):
+            if not folder.is_dir():
+                folder.mkdir(mode=0o700)
         return None
 
     def supports_snapshots(self, path: Path) -> bool:  # noqa: ARG002 - Protocol method.

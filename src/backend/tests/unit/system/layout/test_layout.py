@@ -117,7 +117,7 @@ def test_snapshots_need_btrfs_and_a_subvolume(tmp_path: Path, monkeypatch: pytes
     database.mkdir()
     for inode, expected in ((257, False), (256, True)):
         with monkeypatch.context() as patch:
-            patch.setattr(Path, "stat", Mock(return_value=Mock(st_ino=inode)))
+            patch.setattr(Path, "lstat", Mock(return_value=Mock(st_ino=inode)))
             supported = filesystem.supports_snapshots(database)
         assert supported is expected
 
