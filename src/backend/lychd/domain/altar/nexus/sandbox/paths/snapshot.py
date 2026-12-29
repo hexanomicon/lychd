@@ -1,4 +1,8 @@
-"""Describe the paths in force for Nexus Paths. build_snapshot is the entry point."""
+"""Describe the paths in force for Nexus Paths.
+
+build_snapshot lists them for Altar. build_own_policy turns LychD's own paths into the rules that a
+shared path has to respect. Both read the same table, so they cannot disagree.
+"""
 
 import os
 import stat
@@ -16,6 +20,7 @@ from lychd.domain.altar.nexus.sandbox.paths.schemas import (
     PathEntry,
     PathsSnapshot,
 )
+from lychd.domain.sandbox.paths.policy import AccessPolicy, AccessRoot
 from lychd.system.constants import PATH_LAB_DIR, PATH_POSTGRES_DIR
 from lychd.system.paths import SystemPaths
 
@@ -71,6 +76,29 @@ def build_snapshot(
             ),
             checked_at=datetime.now(UTC),
         ),
+    )
+
+
+def build_own_policy(settings: LychdSettings, paths: SystemPaths) -> AccessPolicy:
+    """Collect the rules for LychD's own paths, which the operator cannot change.
+
+    Args:
+        settings (LychdSettings): Settings in force, which name the models directory.
+        paths (SystemPaths): LychD's directories on this host.
+
+    Returns:
+        AccessPolicy: LychD's open paths as roots, and the closed and write-protected ones.
+    """
+    # The Codex stays protected in writable mode too. The mode opens it to Vessel, not to shared paths.
+    own_paths = _own_paths(settings, paths, "locked")
+    return AccessPolicy(
+        roots=tuple(
+            AccessRoot(own.path, "rw" if own.access == "read-write" else "ro")
+            for own in own_paths
+            if own.access != "closed"
+        ),
+        protected=tuple(own.path for own in own_paths if own.access == "closed"),
+        write_protected=(paths.config,),
     )
 
 

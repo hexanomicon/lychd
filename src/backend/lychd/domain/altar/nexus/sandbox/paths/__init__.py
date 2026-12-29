@@ -1,1 +1,1 @@
-"""Inspect configured grants and select visible directories for Nexus Paths."""
+"""Show the paths in force, browse directories, and share or withdraw a path for Nexus Paths."""

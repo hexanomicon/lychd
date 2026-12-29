@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import pytest
@@ -11,7 +12,7 @@ from pydantic import SecretStr
 
 from lychd.config.execution import ExecutionSettings
 from lychd.config.server import ServerSettings
-from lychd.config.settings import LychdSettings
+from lychd.config.settings import LoadedSettings, LychdSettings
 from lychd.server.core import AppInit
 
 if TYPE_CHECKING:
@@ -33,7 +34,8 @@ def test_sandbox_routes_report_settings_and_require_operator(tmp_path: Path) -> 
     settings.web.nexus_read_token = SecretStr("preview-token")
     workspace = LychdSettings(library_sources=[tmp_path / "library"], work_sources=[tmp_path / "work"])
     execution = ExecutionSettings(mode="tomb", allowed_commands=("echo",))
-    with TestClient(Litestar(plugins=[AppInit(settings, paths=workspace, execution=execution)])) as client:
+    loaded = LoadedSettings(workspace, datetime.now(UTC))
+    with TestClient(Litestar(plugins=[AppInit(settings, paths=lambda: loaded, execution=execution)])) as client:
         for endpoint in (f"{PREFIX}/paths", f"{PREFIX}/paths/browse", f"{PREFIX}/execution", "/nexus/codex"):
             denied = client.get(endpoint, headers={"Authorization": "Bearer preview-token"})
             assert denied.status_code == 401

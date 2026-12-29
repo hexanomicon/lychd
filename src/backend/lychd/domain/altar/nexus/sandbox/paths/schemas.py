@@ -1,4 +1,4 @@
-"""Describe the Nexus Paths response with the field names that Altar uses."""
+"""Describe the Nexus Paths requests and responses with the field names that Altar uses."""
 
 from datetime import datetime
 from typing import Literal
@@ -39,6 +39,13 @@ class Enforcement(Struct, frozen=True, rename="camel"):
     state: Literal["verified", "unverified", "unavailable"]
     layers: tuple[EnforcementLayer, ...]
     checked_at: datetime
+
+
+class ShareRequest(Struct, frozen=True, forbid_unknown_fields=True):
+    """A path to share, or a shared path that changes its access."""
+
+    path: str
+    access: Literal["read-only", "read-write"]
 
 
 class PathsSnapshot(Struct, frozen=True, rename="camel"):

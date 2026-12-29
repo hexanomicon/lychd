@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
+from functools import lru_cache
 from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, TypedDict
@@ -21,10 +23,12 @@ from lychd.domain.altar.nexus.security import NEXUS_SECURITY_SCHEME, require_bea
 from lychd.system.file_preview import read_preview
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from litestar.handlers import HTTPRouteHandler
 
     from lychd.config.server import WebSettings
-    from lychd.config.settings import LychdSettings
+    from lychd.config.settings import LoadedSettings
 
 
 @dataclass(frozen=True)
@@ -42,22 +46,36 @@ class FilePreviewProblem(TypedDict):
     detail: str
 
 
-def build_nexus_file_route(settings: LychdSettings, web: WebSettings) -> HTTPRouteHandler:
+def build_nexus_file_route(current: Callable[[], LoadedSettings], web: WebSettings) -> HTTPRouteHandler:
     """Build the Nexus read operation with this application's approved roots and token.
 
     Args:
-        settings (LychdSettings): Host directories designated for read-only or read-write access.
+        current (Callable[[], LoadedSettings]): Returns the operator's shared paths in force.
         web (WebSettings): Operator credential scoped to the file preview.
 
     Returns:
         HTTPRouteHandler: A route that denies access until the operator configures both grants.
     """
-    # Keep configured aliases usable while pinning their permitted targets at startup.
-    roots = {
-        root: root.resolve()
-        for root in (*settings.library_sources, *settings.work_sources)
-        if root.is_absolute() and root.is_dir()
-    }
+
+    @lru_cache(maxsize=1)
+    def pin_roots(loaded: LoadedSettings) -> dict[Path, Path]:
+        """Keep configured aliases usable while pinning their permitted targets until the settings change.
+
+        Args:
+            loaded (LoadedSettings): One reading of the settings.
+
+        Returns:
+            dict[Path, Path]: Each shared path that exists, with links resolved.
+        """
+        roots: dict[Path, Path] = {}
+        for root in (*loaded.lychd.library_sources, *loaded.lychd.work_sources):
+            # Windows accepts /srv in the settings, but it names no drive there.
+            if root.is_absolute():
+                with suppress(OSError):
+                    roots[root] = root.resolve(strict=True)
+        return roots
+
+    pin_roots(current())
 
     @get(
         "/nexus/files",
@@ -86,7 +104,7 @@ def build_nexus_file_route(settings: LychdSettings, web: WebSettings) -> HTTPRou
         """Read a file for the operator's Altar preview.
 
         Args:
-            path (str): Absolute path under a configured library or work directory.
+            path (str): Absolute path of a shared file, or of a file in a shared directory.
 
         Returns:
             FilePreview: Complete file contents as a JSON text field.
@@ -98,7 +116,7 @@ def build_nexus_file_route(settings: LychdSettings, web: WebSettings) -> HTTPRou
             HTTPException: The file is not valid UTF-8.
         """
         try:
-            return FilePreview(text=read_preview(Path(path), roots))
+            return FilePreview(text=read_preview(Path(path), pin_roots(current())))
         except (FileNotFoundError, NotADirectoryError):
             raise NotFoundException from None
         except UnicodeDecodeError:

@@ -79,12 +79,26 @@ export interface paths {
          * @description Show the operator's shared paths and the ones that LychD keeps.
          *
          *     Returns:
-         *         PathsSnapshot: Every path rule from the settings loaded at startup.
+         *         PathsSnapshot: Every path rule in force.
          */
         get: operations["getNexusSandboxPaths"];
-        put?: never;
+        /**
+         * Share
+         * @description Share a file or folder, or change the access of a shared one.
+         *
+         *     Args:
+         *         data (JSONBody[ShareRequest]): Path on the server, with the access to give.
+         */
+        put: operations["shareNexusSandboxPath"];
         post?: never;
-        delete?: never;
+        /**
+         * Unshare
+         * @description Stop sharing a path. It stays reachable if a folder above it is shared.
+         *
+         *     Args:
+         *         path (str): Shared path, which may no longer exist. A path that is not shared changes nothing.
+         */
+        delete: operations["unshareNexusSandboxPath"];
         options?: never;
         head?: never;
         patch?: never;
@@ -254,6 +268,12 @@ export interface components {
             entries: components["schemas"]["PathEntry"][];
             enforcement: components["schemas"]["Enforcement"];
         };
+        /** ShareRequest */
+        ShareRequest: {
+            path: string;
+            /** @enum {string} */
+            access: "read-only" | "read-write";
+        };
     };
     responses: never;
     parameters: never;
@@ -401,6 +421,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PathsSnapshot"];
+                };
+            };
+        };
+    };
+    shareNexusSandboxPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    unshareNexusSandboxPath: {
+        parameters: {
+            query: {
+                /** @description Absolute or home-relative path that is shared. */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
                 };
             };
         };

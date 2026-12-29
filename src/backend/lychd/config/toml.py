@@ -1,8 +1,8 @@
 """Write settings and runes as TOML.
 
 render_toml turns a validated model into a commented TOML document. render_template documents a
-schema's defaults for the operator to edit. staged_toml
-validates a proposed file before replacing the target atomically.
+schema's defaults for the operator to edit. edit_paths changes lists of paths in an existing document.
+staged_toml validates a proposed file before replacing the target atomically.
 """
 
 from collections.abc import Generator, Mapping, Sequence
@@ -170,6 +170,36 @@ def _summary(model: type[BaseModel]) -> str:
         str: The docstring's summary line, or an empty string without a docstring.
     """
     return cleandoc(model.__doc__ or "").partition("\n")[0]
+
+
+def edit_paths(toml_text: str, table: str, lists: Mapping[str, Sequence[Path]]) -> str:
+    """Change lists of paths in a TOML table and keep the rest of the document, including comments.
+
+    Args:
+        toml_text (str): Valid TOML document. The table and its lists may be missing.
+        table (str): Name of the top-level table.
+        lists (Mapping[str, Sequence[Path]]): Paths that each list should hold.
+
+    Returns:
+        str: The edited document, or the same text if the lists already hold these paths.
+    """
+    document = tomlkit.parse(toml_text)
+    tables = cast("dict[str, dict[str, list[str]]]", document)
+    for name, wanted in lists.items():
+        existing = tables.get(table, {}).get(name)
+        if existing is None:
+            if wanted:
+                tables.setdefault(table, {})[name] = [str(path) for path in wanted]
+            continue
+        # Remove and append single items, because a new list would lose the comments between them.
+        for index in reversed(range(len(existing))):
+            if Path(existing[index]) not in wanted:
+                del existing[index]
+        kept = {Path(item) for item in existing}
+        for path in wanted:
+            if path not in kept:
+                existing.append(str(path))
+    return tomlkit.dumps(document)
 
 
 @contextmanager

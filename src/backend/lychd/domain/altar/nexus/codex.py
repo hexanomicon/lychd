@@ -50,7 +50,7 @@ def build_codex_route(token: SecretStr | None) -> HTTPRouteHandler:
         Returns:
             CodexStatus: The effective mode, checked for this request.
         """
-        # Vessel reads lychd.toml only when it starts, and no Reactor reports changes to it.
-        return CodexStatus(codex_mode(), restart_only=True, reactor="not-used", captured_at=datetime.now(UTC))
+        # Vessel notices changes to lychd.toml itself, without Reactor.
+        return CodexStatus(codex_mode(), restart_only=False, reactor="not-used", captured_at=datetime.now(UTC))
 
     return status

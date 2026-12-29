@@ -14,10 +14,10 @@ def _under_root(path: Path, roots: dict[Path, Path]) -> bool:
 
     Args:
         path (Path): Final file location supplied by the operating system.
-        roots (dict[Path, Path]): Directory names mapped to their normalized locations.
+        roots (dict[Path, Path]): Approved files and directories mapped to their normalized locations.
 
     Returns:
-        bool: Whether the path belongs to an approved directory.
+        bool: Whether the path is approved or belongs to an approved directory.
     """
     return any(path.parts[: len(root.parts)] == root.parts for root in roots.values())
 
@@ -47,11 +47,11 @@ def _opened_path(fd: int) -> Path:
 
 
 def read_preview(path: Path, roots: dict[Path, Path]) -> str:
-    """Read an entire regular text file under an approved absolute directory.
+    """Read an entire regular text file that is approved itself or through a directory above it.
 
     Args:
         path (Path): Absolute file path supplied by the operator.
-        roots (dict[Path, Path]): Configured directory names mapped to their canonical locations at startup.
+        roots (dict[Path, Path]): Configured files and directories mapped to their pinned canonical locations.
 
     Returns:
         str: The complete UTF-8 text, including its original line endings.
