@@ -34,14 +34,20 @@ def test_sandbox_routes_report_settings_and_require_operator(tmp_path: Path) -> 
     workspace = LychdSettings(library_sources=[tmp_path / "library"], work_sources=[tmp_path / "work"])
     execution = ExecutionSettings(mode="tomb", allowed_commands=("echo",))
     with TestClient(Litestar(plugins=[AppInit(settings, paths=workspace, execution=execution)])) as client:
-        for endpoint in ("/paths", "/paths/browse", "/execution"):
-            denied = client.get(PREFIX + endpoint, headers={"Authorization": "Bearer preview-token"})
+        for endpoint in (f"{PREFIX}/paths", f"{PREFIX}/paths/browse", f"{PREFIX}/execution", "/nexus/codex"):
+            denied = client.get(endpoint, headers={"Authorization": "Bearer preview-token"})
             assert denied.status_code == 401
             assert denied.headers["content-type"] == "application/problem+json"
         paths = client.get(PREFIX + "/paths", headers=OPERATOR_HEADERS)
         assert paths.status_code == 200
         assert paths.headers["cache-control"] == "no-store"
-        assert paths.json() == {"read_only": [str(tmp_path / "library")], "read_write": [str(tmp_path / "work")]}
+        shared = [entry for entry in paths.json()["entries"] if entry["owner"] == "operator"]
+        # Altar reads these names, so they are camel case and leave out what does not apply.
+        assert {(entry["resolvedPath"], entry["access"], entry["setting"]) for entry in shared} == {
+            (str(tmp_path.resolve() / "library"), "read-only", "library_sources"),
+            (str(tmp_path.resolve() / "work"), "read-write", "work_sources"),
+        }
+        assert all("fixedReason" not in entry for entry in shared)
         view = client.get(PREFIX + "/execution", headers=OPERATOR_HEADERS)
         assert view.status_code == 200
         result = view.json()
