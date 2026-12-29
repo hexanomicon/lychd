@@ -29,7 +29,13 @@ npm --prefix src/clients/web run check  # check types and Svelte code
 npm --prefix src/clients/web run build  # write the static site to src/clients/web/build
 ```
 
-App code lives in `src/`, the mock API in `mocks/` and tests in `tests/`. Altar uses the mock API until Vessel serves the real one. Mock changes last until the browser tab closes. Add a state from the table to the address, such as `?mock=writable`. [Frontend](docs/covenants/15-frontend.md) explains the structure.
+The development server sends API requests to Vessel at `127.0.0.1:7134`. Start Vessel with an operator token and enter the same token in Altar, which keeps it until the browser tab closes.
+
+```sh
+SERVER__WEB__NEXUS_OPERATOR_TOKEN=dev-operator uv run --locked --extra server litestar --app lychd.app:create_app run --host 127.0.0.1 --port 7134
+```
+
+To work without Vessel, open Altar on the mock API at `http://127.0.0.1:5173/nexus/paths?mock=usual`. Mock changes last until the browser tab closes, and reloading an address without `?mock=` returns to Vessel. Use a state from the table instead of `usual` to see a less common case. App code lives in `src/`, the mock API in `mocks/` and tests in `tests/`. [Frontend](docs/covenants/15-frontend.md) explains the structure.
 
 | State | What it shows |
 | --- | --- |

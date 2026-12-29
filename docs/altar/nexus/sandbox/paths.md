@@ -13,7 +13,7 @@ icon: material/folder-cog-outline
 
     Only paths listed here can be mounted into any container: Vessel, a Soulstone's Tomb, PostgreSQL, or any other. Paths therefore shows the whole attack surface on the host.
 
-    Altar has this view on a mock API. Vessel’s own API is still read-only and reports only the paths the Magus configured. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
+    Altar shows the paths that Vessel reports. Vessel cannot save changes yet, so sharing works only on the mock API. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
 
 From Paths, the Magus goes to [Execution](execution.md) to see which commands can run in these paths, to Bridge to use a shared path, or back to the [Overview](../index.md#security-status) for warnings in other sections.
 
@@ -163,7 +163,7 @@ Saving follows [Saving changes](../index.md#saving-changes).
 
 ## Planned API
 
-Altar calls these operations. The mock API implements them until Vessel does.
+Altar calls these operations. Vessel implements `list` and `browse`, and the mock API implements all of them.
 
 ```ts
 --8<-- "src/clients/web/src/lib/api/paths.ts:paths-api"
@@ -180,14 +180,25 @@ Beyond these types, the view relies on Vessel to:
 ## Current API
 
 ??? info "What works today"
-    `GET /nexus/sandbox/paths` returns the configured paths, grouped by requested access:
+    `GET /nexus/sandbox/paths` returns the home directory, every path, and the enforcement state. The paths are those in `library_sources` and `work_sources`, then LychD’s own. Vessel resolves links first, so two names for one place appear once, and a path in both settings is read-only. An entry looks like this:
 
     ```json
-    {"read_only": ["/home/magus/Documents/Contracts"], "read_write": ["/home/magus/Projects/site"]}
+    {
+      "name": "site",
+      "path": "~/Projects/site/",
+      "resolvedPath": "/home/magus/Projects/site/",
+      "owner": "operator",
+      "access": "read-write",
+      "status": "active",
+      "mountedIn": ["Vessel"],
+      "usedBy": ["Vessel"],
+      "setting": "work_sources",
+      "loadedAt": "2026-12-29T10:12:00Z"
+    }
     ```
 
-    Vessel builds the response from the settings loaded at startup.
+    Vessel builds the response from the settings loaded at startup. Enforcement is always `unverified`, because nothing checks the layers yet. Installed extensions are missing from the list until the [layout](../../../covenants/13-layout.md#shared-layout) gives them a directory.
 
     `GET /nexus/sandbox/paths/browse?path=~&hidden=false` lists up to 500 entries of an absolute directory, or of one that begins with `~`, as Vessel sees it. It returns 400 for an invalid path or a file, 404 for a missing directory, and 403 when Vessel cannot read the directory.
 
-    Both endpoints require the [Nexus operator token](../index.md#sandbox-api). To add or remove a path, the Magus edits the configuration on the host and restarts Vessel. The planned edit flow follows the [Paths API port](../../../covenants/12-configuration.md#paths-api-port).
+    The [Codex status](../index.md#sandbox-api) reports whether Vessel may save. All three endpoints require the [Nexus operator token](../index.md#sandbox-api). Altar hides the actions that change a path until Vessel can save them. To add or remove a path, the Magus edits the configuration on the host and restarts Vessel. The planned edit flow follows the [Paths API port](../../../covenants/12-configuration.md#paths-api-port).

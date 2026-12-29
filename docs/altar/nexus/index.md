@@ -53,4 +53,6 @@ The host reports effective permissions and process isolation. Nexus labels setti
 
 ## Sandbox API
 
-`SERVER__WEB__NEXUS_OPERATOR_TOKEN` enables the read-only [Paths](sandbox/paths.md) and [Execution](sandbox/execution.md) endpoints. The directory picker can reveal directory names anywhere Vessel can list them. Give this token only to operators who may inspect that metadata. The file preview uses its own credential.
+`SERVER__WEB__NEXUS_OPERATOR_TOKEN` enables the read-only [Paths](sandbox/paths.md), [Execution](sandbox/execution.md), and Codex status endpoints. The directory picker can reveal directory names anywhere Vessel can list them. Give this token only to operators who may inspect that metadata. The file preview uses its own credential.
+
+`GET /nexus/codex` reports the [configuration mode](../../covenants/12-configuration.md#configuration-modes). It is `locked` unless Vessel starts with `LYCHD_CODEX_MODE=writable` and can write to the Codex directory. The variable stays outside the Codex, so that a saved setting cannot unlock it. Vessel cannot save edits in either mode yet.
