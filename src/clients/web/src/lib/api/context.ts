@@ -6,6 +6,8 @@ import type { PathsApi } from "./paths.ts";
 
 export interface AltarApi {
   user: SignedInUser;
+  /** Labels of the Nexus views that the server cannot serve yet. */
+  unavailable?: string[];
   codex: CodexApi;
   paths: PathsApi;
   access: AccessApi;

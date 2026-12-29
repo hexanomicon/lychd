@@ -5,6 +5,9 @@ import { expect, it } from "vitest";
 import GlobalNav from "#lib/components/layout/GlobalNav.svelte";
 import SectionNav from "#lib/components/layout/SectionNav.svelte";
 import { nexusNavigation } from "#lib/nexus/navigation.ts";
+import { createMockApi } from "#mocks/index.ts";
+import UsersView from "#lib/nexus/access/users/UsersView.svelte";
+import { openNexus, sidebar } from "../support/nexus.ts";
 import { openPaths } from "../support/paths.ts";
 
 it("marks the open section and view", () => {
@@ -45,4 +48,12 @@ it("opens and closes the side panel", async () => {
 
   await user.click(screen.getByRole("button", { name: "Hide side panel" }));
   expect(screen.queryByRole("complementary")).toBeNull();
+});
+
+it("does not open a view that the server cannot serve", () => {
+  openNexus(UsersView, "/nexus/users", { ...createMockApi(), unavailable: ["Users"] });
+
+  expect(sidebar().getByRole("link", { name: "Users" }).hasAttribute("href")).toBe(false);
+  expect(sidebar().getByRole("link", { name: "Sigils" }).hasAttribute("href")).toBe(true);
+  expect(screen.getByRole("main").textContent).toBe("Vessel does not have Users yet.");
 });

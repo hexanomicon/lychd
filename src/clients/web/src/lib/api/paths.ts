@@ -69,6 +69,8 @@ export interface ShareRequest {
 
 /** Saving stages or saves the change, depending on the Codex mode. A refused or failed save rejects. */
 export interface PathsApi {
+  /** Whether a path can have a `mountPath`. */
+  customMounts?: boolean;
   list(): Promise<PathsSnapshot>;
   /** List a directory on the host. Resolves to undefined when nothing exists there. */
   browse(folder: string, hidden: boolean): Promise<FolderListing | undefined>;

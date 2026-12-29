@@ -93,7 +93,8 @@
     if (!isAbsolute(path)) return { path, exists: false };
     const target = expandHome(path, home);
     const listing = await api.paths.browse(folderOf(target), nameOf(target).startsWith("."));
-    const entry = listing?.entries.find((candidate) => samePath(candidate.path, target));
+    // Vessel resolves links in the folder, so the paths can differ while the name is the same.
+    const entry = listing?.entries.find(({ name }) => name === nameOf(target));
     return { path, entry, exists: !!entry || !!listing?.truncated };
   }
 
@@ -129,13 +130,15 @@
   />
   <PathPicker bind:folder selected={resolvedPath} {snapshot} onpick={pick} />
   <RadioCards legend="Access" options={[...accessOptions]} bind:value={edit.value.access} />
-  <TextField
-    label="Mount as"
-    placeholder={resolvedPath}
-    code
-    hint="The path inside containers. Leave it empty to use the same path as on the host."
-    bind:value={() => mountPath, (value) => (edit.value.mountPath = value)}
-  />
+  {#if api.paths.customMounts}
+    <TextField
+      label="Mount as"
+      placeholder={resolvedPath}
+      code
+      hint="The path inside containers. Leave it empty to use the same path as on the host."
+      bind:value={() => mountPath, (value) => (edit.value.mountPath = value)}
+    />
+  {/if}
 
   {#if refusal}
     {@const { message, existing } = refusal}

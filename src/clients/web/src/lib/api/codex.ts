@@ -30,8 +30,8 @@ export interface CodexStatus {
   restartOnly: boolean;
   /** When Nexus captured the values on screen, as an ISO date and time. */
   capturedAt: string;
-  /** Reactor reports when a change takes effect. Without it, Nexus shows the last known state. */
-  reactor: "connected" | "unreachable";
+  /** Reactor reports when a change takes effect. When it is unreachable, Nexus shows the last known state. */
+  reactor: "connected" | "unreachable" | "not-used";
   staged: StagedChange[];
   /** What someone should look at, by the label of the Nexus view that shows it. */
   attention: { view: string; reason: string }[];

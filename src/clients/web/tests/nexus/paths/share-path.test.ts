@@ -211,3 +211,30 @@ it("still accepts a typed path when folders cannot be listed", async () => {
   expect(await dialog().findByText(/could not be checked yet/)).toBeTruthy();
   await expect.poll(() => submitButton().disabled).toBe(false);
 });
+
+it("finds a path in a folder that is a link", async () => {
+  const user = userEvent.setup();
+  const api = createMockApi();
+  const { browse } = api.paths;
+  // Vessel answers with the folder behind the link, as macOS does for /tmp.
+  api.paths.browse = async (folder, hidden) => {
+    const listing = await browse(folder, hidden);
+    return listing && { ...listing, entries: listing.entries.map((entry) => ({ ...entry, path: `/private${entry.path}` })) };
+  };
+  openPaths(api);
+
+  await enterPath(user, "~/Music/");
+
+  await expect.poll(() => submitButton().disabled).toBe(false);
+});
+
+it("offers no Mount as when the server cannot mount a path elsewhere", async () => {
+  const user = userEvent.setup();
+  const api = createMockApi();
+  api.paths.customMounts = false;
+  openPaths(api);
+
+  await enterPath(user, "~/Music/");
+
+  expect(dialog().queryByLabelText("Mount as")).toBeNull();
+});

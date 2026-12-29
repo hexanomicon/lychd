@@ -17,6 +17,7 @@
   setCodex(codex);
 
   const allowed = ({ needs }: NavItem): boolean => !needs || can(api.user, needs);
+  const unavailable = ({ label }: NavItem): boolean => !!api.unavailable?.includes(label);
   const attentionTo = (label: string): string | undefined => {
     const reasons = codex.status.data?.attention.filter(({ view }) => view === label) ?? [];
     return reasons.map(({ reason }) => reason).join(" ") || undefined;
@@ -24,20 +25,26 @@
   const groups = $derived(
     nexusNavigation.map((group) => ({
       ...group,
-      items: group.items.filter(allowed).map((item) => ({ ...item, attention: attentionTo(item.label) })),
+      items: group.items
+        .filter((item) => unavailable(item) || allowed(item))
+        .map((item) => ({
+          ...item,
+          href: unavailable(item) ? undefined : item.href,
+          attention: attentionTo(item.label),
+        })),
     })),
   );
-  /** The view behind the address, when the user may not open it. */
-  const refused = $derived(
-    nexusNavigation.flatMap(({ items }) => items).find((item) => item.href === pathname && !allowed(item)),
-  );
+  /** The view behind the address. */
+  const view = $derived(nexusNavigation.flatMap(({ items }) => items).find(({ href }) => href === pathname));
 </script>
 
 <SectionNav title="Nexus" {groups} {pathname}>
   {#snippet footer(collapsed)}<CodexStatus {collapsed} />{/snippet}
 </SectionNav>
-{#if refused?.needs}
-  <main><p>Opening {refused.label} takes the permission <b>{labelOf(refused.needs)}</b>.</p></main>
+{#if view && unavailable(view)}
+  <main><p>Vessel does not have {view.label} yet.</p></main>
+{:else if view?.needs && !allowed(view)}
+  <main><p>Opening {view.label} takes the permission <b>{labelOf(view.needs)}</b>.</p></main>
 {:else}
   {@render children()}
 {/if}
