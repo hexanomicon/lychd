@@ -49,10 +49,10 @@ The host reports effective permissions and process isolation. Nexus labels setti
 
 ## File preview
 
-`GET /nexus/files` reads a UTF-8 file of up to 64 KiB from an absolute `path`. The operator lists existing directories by absolute path in `[lychd].library_sources` or `[lychd].work_sources` and supplies a dedicated bearer token through `SERVER__WEB__NEXUS_READ_TOKEN`. Restarting Vessel loads changed grants. A missing or incorrect token returns 401. A path outside the configured directories returns 403.
+`GET /nexus/files` reads a UTF-8 file of up to 64 KiB from an absolute `path`. The operator [shares the file or a directory above it](sandbox/paths.md#current-api) and supplies a dedicated bearer token through `SERVER__WEB__NEXUS_READ_TOKEN`. Changed grants apply to the next request. A missing or incorrect token returns 401. A path that is not shared returns 403.
 
 ## Sandbox API
 
-`SERVER__WEB__NEXUS_OPERATOR_TOKEN` enables the read-only [Paths](sandbox/paths.md), [Execution](sandbox/execution.md), and Codex status endpoints. The directory picker can reveal directory names anywhere Vessel can list them. Give this token only to operators who may inspect that metadata. The file preview uses its own credential.
+`SERVER__WEB__NEXUS_OPERATOR_TOKEN` enables the [Paths](sandbox/paths.md), [Execution](sandbox/execution.md), and Codex status endpoints. The directory picker can reveal directory names anywhere Vessel can list them, and in writable mode the token can share paths. Give it only to operators who may do both. The file preview uses its own credential.
 
-`GET /nexus/codex` reports the [configuration mode](../../covenants/12-configuration.md#configuration-modes). It is `locked` unless Vessel starts with `LYCHD_CODEX_MODE=writable` and can write to the Codex directory. The variable stays outside the Codex, so that a saved setting cannot unlock it. Vessel cannot save edits in either mode yet.
+`GET /nexus/codex` reports the [configuration mode](../../covenants/12-configuration.md#configuration-modes). It is `locked` unless Vessel starts with `LYCHD_CODEX_MODE=writable` and can write to the Codex directory. The variable stays outside the Codex, so that a saved setting cannot unlock it. In writable mode, Vessel saves changes to [Paths](sandbox/paths.md#current-api). It refuses them in locked mode until drafts exist.

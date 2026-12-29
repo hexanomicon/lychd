@@ -13,7 +13,7 @@ icon: material/folder-cog-outline
 
     Only paths listed here can be mounted into any container: Vessel, a Soulstone's Tomb, PostgreSQL, or any other. Paths therefore shows the whole attack surface on the host.
 
-    Altar shows the paths that Vessel reports. Vessel cannot save changes yet, so sharing works only on the mock API. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
+    Altar shows the paths that Vessel reports. Vessel can save changes in writable mode, but Altar does not send them yet, so its sharing dialogs work only on the mock API. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
 
 From Paths, the Magus goes to [Execution](execution.md) to see which commands can run in these paths, to Bridge to use a shared path, or back to the [Overview](../index.md#security-status) for warnings in other sections.
 
@@ -163,19 +163,16 @@ Saving follows [Saving changes](../index.md#saving-changes).
 
 ## Planned API
 
-Altar calls these operations. Vessel implements `list` and `browse`, and the mock API implements all of them.
+Altar needs these operations. The mock API implements all of them. Vessel implements them without `mountPath`, and saves only in writable mode.
 
 ```ts
 --8<-- "src/clients/web/src/lib/api/paths.ts:paths-api"
 ```
 
-Beyond these types, the view relies on Vessel to:
+Beyond these types, locked mode relies on Vessel to:
 
-- **Resolve paths before checking them** — Altar compares paths as text. Vessel expands `~`, resolves `..` and links, and only then applies [What cannot be shared](#what-cannot-be-shared), so a link cannot open a closed path.
-- **Tell directories from files** — a typed path may lack the separator at the end, or have one by mistake. Vessel adds it when the path is a directory and removes it when the path is a file, so that one file never gets two rules.
 - **Return active rules and the draft together** — each row keeps the access in force and carries its staged change, including the access a removed path keeps through its parent.
 - **Discard one change** — [Saving changes](../index.md#saving-changes) needs an operation that removes a single change from the draft and leaves the others.
-- **Explain each refusal** — Altar shows the message of a failed save as it is and keeps the dialog open for another attempt.
 
 ## Current API
 
@@ -197,8 +194,18 @@ Beyond these types, the view relies on Vessel to:
     }
     ```
 
-    Vessel builds the response from the settings loaded at startup. Enforcement is always `unverified`, because nothing checks the layers yet. Installed extensions are missing from the list until the [layout](../../../covenants/13-layout.md#shared-layout) gives them a directory.
+    Vessel reads `lychd.toml` again when the file has changed, so a saved path or an edit by hand is in force at the next request. If an edit makes the file invalid, Vessel logs the error and keeps the last valid settings. Enforcement is always `unverified`, because nothing checks the layers yet. Installed extensions are missing from the list until the [layout](../../../covenants/13-layout.md#shared-layout) gives them a directory.
 
     `GET /nexus/sandbox/paths/browse?path=~&hidden=false` lists up to 500 entries of an absolute directory, or of one that begins with `~`, as Vessel sees it. It returns 400 for an invalid path or a file, 404 for a missing directory, and 403 when Vessel cannot read the directory.
 
-    The [Codex status](../index.md#sandbox-api) reports whether Vessel may save. All three endpoints require the [Nexus operator token](../index.md#sandbox-api). Altar hides the actions that change a path until Vessel can save them. To add or remove a path, the Magus edits the configuration on the host and restarts Vessel. The planned edit flow follows the [Paths API port](../../../covenants/12-configuration.md#paths-api-port).
+    `PUT /nexus/sandbox/paths` shares a file or directory, or changes its access. The body holds the `path`, absolute or beginning with `~`, and the `access`, `read-only` or `read-write`. `DELETE /nexus/sandbox/paths?path=` stops sharing a path, even one that no longer exists. Both answer 204 and change only the two lists in `lychd.toml`, so other settings and comments stay.
+
+    Vessel expands `~` and resolves links before it checks a path against [What cannot be shared](#what-cannot-be-shared), so a link cannot open a closed path. It also refuses a directory that contains a closed path, such as the whole home directory. A refusal saves nothing, and its `detail` names the reason:
+
+    | Status | Reason |
+    | --- | --- |
+    | 400 | The path is relative, or Vessel finds no file or directory there. |
+    | 403 | LychD protects the path, or it is a whole disk. |
+    | 409 | The Codex is locked, `lychd.toml` is invalid or cannot be written, or environment variables override the two lists. |
+
+    All endpoints require the [Nexus operator token](../index.md#sandbox-api), and the [Codex status](../index.md#sandbox-api) reports whether Vessel may save. Altar hides the actions that change a path until it sends them to Vessel. Saving in locked mode follows the [Paths API port](../../../covenants/12-configuration.md#paths-api-port).
