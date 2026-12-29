@@ -1,7 +1,8 @@
 """Load LychD settings and validate changes before replacing the user's TOML file."""
 
+import os
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Self, override
+from typing import Annotated, Final, Literal, Self, override
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import (
@@ -18,6 +19,9 @@ from lychd.config.toml import staged_toml
 from lychd.config.unique import HOST_PORT, validate_unique_fields
 from lychd.system.constants import PATH_LYCHD_TOML
 from lychd.system.paths import get_config_path
+
+type CodexMode = Literal["locked", "writable"]
+CODEX_MODE_VARIABLE: Final = "LYCHD_CODEX_MODE"
 
 
 def _require_absolute(path: Path) -> Path:
@@ -200,6 +204,25 @@ def get_settings() -> Settings:
         pydantic.ValidationError: A loaded setting fails validation.
     """
     return Settings()
+
+
+def codex_mode() -> CodexMode:
+    """Decide whether Nexus may save to the Codex.
+
+    The choice is an environment variable, because a setting in the Codex could unlock itself.
+
+    Returns:
+        CodexMode: `writable` only if the operator asked for it and Vessel can write there.
+
+    Raises:
+        NotImplementedError: The current operating system is unsupported.
+        RuntimeError: The user's home is required but cannot be resolved.
+    """
+    if os.environ.get(CODEX_MODE_VARIABLE) != "writable":
+        return "locked"
+    # Saving replaces the file, which takes write access to its folder. The first save creates the folder.
+    folder = get_config_path().parent
+    return "writable" if not folder.exists() or os.access(folder, os.W_OK) else "locked"
 
 
 def save_settings(toml_text: str) -> None:

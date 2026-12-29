@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated
 
 from litestar import get
 from litestar.exceptions import NotFoundException, PermissionDeniedException, ValidationException
 from litestar.params import QueryParameter
 
-from lychd.domain.altar.nexus.sandbox.paths.schemas import PathsView
+from lychd.config.settings import codex_mode
+from lychd.domain.altar.nexus.sandbox.paths.schemas import PathsSnapshot
+from lychd.domain.altar.nexus.sandbox.paths.snapshot import build_snapshot
 from lychd.domain.altar.nexus.security import NEXUS_OPERATOR_SCHEME, require_bearer
 from lychd.system.browse import FolderListing, list_folder
+from lychd.system.paths import get_paths
 
 if TYPE_CHECKING:
     from litestar.handlers import HTTPRouteHandler
@@ -30,6 +34,7 @@ def build_paths_routes(settings: LychdSettings, token: SecretStr | None) -> tupl
         tuple[HTTPRouteHandler, ...]: Paths overview and directory picker.
     """
     guard = require_bearer(token)
+    loaded_at = datetime.now(UTC)
 
     @get(
         "/nexus/sandbox/paths",
@@ -38,14 +43,15 @@ def build_paths_routes(settings: LychdSettings, token: SecretStr | None) -> tupl
         security=[{NEXUS_OPERATOR_SCHEME: []}],
         response_headers={"Cache-Control": "no-store"},
         opt={"exclude_http_body_logging": True},
+        sync_to_thread=True,
     )
-    async def paths() -> PathsView:
-        """Show the configured library and workspace roots.
+    def paths() -> PathsSnapshot:
+        """Show the operator's shared paths and the ones that LychD keeps.
 
         Returns:
-            PathsView: Paths from the active application settings.
+            PathsSnapshot: Every path rule from the settings loaded at startup.
         """
-        return PathsView(tuple(map(str, settings.library_sources)), tuple(map(str, settings.work_sources)))
+        return build_snapshot(settings, get_paths(), mode=codex_mode(), loaded_at=loaded_at)
 
     @get(
         "/nexus/sandbox/paths/browse",

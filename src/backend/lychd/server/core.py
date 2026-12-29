@@ -65,6 +65,7 @@ class AppInit:
         from lychd.config.components import build_cors_config, build_csrf_config
         from lychd.config.execution import ExecutionSettings
         from lychd.config.settings import LychdSettings
+        from lychd.domain.altar.nexus.codex import build_codex_route
         from lychd.domain.altar.nexus.files import build_nexus_file_route
         from lychd.domain.altar.nexus.sandbox.execution.controllers import build_execution_route
         from lychd.domain.altar.nexus.sandbox.paths.controllers import build_paths_routes
@@ -96,6 +97,7 @@ class AppInit:
                     health
                 ),
                 build_nexus_file_route(paths, settings.web),
+                build_codex_route(operator_token),
                 *build_paths_routes(paths, operator_token),
                 build_execution_route(self.execution or ExecutionSettings(), operator_token),
             )
