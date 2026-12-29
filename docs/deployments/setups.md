@@ -34,7 +34,7 @@ ports = [15432]
     - `lychd_db_owner_password` — the password for the migration job
     - `lychd_db_runtime_password` — the password for Vessel
     - `lychd_app_secret_key` — the application key
-2. PostgreSQL keeps its data in `~/.local/share/lychd/postgres/data/`, which `lychd install` creates. Until then, create it with `mkdir -p` and `chmod 700`.
+2. PostgreSQL keeps its data in `~/.local/share/lychd/postgres/data/`, which `lychd install` creates. Until then, create it with `mkdir -p` and `chmod 700`. Vessel and the migration job also need the folder `~/.config/lychd/`, even without a `lychd.toml` in it.
 3. `lychd bind` registers `lychd-provision.service`, `lychd-postgres.service`, `lychd-migrate.service`, `lychd-vessel.service` and `lychd-network.service`, and starts none of them.
 4. `systemctl --user start lychd-provision.service` creates the database and its roles. This is needed once.
 5. `systemctl --user start lychd-postgres.service` returns once PostgreSQL accepts connections.

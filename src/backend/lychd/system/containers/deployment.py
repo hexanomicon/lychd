@@ -4,6 +4,7 @@ build_deployment is the entry point. It adds a job that creates the database, Po
 Vessel, and one container per Soulstone rune.
 """
 
+import os
 from pathlib import Path, PurePosixPath
 from typing import Final
 
@@ -61,7 +62,8 @@ MODELS_TARGET: Final = "/models"
 # Addresses that mean the PostgreSQL container, as seen from the host or from another container.
 LOCAL_HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1", POSTGRES_ALIAS})
 # Over TCP, because the temporary server that prepares a new database listens only on a socket.
-POSTGRES_READY: Final = 'pg_isready -q -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+# Quadlet in Podman 5.8 drops a quote at the end of the command, so the last word must not be quoted.
+POSTGRES_READY: Final = 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -h 127.0.0.1'
 
 
 def soulstone_id(name: str) -> str:
@@ -105,6 +107,9 @@ def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
     notes: list[str] = []
     if not data_dir.is_dir():
         notes.append(f"{data_dir} does not exist yet. Run lychd install before starting PostgreSQL.")
+    if not paths.config.is_dir():
+        # Podman refuses to mount a missing folder, and Vessel would fail on every start.
+        notes.append(f"{paths.config} does not exist yet. Run lychd install before starting Vessel.")
 
     services.extend(
         _soulstone(rune, soulstone_mounts(rune, settings.lychd.models_dir)) for rune in codex.runes_of(SoulstoneConfig)
@@ -184,7 +189,7 @@ def _provision(database: DatabaseSettings, data_dir: Path) -> ContainerService:
         description="LychD database creation",
         image=database.image,
         args=PROVISION_COMMAND,
-        mounts=(_cluster_mount(data_dir), Mount(str(ROLES_SCRIPT), ROLES_TARGET, ("ro",))),
+        mounts=(_cluster_mount(data_dir), _roles_mount()),
         secrets=(password, SecretFile(OWNER_SECRET), SecretFile(RUNTIME_SECRET)),
         environment={
             "POSTGRES_USER": database.user,
@@ -197,6 +202,18 @@ def _provision(database: DatabaseSettings, data_dir: Path) -> ContainerService:
         one_shot=True,
         done_path=_cluster_version(data_dir),
     )
+
+
+def _roles_mount() -> Mount:
+    """Mount the SQL script that creates the database roles.
+
+    Returns:
+        Mount: The script where the PostgreSQL image looks for it.
+    """
+    # SELinux hides files in a home directory from containers until z relabels them. Only the owner may
+    # relabel a file, and containers can already read a system-wide installation.
+    owned = hasattr(os, "getuid") and ROLES_SCRIPT.stat().st_uid == os.getuid()
+    return Mount(str(ROLES_SCRIPT), ROLES_TARGET, ("ro", "z") if owned else ("ro",))
 
 
 def _cluster_mount(data_dir: Path) -> Mount:
@@ -265,7 +282,7 @@ def _codex_mount(paths: SystemPaths) -> Mount:
     Returns:
         Mount: The Codex where Vessel's image looks for it.
     """
-    return Mount(str(paths.config), f"{CONTAINER_CONFIG_HOME}/{APP_NAME}", ("ro",))
+    return Mount(str(paths.config), f"{CONTAINER_CONFIG_HOME}/{APP_NAME}", ("ro", "z"))
 
 
 def _client_environment(role: str, secret: SecretFile) -> dict[str, str]:

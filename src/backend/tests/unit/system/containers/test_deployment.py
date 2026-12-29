@@ -1,7 +1,9 @@
 """Verify which containers a Codex declares and how they are configured."""
 
+import sys
 from collections.abc import Mapping
 from pathlib import Path, PureWindowsPath
+from unittest.mock import Mock
 
 import pytest
 from pydantic import ValidationError
@@ -15,7 +17,9 @@ from lychd.system.containers.deployment import (
     CONTAINER_LISTEN_HOST,
     OWNER_ROLE,
     OWNER_SECRET,
+    POSTGRES_READY,
     ROLES_SCRIPT,
+    ROLES_TARGET,
     RUNTIME_ROLE,
     RUNTIME_SECRET,
     build_deployment,
@@ -53,7 +57,7 @@ def test_defaults_declare_postgres_vessel_and_their_jobs() -> None:
     ]
     vessel = deployment.services[-1]
     assert vessel.ports == (PublishedPort(7134, 7134),)
-    assert vessel.mounts[0] == Mount(str(PATHS.config), "/config/lychd", ("ro",))
+    assert vessel.mounts[0] == Mount(str(PATHS.config), "/config/lychd", ("ro", "z"))
     assert vessel.environment["LITESTAR_HOST"] == CONTAINER_LISTEN_HOST
     assert vessel.environment["LITESTAR_PORT"] == "7134"
     assert vessel.requires == ("lychd-postgres",)
@@ -78,6 +82,21 @@ def test_postgres_keeps_its_data_on_the_host() -> None:
     assert postgres.ready_command is not None
     assert "-h 127.0.0.1" in postgres.ready_command
     assert any(note.endswith("Run lychd install before starting PostgreSQL.") for note in deployment.notes)
+
+
+@pytest.mark.unit
+def test_missing_codex_folder_is_reported(tmp_path: Path) -> None:
+    """Warn that Vessel cannot start, but only while the folder it mounts is missing.
+
+    Args:
+        tmp_path (Path): Stands in for the operator's folders.
+    """
+    paths = SystemPaths(tmp_path / "config", tmp_path / "data", tmp_path / "cache")
+    warning = f"{paths.config} does not exist yet. Run lychd install before starting Vessel."
+
+    assert warning in build_deployment(_codex(), paths).notes
+    paths.config.mkdir()
+    assert warning not in build_deployment(_codex(), paths).notes
 
 
 @pytest.mark.unit
@@ -107,6 +126,31 @@ def test_role_script_uses_the_names_the_containers_use() -> None:
     for role, secret in ((OWNER_ROLE, OWNER_SECRET), (RUNTIME_ROLE, RUNTIME_SECRET)):
         assert f"CREATE ROLE {role} LOGIN" in script
         assert f"`cat {SecretFile(secret).path}`" in script
+
+
+@pytest.mark.unit
+def test_ready_command_survives_quadlet() -> None:
+    """End with an unquoted word, because Quadlet in Podman 5.8 drops a closing quote."""
+    assert POSTGRES_READY[-1] not in "\"'"
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX file owners")
+@pytest.mark.parametrize(("owned", "options"), [(True, ("ro", "z")), (False, ("ro",))])
+def test_roles_script_is_relabelled_only_by_its_owner(
+    monkeypatch: pytest.MonkeyPatch, options: tuple[str, ...], *, owned: bool
+) -> None:
+    """Relabel a script in the user's installation, but not in a system-wide one, where Podman would fail.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Simulates the current user.
+        options (tuple[str, ...]): Expected mount options.
+        owned (bool): Whether the script belongs to the current user.
+    """
+    owner = ROLES_SCRIPT.stat().st_uid
+    monkeypatch.setattr("os.getuid", Mock(return_value=owner if owned else owner + 1))
+    provision = build_deployment(_codex(), PATHS).services[0]
+    assert provision.mounts[1] == Mount(str(ROLES_SCRIPT), ROLES_TARGET, options)
 
 
 @pytest.mark.unit
