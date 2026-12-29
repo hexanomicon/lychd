@@ -49,6 +49,8 @@ Changing how Vessel runs can reuse the same workspace and database endpoint. Mov
 
 For R1, `lychd.system.constants` defines shared relative paths as `PATH_*` constants typed `Final[Path]`. Derive child paths from their parents, such as `PATH_RUNES_DIR`. Platform modules supply the OS defaults. `get_paths()` resolves the user’s roots at call time and returns a `SystemPaths` instance that also provides the settings file and runes directory paths.
 
+`lychd.system.layout.LAYOUT` lists the managed folders. Each entry names its root, relative path and uninstall scope. [`lychd status`](../summoning.md#checking-the-folders) compares the list with the disk.
+
 ### Protected installation
 
 A deployment can keep its private and shared files under one host directory.

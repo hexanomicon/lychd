@@ -1,4 +1,4 @@
-"""Define the help, config-path, bind and unbind commands shared by LychD and Litestar."""
+"""Define the root command and the commands shared by LychD and Litestar."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import click
 
 from lychd.__about__ import __version__
+from lychd.cli.status import status
 from lychd.config.constants import APP_NAME
 
 if TYPE_CHECKING:
@@ -182,17 +183,19 @@ def _show_animators(codex: Codex) -> None:
     echo_tree("Animators", rows)
 
 
-COMMANDS: tuple[click.Command, ...] = (bind, config_path, show_help, unbind)
+COMMANDS: tuple[click.Command, ...] = (bind, config_path, show_help, status, unbind)
 
 
 @click.group(commands=COMMANDS, invoke_without_command=True, help=f"{APP_NAME} command-line interface.")
 @click.version_option(version=__version__, prog_name=APP_NAME)
 @click.pass_context
 def cli(ctx: click.Context) -> None:
-    """Show help when LychD runs without a command.
+    """Turn colors off when NO_COLOR is set, and show help when LychD runs without a command.
 
     Args:
         ctx (click.Context): Context for the root group, including the selected subcommand, if any.
     """
+    if os.environ.get("NO_COLOR"):
+        ctx.color = False
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
