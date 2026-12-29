@@ -162,6 +162,12 @@ def test_mounts_and_subvolumes_are_refused(roots: SystemRoots, monkeypatch: pyte
     monkeypatch.setattr(filesystem, "is_subvolume", lambda path: path in subvolumes)  # pyright: ignore[reportUnknownArgumentType, reportUnknownLambdaType]
     assert not plan_uninstall(filesystem, roots, set()).problems
 
+    access = os.access
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "access", lambda path, mode: path != snapshot and access(path, mode))  # pyright: ignore[reportUnknownArgumentType, reportUnknownLambdaType]
+        (problem,) = plan_uninstall(filesystem, roots, set()).problems
+    assert f"btrfs property set {snapshot} ro false" in problem
+
     nested = roots.data / "core/nested"
     nested.mkdir()
     subvolumes.add(nested)

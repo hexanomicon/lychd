@@ -5,7 +5,9 @@
 """
 
 import os
+import shlex
 import shutil
+import stat
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -236,6 +238,10 @@ def _measure(filesystem: Filesystem, target: Target, problems: list[str], steps:
             if filesystem.is_subvolume(path) and not expected:
                 problems.append(f"{path} is an unexpected Btrfs subvolume. Move it away or delete it first.")
                 continue
+            if expected and filesystem.is_subvolume(path) and _is_read_only(path):
+                command = shlex.join(("btrfs", "property", "set", str(path), "ro", "false"))
+                problems.append(f"{path} is a read-only Btrfs snapshot. Make it writable first: {command}")
+                continue
             if _check_access(path, target.path, problems, steps, recursive=True):
                 pending += path.iterdir()
         except FileNotFoundError:
@@ -243,6 +249,19 @@ def _measure(filesystem: Filesystem, target: Target, problems: list[str], steps:
         except OSError as error:
             problems.append(f"{path}: {error.strerror or error}")
     return replace(target, files=files, size=size)
+
+
+def _is_read_only(folder: Path) -> bool:
+    """Check for a folder that nobody can change, whatever its permissions say.
+
+    Args:
+        folder (Path): Existing folder.
+
+    Returns:
+        bool: Whether the folder belongs to the user and allows writing, but the filesystem refuses it.
+    """
+    status = folder.stat()
+    return status.st_uid == os.getuid() and bool(status.st_mode & stat.S_IWUSR) and not os.access(folder, os.W_OK)
 
 
 def _check_access(folder: Path, owned: Path, problems: list[str], steps: list[AdminStep], *, recursive: bool) -> bool:
