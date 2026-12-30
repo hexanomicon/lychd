@@ -40,6 +40,23 @@ it("tells a missing folder from one that Vessel refuses to list", async () => {
   await expect(api.paths.browse("/private/", false)).rejects.toThrow("Vessel may not read this folder.");
 });
 
+it("saves and withdraws a path, and passes on why Vessel refuses", async () => {
+  const { api } = connect();
+  fetchMock.mockImplementation(async () => new Response(null, { status: 204 }));
+
+  await api.paths.share({ path: "~/My site/", access: "read-write" });
+  await api.paths.stopSharing("/home/magus/My site/");
+
+  const [[saved], [withdrawn]] = fetchMock.mock.calls as [[Request], [Request]];
+  expect(saved.method).toBe("PUT");
+  expect(await saved.json()).toEqual({ path: "~/My site/", access: "read-write" });
+  expect(withdrawn.method).toBe("DELETE");
+  expect(new URL(withdrawn.url).searchParams.get("path")).toBe("/home/magus/My site/");
+
+  fetchMock.mockResolvedValueOnce(answer(409, { detail: "The Codex is locked." }));
+  await expect(api.paths.share({ path: "~/", access: "read-only" })).rejects.toThrow("The Codex is locked.");
+});
+
 it("explains an answer that does not come from Vessel", async () => {
   const { api } = connect();
   fetchMock.mockResolvedValue(new Response("", { status: 502 }));

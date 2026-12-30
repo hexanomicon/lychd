@@ -5,9 +5,9 @@ import type { AltarApi } from "./context.ts";
 import type { paths } from "./openapi";
 import type { OperatorToken } from "./token.svelte.ts";
 
-/** Take the data of an answer. A refusal rejects with Vessel's own explanation. */
+/** Take the data of an answer, which a save leaves empty. A refusal rejects with Vessel's own explanation. */
 function dataOf<T>({ data, error, response }: { data?: T; error?: unknown; response: Response }): T {
-  if (data !== undefined) return data;
+  if (response.ok) return data as T;
   const { detail } = (error || {}) as { detail?: string };
   throw new Error(detail ?? `Vessel answered with HTTP ${response.status}.`);
 }
@@ -29,8 +29,8 @@ export function createVesselApi(token: OperatorToken): AltarApi {
   });
 
   return {
-    // The token opens Nexus for whoever holds it. Editing follows once Vessel can save.
-    user: { id: "operator", name: "Operator", owner: false, access: { "view-nexus": "all" } },
+    // The token opens Nexus for whoever holds it.
+    user: { id: "operator", name: "Operator", owner: false, access: { "view-nexus": "all", "edit-sandbox": "all" } },
     unavailable: ["Users", "Sigils"],
     codex: {
       async status() {
@@ -46,8 +46,12 @@ export function createVesselApi(token: OperatorToken): AltarApi {
         const answer = await client.GET("/nexus/sandbox/paths/browse", { params: { query: { path, hidden } } });
         return answer.response.status === 404 ? undefined : dataOf(answer);
       },
-      share: notYet,
-      stopSharing: notYet,
+      async share({ path, access }) {
+        dataOf(await client.PUT("/nexus/sandbox/paths", { body: { path, access } }));
+      },
+      async stopSharing(path) {
+        dataOf(await client.DELETE("/nexus/sandbox/paths", { params: { query: { path } } }));
+      },
     },
     // Nexus never opens these views, so this only stands in for the type.
     access: new Proxy({} as AccessApi, { get: () => notYet }),

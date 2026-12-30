@@ -13,7 +13,7 @@ icon: material/folder-cog-outline
 
     Only paths listed here can be mounted into any container: Vessel, a Soulstone's Tomb, PostgreSQL, or any other. Paths therefore shows the whole attack surface on the host.
 
-    Altar shows the paths that Vessel reports. Vessel can save changes in writable mode, but Altar does not send them yet, so its sharing dialogs work only on the mock API. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
+    Altar shows the paths that Vessel reports and saves changes in writable mode. Vessel refuses them in locked mode until drafts exist. [Current API](#current-api) covers what works now, and [Planned API](#planned-api) what the view needs. The mockups came first, so the text is right where they differ.
 
 From Paths, the Magus goes to [Execution](execution.md) to see which commands can run in these paths, to Bridge to use a shared path, or back to the [Overview](../index.md#security-status) for warnings in other sections.
 
@@ -208,4 +208,4 @@ Beyond these types, locked mode relies on Vessel to:
     | 403 | LychD protects the path, or it is a whole disk. |
     | 409 | The Codex is locked, `lychd.toml` is invalid or cannot be written, or environment variables override the two lists. |
 
-    All endpoints require the [Nexus operator token](../index.md#sandbox-api), and the [Codex status](../index.md#sandbox-api) reports whether Vessel may save. Altar hides the actions that change a path until it sends them to Vessel. Saving in locked mode follows the [Paths API port](../../../covenants/12-configuration.md#paths-api-port).
+    All endpoints require the [Nexus operator token](../index.md#sandbox-api), and the [Codex status](../index.md#sandbox-api) reports whether Vessel may save. Altar offers the same actions in both modes and shows the reason when Vessel refuses. Saving in locked mode follows the [Paths API port](../../../covenants/12-configuration.md#paths-api-port).
