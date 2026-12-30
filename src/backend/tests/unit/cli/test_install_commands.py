@@ -49,6 +49,14 @@ class FakeRegistrar:
         path = self.directory / "lychd-vessel.container"
         return [Registration(path, "lychd-vessel.service", Change.REMOVED, running=self.running)]
 
+    def running_containers(self) -> list[str]:
+        """Report the container if it runs, even without its definition.
+
+        Returns:
+            list[str]: Running services.
+        """
+        return ["lychd-vessel.service"] if self.running else []
+
     def apply(self, files: Mapping[str, str], *, force_stop: bool) -> list[Registration]:
         """Unregister the container without stopping it.
 
@@ -171,6 +179,21 @@ def test_services_block_deletion_even_with_yes(
     assert result.exit_code == 1
     assert ("LychD is running" if problem == "running" else "systemd refused") in result.output
     assert roots.config_file.is_file()
+    assert (roots.data / "postgres/data").is_dir()
+
+
+def test_service_without_definition_blocks_deletion(roots: paths.SystemRoots, registrar: FakeRegistrar) -> None:
+    """Keep the database when a container still runs after its definition was deleted by hand.
+
+    Args:
+        roots (paths.SystemRoots): Installed roots.
+        registrar (FakeRegistrar): Running service, whose definition this test deletes.
+    """
+    registrar.running = True
+    registrar.directory.rmdir()
+    result = CliRunner().invoke(commands.cli, ["uninstall", "--yes"])
+    assert result.exit_code == 1
+    assert "LychD is running" in result.output
     assert (roots.data / "postgres/data").is_dir()
 
 

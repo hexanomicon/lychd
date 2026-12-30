@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
 from typing import TYPE_CHECKING
 
@@ -186,6 +187,9 @@ def _show_animators(codex: Codex) -> None:
 
 
 COMMANDS: tuple[click.Command, ...] = (bind, config_path, install, show_help, status, unbind, uninstall)
+for _command in COMMANDS:
+    # The Args and Raises sections of a docstring are for developers, not for --help.
+    _command.help = re.split(r"\n\n(?:Args|Raises):", _command.help or "")[0]
 
 
 @click.group(commands=COMMANDS, invoke_without_command=True, help=f"{APP_NAME} command-line interface.")

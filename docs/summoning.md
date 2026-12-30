@@ -46,7 +46,7 @@ If the configuration is invalid, bind prints `Nothing was changed.` followed by 
 !!! warning "Default removal"
     `lychd uninstall` deletes the local database, its snapshots and the configuration unless a flag keeps them.
 
-The command refuses to run while LychD services are running. It lists every path with its file count and estimated size, asks for confirmation, unregisters the services and then deletes the files. If the services cannot be unregistered, no files are deleted.
+The command refuses to run while LychD services are running, even if their Quadlet files are gone. It lists every path with its file count and estimated size, asks for confirmation, unregisters the services and then deletes the files. If the services cannot be unregistered, no files are deleted.
 
 | Flag | Effect |
 | --- | --- |

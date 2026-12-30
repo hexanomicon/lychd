@@ -407,3 +407,27 @@ def test_linked_search_directory_stages_beside_its_target(tmp_path: Path, system
 
     assert _files(target / "lychd") == NEW
     assert [path.name for path in target.parent.iterdir()] == ["systemd"]
+
+
+def test_running_containers_leave_out_the_network(tmp_path: Path) -> None:
+    """Read unit names from systemctl's table, without the network that outlives its containers.
+
+    Args:
+        tmp_path (Path): Configuration home without Quadlets.
+    """
+
+    def run(_arguments: Sequence[str]) -> str:
+        """Answer list-units.
+
+        Args:
+            _arguments (Sequence[str]): Ignored.
+
+        Returns:
+            str: One container and the network.
+        """
+        return (
+            "lychd-network.service loaded active exited LychD network\n"
+            "lychd-postgres.service loaded active running PostgreSQL\n"
+        )
+
+    assert SystemdRegistrar(tmp_path, run).running_containers() == ["lychd-postgres.service"]

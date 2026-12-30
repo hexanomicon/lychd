@@ -30,6 +30,19 @@ def test_cli_shows_root_help(args: list[str]) -> None:
     assert "config-path" in result.output
 
 
+@pytest.mark.parametrize("command", [command.name for command in commands.COMMANDS])
+def test_help_hides_developer_sections(command: str) -> None:
+    """Leave the Args and Raises sections of the docstring out of every command's help.
+
+    Args:
+        command (str): Command name.
+    """
+    result = CliRunner().invoke(commands.cli, [command, "--help"])
+    assert result.exit_code == 0
+    assert "Args:" not in result.output
+    assert "Raises:" not in result.output
+
+
 @pytest.mark.unit
 def test_config_path_prints_only_settings_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Print one line with the settings filename joined to the config directory.

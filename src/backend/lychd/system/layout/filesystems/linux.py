@@ -15,6 +15,19 @@ _OCTAL_ESCAPE: Final = re.compile(r"\\([0-7]{3})")
 _SUBVOLUME_INODE: Final = 256
 
 
+def _read_mounts() -> str:
+    """Read the mount table of this process.
+
+    Returns:
+        str: Contents of `/proc/self/mounts`.
+
+    Raises:
+        OSError: procfs cannot be read.
+    """
+    # A mount point can hold any bytes. pathlib represents invalid UTF-8 the same way.
+    return _MOUNTS.read_text(encoding="utf-8", errors="surrogateescape")
+
+
 def _mounts(table: str) -> list[tuple[Path, str]]:
     """Parse mount points and filesystem types.
 
@@ -66,7 +79,7 @@ class LinuxFilesystem(GenericFilesystem):
         # os.path.exists reports an unreadable parent as missing on every supported Python version.
         existing = next(parent for parent in (path, *path.parents) if os.path.exists(parent))  # noqa: PTH110
         try:
-            return mount_type(existing.resolve(), _MOUNTS.read_text(encoding="utf-8"))
+            return mount_type(existing.resolve(), _read_mounts())
         except OSError:
             return None
 
@@ -79,7 +92,7 @@ class LinuxFilesystem(GenericFilesystem):
         Raises:
             OSError: procfs cannot be read.
         """
-        return tuple(path for path, _ in _mounts(_MOUNTS.read_text(encoding="utf-8")))
+        return tuple(path for path, _ in _mounts(_read_mounts()))
 
     def is_subvolume(self, path: Path) -> bool:
         """Check for the inode number that Btrfs gives every subvolume.

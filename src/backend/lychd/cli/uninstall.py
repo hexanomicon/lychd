@@ -124,6 +124,7 @@ def _unregister(registrar: SystemdRegistrar) -> None:
     from lychd.system.services.registration import RegistrationError
 
     if not registrar.directory.exists():
+        _registrations(registrar)  # Only checks again that nothing started during the confirmation.
         return
     try:
         registrar.apply({}, force_stop=False)
@@ -146,16 +147,18 @@ def _registrations(registrar: SystemdRegistrar) -> list[Registration]:
     """
     from lychd.system.services.registration import RegistrationError
 
-    # Without registrations, uninstall also works where systemd is unavailable.
-    if not registrar.directory.exists() and not registrar.directory.is_symlink():
-        return []
+    registered = registrar.directory.exists() or registrar.directory.is_symlink()
+    registrations: list[Registration] = []
+    running: list[str] = []
     try:
-        registrations = registrar.plan({})
+        registrations = registrar.plan({}) if registered else []
+        # Also finds a service that still runs after someone deleted its Quadlet file.
+        running = registrar.running_containers()
     except (OSError, RegistrationError) as error:
-        message = f"Nothing was changed. The registered services cannot be checked: {error}"
-        raise click.ClickException(message) from None
-    # A leftover network without containers does not count as running.
-    running = [item.service for item in registrations if item.running and item.path.suffix == ".container"]
+        # Without registrations, uninstall also works where systemd is unavailable.
+        if registered:
+            message = f"Nothing was changed. The registered services cannot be checked: {error}"
+            raise click.ClickException(message) from None
     if running:
         message = (
             f"LychD is running: {', '.join(running)}. Nothing was changed.\n"

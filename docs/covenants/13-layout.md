@@ -51,6 +51,8 @@ For R1, `lychd.system.constants` defines shared relative paths as `PATH_*` const
 
 `lychd.system.layout.LAYOUT` lists the managed folders. Each entry names its root, relative path and uninstall scope. [`lychd status`](../summoning.md#checking-the-folders) compares the list with the disk.
 
+`LayoutService`, install and uninstall access the disk through the `Filesystem` interface in `lychd.system.layout.filesystems`. `default_filesystem()` picks the adapter for the platform. The generic adapter creates regular directories, and the Linux adapter adds mounts, filesystem types and Btrfs subvolumes. Support for another platform’s storage needs a new adapter.
+
 ### Protected installation
 
 A deployment can keep its private and shared files under one host directory.
