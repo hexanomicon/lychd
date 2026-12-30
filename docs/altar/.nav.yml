@@ -22,6 +22,7 @@ nav:
           - nexus/animators/index.md
           - nexus/animators/soulstones.md
           - nexus/animators/portals.md
+          - nexus/animators/scrolls.md
       - Access:
           - nexus/access/index.md
           - nexus/access/users.md
@@ -29,7 +30,6 @@ nav:
       - A2A:
           - nexus/a2a/index.md
           - nexus/a2a/peers.md
-          - nexus/a2a/scrolls.md
   - settings.md
   - Applications: applications
   - Implementation:

@@ -1,6 +1,6 @@
 ---
 title: Peers
-description: Nexus view of the LychD instances this one is linked with over A2A. Covers the peer list with filters for connection, link direction and status, adding a peer with the + menu, the Inspector for a peer with its Scrolls section, Edit scroll, track record, schedule requests, invitations in the right sidebar, availability per peer or user, removing a peer, the enrolment study, mockups still needed, and open questions.
+description: The Nexus view of LychD instances linked over A2A. Covers the peer list with link direction and status, inviting a peer and adding one from a Rune, how invitations follow the Codex mode, the Inspector, shared ScrollSets in each direction, availability rules, and removing a peer.
 icon: material/account-network-outline
 ---
 
@@ -9,152 +9,183 @@ icon: material/account-network-outline
 > _A name is not a key._
 
 !!! summary "Introduction"
-    Peers lists the other LychD instances this one is linked with, how each is reached, which way the link works and whether each is available. Peers is about access: who may reach this instance and what each side may ask of the other. Selecting a peer shows everything about it in the Inspector.
+    A peer is a LychD instance run by another owner. Peers lists each one with its link direction, its route, and whether it is available. It also holds the invitations that are not finished yet. [Scrolls](../animators/scrolls.md) decides what a peer may run here.
 
 !!! note "Design draft"
-    No peer API exists yet. Every section below is a proposal for discussion, revised after the design call of 17 December.
+    No peer API exists yet. The mockups show the planned view. The text is right where they differ.
 
 ## Purpose
 
-The Magus opens Peers to:
+The operator opens Peers to:
 
-- see every peer, how it is reached and whether it is available before a graph depends on it
-- invite a peer with a Rune, or add one from a Rune it sent
-- see the rights and Scrolls each side offers the other
-- request a peer's schedule, or answer a request for this instance's schedule
-- set when this instance is available, by default and for chosen peers or users
-- remove a peer that should no longer be linked
+- see which peers can be used before a workflow depends on one
+- invite a peer, or answer an invitation
+- check what each side shares with the other
+- decide when this instance takes work, and from whom
+- end a link at once
 
-From Peers, the Magus goes to [Scrolls](scrolls.md) to change what this instance offers, to [Loom](../../loom/index.md) to use a peer in a graph, or to [Orb](../../orb/index.md) to follow a task.
+From Peers, the operator goes to [Scrolls](../animators/scrolls.md) to change what is shared, to [Loom](../../loom/index.md) to use a peer in a workflow, or to [Orb](../../orb/index.md) to follow a task. Viewing requires **View Nexus**, and changing requires [**Edit A2A**](index.md#who-may-change-a2a).
 
 ## Peer list
 
-The page has no title or intro text above the list. The app rail and the Nexus menu already show where the Magus is.
+![Peers list with six rows: Juno's lab linked both ways and Available, Render barn outgoing and Unavailable, Studio Kade incoming and Unknown, Ferro invited, Nadir received, and Orchard staged](../../../assets/altar/nexus/peers-list.png)
 
-The toolbar holds, from the left:
+From top to bottom, the view shows:
 
-- **+**: opens a short menu with **Invite a peer** and **Add from a Rune**
-- filters for **Connection**, **Link** and **Status**
-- **Availability**
-- search by name or ID
+1. **Title** — **Peers**, with **Availability**, **Add from a Rune**, and **Invite a peer** beside it.
+2. **List** — one row per peer or pending invitation, sorted by name.
 
-Each row shows one peer:
-
-| Column | Shows |
+| Column | Content |
 | --- | --- |
-| Peer | The label the Magus gave the peer, and its ID |
-| Connection | **Tether** with the private network and address, or **Direct** with the public address |
-| Link | **You to them** when this instance may send Scrolls, **Them to you** when the peer may, or **Both ways** |
-| Status | **Offline**, **Online · Busy**, **Online · Ready** or **Emergency only**, which shares resources only for tasks the peer marks as urgent |
+| Peer | The name the operator gave it, and below it the address or the Tether device. |
+| Link | →, ←, or ↔, described below. |
+| Route | **Direct HTTPS** or **Tether**. [Connection routes](index.md#connection-routes) |
+| Status | The state of the link or of the peer, described below. |
+| Checked | When the peer last answered, or when an invitation code expires. |
 
-The list scrolls, so it holds many peers. Invitations do not appear as rows: they open in the right sidebar.
+The arrow is the only place that shows the direction. Hover or keyboard focus explains it, and screen readers read the explanation.
 
-!!! note "Mockup needed"
-    Peer list with ten peers covering each link direction and status, a visible scroll bar, the filters, and the **+** menu open. Use the Altar shell with no menu header and no page title.
-
-## Inspector for a peer
-
-Selecting a peer fills the Inspector in the right sidebar. Its tab icon is a magnifying glass. There is no separate A2A or Scrolls tab.
-
-The Inspector shows:
-
-- **Connection**: route and address, which the Magus can edit
-- **Scrolls**: the peer's key, the Sigils each side holds on the other (**You to them**, **Them to you**), the Scrolls this instance offers the peer, and the Scrolls the peer offers this instance, with a search over all of them
-- **Availability for this peer**: the default, or a custom rule such as weekends only
-- **Track record**: how many tasks the peer delivered on time and how many early warnings it sent, over the last 30 days
-- **About them**: whether they are open to learn Scrolls, and **Request…** for their schedule
-- **Remove peer**
-
-Scrolls in the Inspector are tight rows, like Loom: each shows its name, a short note, and its Spells as a small chain of nodes, with deterministic Spells dashed. A Scroll this instance offers has **Edit scroll**.
-
-Nothing streams from a peer by default. What a peer is working on stays private to that peer.
-
-!!! note "Mockup needed"
-    The Inspector on a peer linked both ways, with two Scrolls offered to it, three Scrolls it offers, a custom availability rule and its track record.
-
-## Edit scroll
-
-**Edit scroll** opens a window for one of this instance's Scrolls. A strip at the top shows the Scroll like a small Loom graph: inputs, each Spell, outputs. Below it, three groups:
-
-| Group | Holds |
+| Link | Explanation |
 | --- | --- |
-| What | Inputs, outputs, number of Spells, version |
-| Where | Where it runs, the Animators it needs, the paths it reads, who gets the result |
-| Management | Offer on or off, who may see it, the Sigil needed to send it, minimum notice, whether it may be taught |
+| → | This instance can send Scrolls to the peer. |
+| ← | The peer can send Scrolls to this instance. |
+| ↔ | Both can send Scrolls to each other. |
+| — | No shared ScrollSet is known yet. For a received invitation, this instance learns what the peer shares once it connects. |
 
-**Open in Loom** opens the Scroll's graph for deeper changes. The same window opens from the [Scrolls](scrolls.md) page.
+The direction follows from the shared ScrollSets, so it is never set by hand.
 
-!!! note "Mockup needed"
-    The Edit scroll window for a four-Spell Scroll, with the strip and the three groups.
+| Status | Meaning |
+| --- | --- |
+| **Available** | The peer said that it takes work from this instance now. |
+| **Unavailable** | The peer said that it takes no work from this instance now. |
+| **Unknown** | There is no fresh answer. |
+| **Invited** | This instance invited the peer, and the invitation is not used yet. |
+| **Received** | The peer invited this instance, and the link is not finished yet. |
+| **Staged** | The peer is in the locked-mode draft. |
+| **Restart required** | Writable mode saved the peer, and the deployment applies changes only at restart. |
+| **Removed** and **Staged** | The link ended at once, and the removal from the Codex is in the draft. |
+| **Out of date** | The host refused the draft because the active Codex changed after it was staged. |
 
-## Requesting a schedule
+## Connected peer
 
-A peer's schedule is private. **Request…** under **About them** opens a form in the Inspector:
+![Inspector for Juno's lab showing the Tether connection, a fresh Available answer, two ScrollSets shared with the peer and one shared by it, a custom availability rule, and the delivery history](../../../assets/altar/nexus/peers-selected.png)
 
-- **What to see**: free and busy blocks only, how full the queue is without Scroll names, or the full schedule
-- **For how long**: for example the next seven days
-- **Why**: a short reason the peer reads
-- **Restrictions accepted**: access ends after the period, nothing is shared with other peers or users, and a single snapshot or live updates
+Selecting a row opens the Inspector and asks the peer for its availability. From top to bottom, the Inspector shows:
 
-The peer approves, approves less than asked, or declines. This instance shows only what was approved, until access ends.
+1. **Identity** — the name, the Rune path, and the status.
+2. **Connection** — the route, the address, and when the peer was connected.
+3. **Their availability** — the last answer and its time, with **Check now**.
+4. **Shared with them** — the ScrollSets this instance shares with the peer. A set unfolds to show its Scrolls and links to [Scrolls](../animators/scrolls.md).
+5. **Shared with you** — the ScrollSets the peer shares with this instance, in the same layout.
+6. **Your availability for them** — the default rule, or the rule for this peer.
+7. **Delivery history** — the tasks the peer finished for this instance in the last 30 days: **Delivered**, **Expired**, and **Failed**. Orb lists the tasks.
+8. **Actions** — **Edit** for the name, the address, and the availability rule, and **Remove**.
 
-!!! note "Mockup needed"
-    The request form in the Inspector for a busy peer, with free and busy blocks chosen for seven days.
-
-## Invitations and requests
-
-Invitations and schedule requests open as a pop-up in the right sidebar, from the bell above the Magus name. They do not appear in the peer list or in Bridge.
-
-- **Received invitations** show who invited this instance, the route, the rights offered, the key and the expiry, with **Review** and **Decline**.
-- **Schedule requests** show the detail, period and reason asked for, with **Approve**, **Approve less** and **Decline**.
-- **Sent invitations** show the expiry, with **Copy code** and **Revoke**.
-
-!!! note "Mockup needed"
-    The pop-up with one received invitation, one schedule request and one sent invitation.
+Both ScrollSet lists scroll when they are long. Each instance sees only the sets shared with it, and never learns that others exist.
 
 ## Inviting a peer
 
-**+ › Invite a peer** lets another instance connect to this one. The Magus gives a label, chooses **Through Tether** or **Directly**, picks the Sigils for the peer and sets how long the Rune stays valid. The defaults are the lowest rights and a single use.
+![Invite a peer dialog for Ferro with Direct HTTPS selected, the Transcripts ScrollSet chosen, and a preview saying what the peer may run and that the invitation is staged](../../../assets/altar/nexus/peers-invite.png)
 
-The Rune holds a WireGuard key made for this pairing. The Magus downloads the Rune file, or copies a code for a direct link, and sends it by any channel. The invitation stays under **Sent** in the pop-up until it is used or expires.
+1. **Invite a peer** opens the dialog.
+2. **Name** is the label on this instance. It also names the Rune, `runes/a2a/peers/<name>.toml`.
+3. **Route** is **Direct HTTPS** or **Tether**. Direct HTTPS uses the public address of this instance. For Tether, the operator picks a device that Tether already admits.
+4. **Share** lists the ScrollSets of this instance. None is selected at first, and an invitation without a set is allowed.
+5. **After this change** says what the peer will be able to run and whether the change is staged or saved.
 
-Who may invite follows the `peer:enrol` Sigil. The admin holds every Sigil.
+An invitation has two parts, and the operator sends both to the peer's owner:
 
-!!! note "Mockup needed"
-    The invite dialog with a Sigil preset, validity of 48 hours, the pairing key, and buttons to download the Rune or copy a code.
+- **The Rune** is a file with this instance's name, route, and address. It holds no secret.
+- **The invitation code** is a one-time secret. Nexus shows it once. It works once and for 48 hours, and a new code replaces an unused one.
+
+![Inspector for Ferro, an invited peer, showing the approved ScrollSet, when the code expires, and actions to download the Rune, make a new code, or revoke the invitation](../../../assets/altar/nexus/peers-invited.png)
+
+### Invitations and approval
+
+The code turns on rights that are already approved. It never adds any.
+
+| Codex mode | What happens |
+| --- | --- |
+| **Locked** (default) | The peer and the sets shared with it are **Staged**. Once the host applies the draft, the peer becomes **Invited** and **New code** becomes available. |
+| **Writable** | The peer is saved and becomes **Invited** once Vessel loads it. |
+
+A set shared later with an invited or connected peer is staged in the same way. The peer cannot use it until the host applies the draft, whether or not the code was already used.
 
 ## Adding a peer from a Rune
 
-**+ › Add from a Rune** connects this instance to a peer whose Magus sent a Rune. The dialog shows the peer, its network, its WireGuard key and the Sigils it granted before the Magus connects. Without a Sigil preset, rights are the lowest.
+![Inspector for Nadir, a received invitation, showing the route and address, a reminder to check the address with its owner, and Accept and Decline](../../../assets/altar/nexus/peers-received.png)
 
-!!! warning "Under study"
-    How a peer proves who it is, and whether the WireGuard key is its identity also for peers with a public address, is being studied before this flow is designed further.
+1. **Add from a Rune** asks for the file the peer's owner sent.
+2. The invitation appears in the list as **Received**. Nothing is contacted or saved in the Codex yet.
+3. Its Inspector shows the peer's name, route, and address. The operator checks the address with the owner and selects **Accept** or **Decline**.
+4. **Accept** saves or stages the peer, depending on the Codex mode.
+5. Once the peer is active, **Connect** asks for the invitation code. The two instances exchange their [credentials](index.md#connection-routes), and the row shows the availability of the peer.
+
+![Add from a Rune dialog with the file nadir.toml chosen and a summary of the peer it describes](../../../assets/altar/nexus/peers-add.png)
+
+Accepting shares nothing with the peer. The operator shares a ScrollSet separately when the peer should send work back.
+
+### Refused requests
+
+| Request | Explanation shown |
+| --- | --- |
+| Name already used | Peer names are unique. The message links to the existing peer. |
+| File that is not a peer Rune | The file does not describe an A2A peer. |
+| Code used, expired, or revoked | The code no longer works. The peer's owner can make a new one. |
+| Tether device not admitted | Tether must admit the device before this route works. |
+| Peer does not answer | The peer could not be reached at this address. The code is still unused. |
 
 ## Availability
 
-**Availability** sets when this instance takes work:
+![Availability dialog with a default rule of weekday evenings and two exceptions, Juno's lab always and Studio Kade never](../../../assets/altar/nexus/peers-availability.png)
 
-- a **default** for everyone: a state chosen by hand, or rules such as **Ready** after an hour idle, or only inside time windows
-- **custom rules** for chosen peers or users, for example weekends only for one peer, **Emergency only** for another, or always for a user on a phone
+**Availability** sets when this instance takes work from peers. There is one default rule, and a peer can have its own rule, which replaces the default for that peer.
 
-A custom rule for one peer can also be set from its Inspector. The same dialog sets who may see the schedule: nobody, on request, or peers holding the `schedule:view` Sigil.
+| Rule | This instance is available |
+| --- | --- |
+| **Always** | At any time |
+| **Never** | At no time |
+| **At set times** | On chosen days and between chosen hours, in this instance's time zone |
+| **When idle** | After no local work has run for a chosen time |
 
-!!! note "Mockup needed"
-    The availability dialog with automatic default rules and three custom rules.
+Each instance evaluates its own rules and reports one word to the peer that asks: **Available** or **Unavailable**. The peer never sees the rule, the queue, active tasks, or a schedule. An answer may differ between peers, because each is asked about itself.
+
+### When Nexus asks
+
+A peer is asked only when the answer is needed:
+
+- before a workflow routes work to it
+- when the operator selects the peer or uses **Check now**
+- after a lost connection returns, if the answer is still needed
+
+Opening the list contacts nobody. An answer counts as fresh for one minute. After that, or when a peer does not answer, the status is **Unknown**. Available is not a promise: the peer decides about each task when it arrives. [Admission](index.md#admission)
 
 ## Removing a peer
 
-Removing a peer ends the link in both directions. Tasks that are not finished end as **Expired** for the sender. Graphs that use the peer show it as missing in Loom.
+![Remove Juno's lab confirmation listing what stops now, one task running here cancelled, one task sent there abandoned, and one workflow that needs the peer](../../../assets/altar/nexus/peers-remove.png)
 
-## Not yet
+**Remove** ends the link at once in both directions and needs no host approval, because it only reduces access. The confirmation first lists what stops:
 
-Advanced peer management, such as groups of peers and shared policies, is postponed for six to nine months.
+- the peer's credential, which this instance no longer accepts
+- tasks from the peer, which stop at their next action and end as **Cancelled**
+- tasks sent to the peer, which this instance cancels if it can reach the peer, and stops waiting for either way
+- Loom workflows that need the peer, which become unavailable
+
+The removal from the Codex is staged in locked mode. The row shows **Removed** and **Staged** until then, and **Discard and restore access** brings the peer back. For an unused invitation, **Revoke** does the same.
+
+## Other states
+
+| State | What Peers shows |
+| --- | --- |
+| No peers | **No peers yet**, with **Invite a peer** and **Add from a Rune**. |
+| Peer removed this instance | The peer refuses the credential. The status is **Unknown**, and the Inspector says **This peer no longer accepts the link**. |
+| Invitation code expired | The row stays **Invited**, **Checked** says **Code expired**, and **New code** makes another. |
+| Tether not running | Peers on Tether show **Unknown**, and the Inspector says that Tether is not running. |
+| Reactor unreachable | Peers keeps the last known Codex state, as in [Users](../access/users.md#other-states). |
 
 ## Open questions
 
-- How does a peer prove who it is? Is the WireGuard key its identity, also for **Direct** peers?
-- When a peer's custom availability and the default clash, which wins?
-- Which detail levels and restrictions should a schedule request offer?
-- Should one person's Sigils and availability stay the same when they use this instance directly, for example from a phone, and through their own instance over A2A?
-- Who decides that a task is urgent enough for **Emergency only**, and how is that limited?
-- Does Nexus also list instances the same owner runs on other machines, or only peers run by other owners?
+1. **Tether devices** — How do two instances exchange WireGuard keys before the first connection, and can the invitation carry them? This page assumes that Tether already admits the device.
+2. **Manual check** — Should the owners compare a short fingerprint while pairing? It is left out until there is a concrete step for the operator to follow.
+3. **Freshness** — Is one minute right for the availability answer?
+4. **Own machines** — Does Peers also list other instances of the same owner, or only those of other owners?

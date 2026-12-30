@@ -23,8 +23,9 @@ icon: material/compass-rose
 | [Portal](../covenants/40-proxy.md) | An Animator backed by a remote provider. |
 | [Reactor](../sepulcher/reactor.md) | The host service that manages Vessel and switches local model runtimes. |
 | [Updater](../covenants/25-hitl.md#decision) | The protected host tool that applies an operator-approved change to the locked Codex. Release installation uses separate authority. |
-| Rune | A TOML configuration file describing a component, such as a Portal, a Soulstone or a link to an A2A peer. |
-| [Scroll](../altar/nexus/a2a/scrolls.md) | A whole workflow that produces a result. Listed under Animators as a kind of work this instance can run, and one instance can ask another to run it over A2A. |
+| Rune | A TOML configuration file describing a component, such as a Portal, a Soulstone, or an A2A peer. |
+| [Scroll](../altar/nexus/animators/scrolls.md) | A whole workflow that produces a result. One instance can ask another to run it over A2A. |
+| [ScrollSet](../altar/nexus/animators/scrolls.md) | A named group of Scrolls that an operator can share with chosen A2A peers. |
 | [Sigil](../altar/nexus/access/sigils.md) | A named set of permissions that a user of an instance holds. A user may do whatever any of their Sigils allows. |
 | [Soulstone](../sepulcher/reactor.md#switching-soulstones) | An Animator with a locally managed runtime. |
 | Spell | One step of a Scroll, either agent work or a deterministic transformation. |
