@@ -16,7 +16,7 @@ from lychd.config.codex import Codex
 from lychd.config.settings import SettingsDocument
 from lychd.system.containers.deployment import build_deployment
 from lychd.system.containers.quadlet import QuadletWriter
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 PODMAN = shutil.which("podman")
 IMAGE = "docker.io/library/busybox:1.37"
@@ -80,7 +80,7 @@ def test_container_user_reads_only_its_own_secrets(service: str, expected: list[
         expected (list[str]): Secrets that the container must read, in name order. No other may appear.
         stored (dict[str, str]): Throwaway secrets.
     """
-    paths = SystemPaths(Path("/config"), Path("/data"), Path("/cache"))
+    paths = SystemRoots(Path("/config"), Path("/data"), Path("/cache"))
     files = QuadletWriter().render(build_deployment(Codex(SettingsDocument(), {}), paths))
     keys = [line.partition("=")[::2] for line in files[f"{service}.container"].splitlines()]
     options = [f"--userns={value}" for key, value in keys if key == "UserNS"]
