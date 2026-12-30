@@ -116,6 +116,8 @@ export function createPathsApi(scenario: Scenario, checkSave: () => void, userNa
   }
 
   return {
+    customMounts: true,
+
     async list() {
       return snapshot();
     },

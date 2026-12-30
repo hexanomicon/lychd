@@ -1,1 +1,1 @@
-"""Inspect configured Paths and Execution in Nexus."""
+"""Inspect and change configured Paths, and inspect Execution, in Nexus."""

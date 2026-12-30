@@ -26,7 +26,7 @@ def create_app() -> Litestar:
     """
     from litestar import Litestar
 
-    from lychd.config.settings import get_settings
+    from lychd.config.settings import LiveSettings
 
-    settings = get_settings()
-    return Litestar(plugins=[AppInit(settings.server, paths=settings.lychd, execution=settings.execution)])
+    live = LiveSettings()
+    return Litestar(plugins=[AppInit(live.startup.server, paths=live.current, execution=live.startup.execution)])

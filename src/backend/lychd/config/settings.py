@@ -1,11 +1,23 @@
-"""Load LychD settings and validate changes before replacing the user's TOML file."""
+"""Load LychD settings and validate changes before replacing the user's TOML file.
 
+get_settings reads the settings once. LiveSettings keeps them current while Vessel runs, and
+update_sources saves a change to the operator's shared paths.
+"""
+
+import logging
+import os
+import tomllib
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Self, override
+from threading import Lock
+from typing import Annotated, Final, Literal, Self, override
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import (
     BaseSettings,
+    EnvSettingsSource,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
     TomlConfigSettingsSource,
@@ -14,10 +26,16 @@ from pydantic_settings import (
 from lychd.config.constants import DEFAULT_SERVER_HOST
 from lychd.config.execution import ExecutionSettings
 from lychd.config.server import ServerSettings
-from lychd.config.toml import staged_toml
+from lychd.config.toml import edit_paths, staged_toml
 from lychd.config.unique import HOST_PORT, validate_unique_fields
 from lychd.system.constants import PATH_LYCHD_TOML
 from lychd.system.paths import get_config_path
+
+type CodexMode = Literal["locked", "writable"]
+CODEX_MODE_VARIABLE: Final = "LYCHD_CODEX_MODE"
+
+_LOGGER: Final = logging.getLogger(__name__)
+_SAVING: Final = Lock()
 
 
 def _require_absolute(path: Path) -> Path:
@@ -202,6 +220,25 @@ def get_settings() -> Settings:
     return Settings()
 
 
+def codex_mode() -> CodexMode:
+    """Decide whether Nexus may save to the Codex.
+
+    The choice is an environment variable, because a setting in the Codex could unlock itself.
+
+    Returns:
+        CodexMode: `writable` only if the operator asked for it and Vessel can write there.
+
+    Raises:
+        NotImplementedError: The current operating system is unsupported.
+        RuntimeError: The user's home is required but cannot be resolved.
+    """
+    if os.environ.get(CODEX_MODE_VARIABLE) != "writable":
+        return "locked"
+    # Saving replaces the file, which takes write access to its folder. The first save creates the folder.
+    folder = get_config_path().parent
+    return "writable" if not folder.exists() or os.access(folder, os.W_OK) else "locked"
+
+
 def save_settings(toml_text: str) -> None:
     """Validate and atomically replace the user's lychd.toml, preserving the supplied text.
 
@@ -213,7 +250,6 @@ def save_settings(toml_text: str) -> None:
         tomllib.TOMLDecodeError: The supplied text contains invalid TOML.
         pydantic.ValidationError: The document or its effective settings fail validation.
     """
-    # TODO(#26): Restrict active-file replacement to ReactorUpdater when it installs an approved revision (ADR 12).
     with staged_toml(get_config_path(), toml_text) as staged:
 
         class CandidateSettings(Settings):
@@ -222,3 +258,109 @@ def save_settings(toml_text: str) -> None:
             model_config = SettingsConfigDict(toml_file=staged)
 
         CandidateSettings()
+
+
+class CodexSaveError(Exception):
+    """The Codex cannot take a change. The message explains why to the operator."""
+
+
+def update_sources(change: Callable[[LychdSettings], LychdSettings]) -> None:
+    """Save a change to library_sources and work_sources, and leave the rest of lychd.toml as it is.
+
+    Args:
+        change (Callable[[LychdSettings], LychdSettings]): Returns the wanted settings for the stored ones.
+            Only the two lists are saved. An error it raises reaches the caller, and nothing is saved.
+
+    Raises:
+        CodexSaveError: The Codex is locked, overridden by the environment, invalid, or not writable.
+    """
+    if codex_mode() == "locked":
+        # TODO(#26): Stage the change under shared/ for the host to apply (ADR 12).
+        message = (
+            f"The Codex is locked. Start Vessel with {CODEX_MODE_VARIABLE}=writable "
+            "and write access to the Codex folder to save changes."
+        )
+        raise CodexSaveError(message)
+    environment = EnvSettingsSource(Settings)().get("lychd", {})
+    if not {"library_sources", "work_sources"}.isdisjoint(environment):
+        message = (
+            "Vessel's environment sets the shared paths and overrides lychd.toml, so a saved change has no effect."
+        )
+        raise CodexSaveError(message)
+
+    # Two saves at once would each start from the same file, and the second would undo the first.
+    with _SAVING:
+        file = get_config_path()
+        try:
+            # Bytes keep the line endings.
+            text = file.read_bytes().decode() if file.exists() else ""
+            stored = SettingsDocument.model_validate(tomllib.loads(text)).lychd
+        except (OSError, ValueError) as error:
+            message = "lychd.toml is invalid or cannot be read. Correct it on the host, then try again."
+            raise CodexSaveError(message) from error
+        wanted = change(stored)
+        edited = edit_paths(
+            text, "lychd", {"library_sources": wanted.library_sources, "work_sources": wanted.work_sources}
+        )
+        if edited == text:
+            return
+        try:
+            save_settings(edited)
+        except (OSError, ValueError) as error:
+            message = "Vessel could not save lychd.toml. The file is unchanged."
+            raise CodexSaveError(message) from error
+
+
+@dataclass(frozen=True, eq=False)
+class LoadedSettings:
+    """The shared paths from one reading of the settings, which equals only itself."""
+
+    lychd: LychdSettings
+    loaded_at: datetime
+
+
+class LiveSettings:
+    """Read lychd.toml again after it changes, so that a saved path or an edit by hand needs no restart."""
+
+    def __init__(self) -> None:
+        """Load the settings that Vessel starts with.
+
+        Raises:
+            OSError: The settings file cannot be read.
+            tomllib.TOMLDecodeError: The settings file has invalid TOML.
+            pydantic.ValidationError: A loaded setting fails validation.
+        """
+        self._lock = Lock()
+        # Taken before the file is read, so that a change in between is noticed later.
+        self._stamp = _config_stamp()
+        self.startup = get_settings()
+        self._loaded = LoadedSettings(self.startup.lychd, datetime.now(UTC))
+
+    def current(self) -> LoadedSettings:
+        """Return the shared paths in force.
+
+        Returns:
+            LoadedSettings: The latest valid settings. An invalid file is logged once and changes nothing.
+        """
+        with self._lock:
+            stamp = _config_stamp()
+            if stamp != self._stamp:
+                self._stamp = stamp
+                try:
+                    self._loaded = LoadedSettings(get_settings().lychd, datetime.now(UTC))
+                except (OSError, ValueError) as error:
+                    _LOGGER.warning("lychd.toml changed but is not valid. The last valid settings stay. %s", error)
+            return self._loaded
+
+
+def _config_stamp() -> tuple[int, int, int] | None:
+    """Identify the current version of lychd.toml without reading it.
+
+    Returns:
+        tuple[int, int, int] | None: File number, change time and size, or None without a file.
+    """
+    try:
+        info = get_config_path().stat()
+    except OSError:
+        return None
+    return info.st_ino, info.st_mtime_ns, info.st_size

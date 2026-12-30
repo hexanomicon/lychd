@@ -32,3 +32,4 @@ nav:
       - implementation/index.md
       - implementation/paths.md
       - implementation/access.md
+      - implementation/paths-api.md

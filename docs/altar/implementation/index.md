@@ -15,5 +15,6 @@ icon: material/hammer-wrench
 | --- | --- | --- |
 | [Paths](paths.md) | The shared layout and **Nexus › Paths** | Built on the mock API |
 | [Access](access.md) | **Nexus › Users** and **Nexus › Sigils** | Built on the mock API |
+| [Paths API](paths-api.md) | **Nexus › Paths** connected to Vessel | Step 1 built: Altar shows real data and cannot save yet |
 
 [Issue #11](https://github.com/hexanomicon/lychd/issues/11) covers the other Nexus views and personal Settings. They have no plan yet.

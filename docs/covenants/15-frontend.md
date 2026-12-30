@@ -33,12 +33,14 @@ Altar uses **SvelteKit** with Svelte 5 and strict TypeScript. The static adapter
 | `src/routes/` | One small file per page that mounts a view. |
 | `src/lib/components/` | Shared components that know nothing about any view (R1). |
 | `src/lib/state/` | Shared behavior: loading, selecting, and editing. |
-| `src/lib/api/` | The types and interfaces that views call (R2). |
+| `src/lib/api/` | The types and interfaces that views call (R2), and the client that connects them to Vessel. |
 | `src/lib/nexus/` | The Nexus views, with one folder each. |
 | `mocks/` | The mock API and its sample data (R4). |
 | `tests/` | Unit and UI tests. |
 
-The root layout passes the API to every view through Svelte’s context. It is the only app file that may import `mocks/`, and a test enforces this rule (R2, R3).
+The root layout passes the API to every view through Svelte’s context. It is the only app file that may import `mocks/`, and a test enforces this rule (R2, R3). Altar talks to Vessel by default. During development, `?mock=` in the address selects the mock API instead (R4). A build ignores it, because sample data on a security screen would look real.
+
+The API also names the views that the server cannot serve yet. Navigation shows them as unavailable.
 
 Page addresses are shorter than API addresses. The Paths view opens at `/nexus/paths`, while Vessel answers at `/nexus/sandbox/paths`, so the two cannot clash on one server.
 
@@ -50,7 +52,7 @@ Rules that give early feedback in a dialog are plain functions beside the view, 
 
 ### Permissions
 
-The API names the signed-in user and what that user may do. A view asks `can(user, permission)` before it shows an action, and a navigation item names the permission it needs. Hiding an action only spares the user a refusal, because Vessel checks every request. [Where Nexus checks them](../altar/nexus/access/sigils.md#where-nexus-checks-them)
+Until Vessel has user accounts, Altar asks for the [operator token](../altar/nexus/index.md#sandbox-api) and keeps it until the browser tab closes. The API names the signed-in user and what that user may do. A view asks `can(user, permission)` before it shows an action, and a navigation item names the permission it needs. Hiding an action only spares the user a refusal, because Vessel checks every request. [Where Nexus checks them](../altar/nexus/access/sigils.md#where-nexus-checks-them)
 
 ### Tests
 

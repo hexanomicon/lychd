@@ -44,6 +44,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/nexus/codex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status
+         * @description Show whether Nexus may save to the Codex.
+         *
+         *     Returns:
+         *         CodexStatus: The effective mode, checked for this request.
+         */
+        get: operations["getNexusCodex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nexus/sandbox/paths": {
         parameters: {
             query?: never;
@@ -53,15 +76,29 @@ export interface paths {
         };
         /**
          * Paths
-         * @description Show the configured library and workspace roots.
+         * @description Show the operator's shared paths and the ones that LychD keeps.
          *
          *     Returns:
-         *         PathsView: Paths from the active application settings.
+         *         PathsSnapshot: Every path rule in force.
          */
         get: operations["getNexusSandboxPaths"];
-        put?: never;
+        /**
+         * Share
+         * @description Share a file or folder, or change the access of a shared one.
+         *
+         *     Args:
+         *         data (JSONBody[ShareRequest]): Path on the server, with the access to give.
+         */
+        put: operations["shareNexusSandboxPath"];
         post?: never;
-        delete?: never;
+        /**
+         * Unshare
+         * @description Stop sharing a path. It stays reachable if a folder above it is shared.
+         *
+         *     Args:
+         *         path (str): Shared path, which may no longer exist. A path that is not shared changes nothing.
+         */
+        delete: operations["unshareNexusSandboxPath"];
         options?: never;
         head?: never;
         patch?: never;
@@ -126,12 +163,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** CodexStatus */
+        CodexStatus: {
+            /** @enum {string} */
+            mode: "locked" | "writable";
+            restartOnly: boolean;
+            /** @enum {string} */
+            reactor: "connected" | "unreachable" | "not-used";
+            /** Format: date-time */
+            capturedAt: string;
+        };
         /** CommandView */
         CommandView: {
             name: string;
             description: string;
             allowed: boolean;
             available: boolean;
+        };
+        /** Enforcement */
+        Enforcement: {
+            /** @enum {string} */
+            state: "verified" | "unverified" | "unavailable";
+            layers: components["schemas"]["EnforcementLayer"][];
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        /** EnforcementLayer */
+        EnforcementLayer: {
+            name: string;
+            /** @enum {string} */
+            state: "active" | "unverified" | "not-configured" | "not-used";
         };
         /** ExecutionView */
         ExecutionView: {
@@ -181,10 +242,37 @@ export interface components {
             entries: components["schemas"]["FolderEntry"][];
             truncated: boolean;
         };
-        /** PathsView */
-        PathsView: {
-            read_only: string[];
-            read_write: string[];
+        /** PathEntry */
+        PathEntry: {
+            name: string;
+            path: string;
+            resolvedPath: string;
+            /** @enum {string} */
+            owner: "operator" | "lychd";
+            /** @enum {string} */
+            access: "read-only" | "read-write" | "closed";
+            /** @enum {string} */
+            status: "active" | "missing" | "built-in";
+            mountedIn: string[];
+            usedBy: string[];
+            setting: string;
+            /** Format: date-time */
+            loadedAt: string;
+            fixedReason?: string;
+            writeProtected?: boolean;
+            warning?: string;
+        };
+        /** PathsSnapshot */
+        PathsSnapshot: {
+            home: string;
+            entries: components["schemas"]["PathEntry"][];
+            enforcement: components["schemas"]["Enforcement"];
+        };
+        /** ShareRequest */
+        ShareRequest: {
+            path: string;
+            /** @enum {string} */
+            access: "read-only" | "read-write";
         };
     };
     responses: never;
@@ -295,6 +383,27 @@ export interface operations {
             };
         };
     };
+    getNexusCodex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodexStatus"];
+                };
+            };
+        };
+    };
     getNexusSandboxPaths: {
         parameters: {
             query?: never;
@@ -311,7 +420,80 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PathsView"];
+                    "application/json": components["schemas"]["PathsSnapshot"];
+                };
+            };
+        };
+    };
+    shareNexusSandboxPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    unshareNexusSandboxPath: {
+        parameters: {
+            query: {
+                /** @description Absolute or home-relative path that is shared. */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
                 };
             };
         };

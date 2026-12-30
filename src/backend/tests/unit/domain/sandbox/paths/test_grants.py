@@ -7,7 +7,7 @@ import pytest
 from lychd.config.settings import LychdSettings
 from lychd.domain.sandbox.paths.grants import share_path, unshare_path
 from lychd.domain.sandbox.paths.guard import AccessDeniedError
-from lychd.domain.sandbox.paths.policy import AccessPolicy
+from lychd.domain.sandbox.paths.policy import AccessPolicy, AccessRoot
 
 
 @pytest.mark.unit
@@ -37,31 +37,47 @@ def test_share_directory_changes_only_the_explicit_grant(tmp_path: Path, monkeyp
 
 
 @pytest.mark.unit
-def test_share_rejects_non_directories_and_broad_grants(tmp_path: Path) -> None:
-    """Validate existence and refuse grants that cover protected directories.
+def test_share_accepts_a_single_file(tmp_path: Path) -> None:
+    """Grant one file without its directory.
 
     Args:
-        tmp_path (Path): Temporary share parent containing a protected directory and a regular file.
+        tmp_path (Path): Temporary directory containing the file.
     """
-    protected = tmp_path / "private"
-    protected.mkdir()
-    child = protected / "child"
-    child.mkdir()
     file = tmp_path / "plain.txt"
     file.touch()
-    settings = LychdSettings()
-    policy = AccessPolicy(protected=(protected,))
+    assert share_path(LychdSettings(), file, "ro", policy=AccessPolicy()).library_sources == [file.resolve()]
 
-    with pytest.raises(AccessDeniedError, match="absolute working directory"):
-        share_path(settings, "relative", "ro", policy=policy)
-    for path in (file, tmp_path / "missing"):
-        with pytest.raises(ValueError, match="existing directory"):
-            share_path(settings, path, "ro", policy=policy)
-    with pytest.raises(AccessDeniedError, match="filesystem root"):
+
+@pytest.mark.unit
+def test_share_names_the_reason_for_a_refusal(tmp_path: Path) -> None:
+    """Refuse paths that do not exist, that LychD keeps for itself, or that cover a protected directory.
+
+    Args:
+        tmp_path (Path): Temporary share parent containing a protected directory and one that LychD opens itself.
+    """
+    protected = tmp_path / "private"
+    child = protected / "child"
+    child.mkdir(parents=True)
+    own = tmp_path / "lab"
+    (own / "draft").mkdir(parents=True)
+    settings = LychdSettings()
+    policy = AccessPolicy(roots=(AccessRoot(own, "rw"),), protected=(protected,))
+
+    for raw in ("relative", "~nobody-has-this-name/x"):
+        with pytest.raises(ValueError, match="begins with ~"):
+            share_path(settings, raw, "ro", policy=policy)
+    with pytest.raises(ValueError, match="no file or folder"):
+        share_path(settings, tmp_path / "missing", "ro", policy=policy)
+    with pytest.raises(AccessDeniedError, match="whole disk"):
         share_path(settings, tmp_path.anchor, "ro", policy=policy)
-    for path in (tmp_path, protected, child):
-        with pytest.raises(AccessDeniedError, match="protected path"):
+    with pytest.raises(AccessDeniedError, match="sets the access"):
+        share_path(settings, own, "ro", policy=policy)
+    for path in (protected, child):
+        with pytest.raises(AccessDeniedError, match=r"LychD keeps .*private closed"):
             share_path(settings, path, "ro", policy=policy)
+    with pytest.raises(AccessDeniedError, match=r"contains .*private, which LychD keeps closed"):
+        share_path(settings, tmp_path, "ro", policy=policy)
+    assert share_path(settings, own / "draft", "ro", policy=policy).library_sources == [(own / "draft").resolve()]
 
 
 @pytest.mark.unit
@@ -75,7 +91,7 @@ def test_share_respects_write_protection(tmp_path: Path) -> None:
     settings = LychdSettings()
 
     assert share_path(settings, tmp_path, "ro", policy=policy).library_sources == [tmp_path.resolve()]
-    with pytest.raises(AccessDeniedError, match="protected path"):
+    with pytest.raises(AccessDeniedError, match="keeps read-only"):
         share_path(settings, tmp_path, "rw", policy=policy)
 
 

@@ -5,12 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from click import Group
     from litestar.config.app import AppConfig
 
     from lychd.config.execution import ExecutionSettings
     from lychd.config.server import ServerSettings
-    from lychd.config.settings import LychdSettings
+    from lychd.config.settings import LoadedSettings
 
 
 async def health() -> dict[str, str]:
@@ -29,14 +31,15 @@ class AppInit:
         self,
         settings: ServerSettings,
         *,
-        paths: LychdSettings | None = None,
+        paths: Callable[[], LoadedSettings] | None = None,
         execution: ExecutionSettings | None = None,
     ) -> None:
         """Store the settings for this application instance.
 
         Args:
             settings (ServerSettings): Database, logging, and web settings for Litestar.
-            paths (LychdSettings | None): Operator-approved source directories. Omission grants no file access.
+            paths (Callable[[], LoadedSettings] | None): Returns the operator's shared paths in force.
+                Omission grants no file access.
             execution (ExecutionSettings | None): Active execution settings. Omission disables commands.
         """
         self.settings = settings
@@ -57,6 +60,8 @@ class AppInit:
         Raises:
             ValueError: The database URL is invalid or uses an unsupported driver.
         """
+        from datetime import UTC, datetime
+
         from litestar import get
         from litestar.openapi.config import OpenAPIConfig
         from litestar.openapi.spec import Components
@@ -64,7 +69,8 @@ class AppInit:
         from lychd.__about__ import __version__
         from lychd.config.components import build_cors_config, build_csrf_config
         from lychd.config.execution import ExecutionSettings
-        from lychd.config.settings import LychdSettings
+        from lychd.config.settings import LoadedSettings, LychdSettings
+        from lychd.domain.altar.nexus.codex import build_codex_route
         from lychd.domain.altar.nexus.files import build_nexus_file_route
         from lychd.domain.altar.nexus.sandbox.execution.controllers import build_execution_route
         from lychd.domain.altar.nexus.sandbox.paths.controllers import build_paths_routes
@@ -88,7 +94,8 @@ class AppInit:
         app_config.csrf_config = build_csrf_config(settings.web)
 
         # Routes. Each application owns its route handlers.
-        paths = self.paths or LychdSettings()
+        nothing_shared = LoadedSettings(LychdSettings(), datetime.now(UTC))
+        paths = self.paths or (lambda: nothing_shared)
         operator_token = settings.web.nexus_operator_token
         app_config.route_handlers.extend(
             (
@@ -96,7 +103,8 @@ class AppInit:
                     health
                 ),
                 build_nexus_file_route(paths, settings.web),
-                *build_paths_routes(paths, operator_token),
+                build_codex_route(operator_token),
+                build_paths_routes(paths, operator_token),
                 build_execution_route(self.execution or ExecutionSettings(), operator_token),
             )
         )

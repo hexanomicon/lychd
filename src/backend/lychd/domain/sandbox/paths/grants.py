@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from lychd.domain.sandbox.paths.guard import AccessDeniedError, matches_path, resolve_path
 
@@ -14,60 +14,97 @@ if TYPE_CHECKING:
 
 
 def share_path(settings: LychdSettings, raw: Path | str, mode: AccessMode, *, policy: AccessPolicy) -> LychdSettings:
-    """Prepare an explicit directory grant or mode change for later activation.
+    """Prepare an explicit grant or mode change for a file or directory. Each refusal names its reason.
 
     Args:
         settings (LychdSettings): Settings from which to copy the candidate.
-        raw (Path | str): Existing absolute directory or a path beginning with an expandable tilde.
+        raw (Path | str): Existing absolute path or a path beginning with an expandable tilde.
         mode (AccessMode): Read-only (`ro`) or read-write (`rw`) access to request.
-        policy (AccessPolicy): Selected profile whose protected paths constrain the request.
+        policy (AccessPolicy): LychD's own rules. Its roots keep their access, and its protected paths stay protected.
 
     Returns:
         LychdSettings: Candidate settings. Active access still depends on the approved runtime profile.
 
     Raises:
-        AccessDeniedError: The path is relative, a filesystem root, or overlaps a protected location.
-        ValueError: The access mode is invalid or the path is not an existing directory.
-        RuntimeError: The requested home directory could not be determined.
-        OSError: The path cannot be resolved.
+        AccessDeniedError: The path is a filesystem root, one of LychD's own, or overlaps a protected location.
+        ValueError: The access mode is invalid, the path is relative, or it names no file or directory.
+        OSError: The path cannot be resolved or inspected.
     """
     if mode not in ("ro", "rw"):
         msg = "Source access must be read-only or read-write"
         raise ValueError(msg)
-    path = resolve_path(raw)
-    if not path.is_dir():
-        msg = "A shared source must be an existing directory"
+    path = _resolve_source(raw)
+    if not (path.is_dir() or path.is_file()):
+        msg = "Vessel finds no file or folder at this path."
         raise ValueError(msg)
     if path == path.parent:
-        msg = "A filesystem root cannot be shared"
+        msg = "Sharing the whole disk would remove the boundary."
         raise AccessDeniedError(msg)
-
-    denied = (*policy.protected, *policy.write_protected) if mode == "rw" else policy.protected
-    if any(
-        matches_path(root, path, conservative=True) or matches_path(path, root, conservative=True) for root in denied
-    ):
-        msg = "The proposed grant overlaps a protected path"
+    if any(matches_path(root.path, path, descendants=False, conservative=True) for root in policy.roots):
+        msg = "LychD sets the access of this path."
         raise AccessDeniedError(msg)
+    _refuse_overlap(path, policy.protected, "closed")
+    if mode == "rw":
+        _refuse_overlap(path, policy.write_protected, "read-only")
 
     return _candidate(settings, path, mode)
 
 
 def unshare_path(settings: LychdSettings, raw: Path | str) -> LychdSettings:
-    """Remove an explicit grant, allowing entries for missing directories to be removed.
+    """Remove an explicit grant, even when nothing exists at the path any more.
 
     Args:
         settings (LychdSettings): Settings from which to copy the candidate.
-        raw (Path | str): Absolute directory or a path beginning with an expandable tilde.
+        raw (Path | str): Absolute path or a path beginning with an expandable tilde.
 
     Returns:
         LychdSettings: Candidate settings with the matching rule removed. Other grants remain in effect.
 
     Raises:
-        AccessDeniedError: The path is relative.
-        RuntimeError: The requested home directory could not be determined.
+        ValueError: The path is relative.
         OSError: The path cannot be resolved.
     """
-    return _candidate(settings, resolve_path(raw), None)
+    return _candidate(settings, _resolve_source(raw), None)
+
+
+def _resolve_source(raw: Path | str) -> Path:
+    """Resolve a path as the operator wrote it.
+
+    Args:
+        raw (Path | str): Absolute path or a path beginning with an expandable tilde.
+
+    Returns:
+        Path: Canonical path, which may not exist.
+
+    Raises:
+        ValueError: The path is relative, or names an unknown home directory.
+        OSError: The path cannot be resolved.
+    """
+    try:
+        return resolve_path(raw)
+    except (AccessDeniedError, RuntimeError):
+        msg = "Use an absolute path or one that begins with ~."
+        raise ValueError(msg) from None
+
+
+def _refuse_overlap(path: Path, roots: tuple[Path, ...], rule: Literal["closed", "read-only"]) -> None:
+    """Refuse a path that lies inside a protected one or contains it.
+
+    Args:
+        path (Path): Canonical path to share.
+        roots (tuple[Path, ...]): Protected paths.
+        rule (Literal["closed", "read-only"]): What the protection means, for the message.
+
+    Raises:
+        AccessDeniedError: The path overlaps a protected one.
+    """
+    for root in roots:
+        if matches_path(root, path, conservative=True):
+            msg = f"LychD keeps {root} {rule}."
+            raise AccessDeniedError(msg)
+        if matches_path(path, root, conservative=True):
+            msg = f"This path contains {root}, which LychD keeps {rule}."
+            raise AccessDeniedError(msg)
 
 
 def _candidate(settings: LychdSettings, path: Path, mode: AccessMode | None) -> LychdSettings:
@@ -75,7 +112,7 @@ def _candidate(settings: LychdSettings, path: Path, mode: AccessMode | None) -> 
 
     Args:
         settings (LychdSettings): The original settings, preserved for the caller.
-        path (Path): Canonical source directory to update.
+        path (Path): Canonical source to update.
         mode (AccessMode | None): The requested mode, or None to remove the source.
 
     Returns:
@@ -95,7 +132,7 @@ def _same_root(root: Path, path: Path) -> bool:
 
     Args:
         root (Path): Source as stored in settings.
-        path (Path): Canonical directory requested by the caller.
+        path (Path): Canonical path requested by the caller.
 
     Returns:
         bool: Whether the two roots resolve to the same path components.
