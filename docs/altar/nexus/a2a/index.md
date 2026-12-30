@@ -27,7 +27,7 @@ A2A never forwards a provider account, a human subscription, or this instance's 
 
 | Crosses | Stays private |
 | --- | --- |
-| The names of shared [ScrollSets](../animators/scrolls.md), and each Scroll's name, summary, inputs, and outputs | The steps of a Scroll, its prompts, models, Animators, and tools |
+| The names of shared [Shelves](../animators/scrolls.md), and each Scroll's name, revision, summary, inputs, and outputs | The steps of a Scroll, its prompts, models, Animators, and tools |
 | **Available** or **Unavailable** | The rules behind it, the queue, active tasks, and the schedule |
 | One task's inputs, deadline, ETA, progress, and result | Other tasks, files, users, and Sigils |
 
@@ -45,30 +45,31 @@ Each peer uses one route. An instance with a public endpoint can still use Tethe
 
 The proposal is one **peer credential** for both routes. Each instance issues a long random secret to the other when they first connect. The caller sends it with every request, and the receiver keeps only its hash. The credential stays outside the Codex, like the sign-in credentials of [users](../access/index.md#users-and-sigils), and Nexus never shows it.
 
-Reaching Vessel is never enough. Tether can prove which device is connected but not which service on it is calling, so Vessel checks the credential there too. This follows the [VPN decision](../../../covenants/39-vpn.md#requirements), which asks the service to authenticate its caller.
+Reaching Vessel is never enough. Tether can prove which device is connected but not which service on it is calling, so Vessel checks the credential there too. The instances learn each other's WireGuard public keys from the [Runes they exchange](peers.md#exchanging-tether-keys). This follows the [VPN decision](../../../covenants/39-vpn.md#requirements), which asks the service to authenticate its caller.
 
 ## Who may change A2A
 
-A peer is not a [user](../access/index.md#users-and-sigils) and holds no Sigil. What it may run comes only from the ScrollSets shared with it.
+A peer is not a [user](../access/index.md#users-and-sigils) and holds no Sigil. What it may run comes only from the Shelves shared with it.
 
 | Action | Permission |
 | --- | --- |
 | View Peers and Scrolls | **View Nexus** |
-| Invite, add, edit, or remove a peer, set availability, and change or share a ScrollSet | **Edit A2A** |
+| Invite, add, edit, or remove a peer, set availability, and change or share a Shelf | **Edit A2A** |
 | Edit the workflow behind a Scroll | **Edit workflows**, in Loom |
 
 A user can share only Scrolls that the user may run. Sharing therefore never gives a peer more than the acting user has, the same rule as for [giving a Sigil](../access/sigils.md#who-may-give-a-sigil).
 
 ## Saving
 
-Peers, ScrollSets, and availability are Codex edits that follow [Saving changes](../index.md#saving-changes). As in [Access](../access/index.md#changing-access), a reduction takes effect at once and an addition waits.
+Peers and Shelves are Codex edits that follow [Saving changes](../index.md#saving-changes). As in [Access](../access/index.md#changing-access), a reduction takes effect at once and an addition waits.
 
 | Change | Takes effect |
 | --- | --- |
-| Remove a peer, stop sharing a set, or take a Scroll out of a shared set | At once. The matching Codex edit is staged. |
-| Decline an invitation, or revoke an unused invitation code | At once. No Codex edit is needed. |
-| Add a peer, share a set, or add a Scroll to a shared set | When the Codex change takes effect |
-| Change an availability rule | When the Codex change takes effect |
+| Remove a peer, stop sharing a Shelf, or take a Scroll off a shared Shelf | At once. The matching Codex edit is staged. |
+| Decline a received invitation | At once. It is not in the Codex yet. |
+| Add a peer, share a Shelf, or add a Scroll to a shared Shelf | When the Codex change takes effect |
+
+How a change of [availability](peers.md#availability) and a revoked invitation take effect is an [open question](#open-questions).
 
 ## Admission
 
@@ -77,7 +78,7 @@ Availability is a hint. The receiver decides only when a real task arrives, usin
 | Check | Question |
 | --- | --- |
 | Caller | Does the credential belong to a connected peer, on the route set for it? |
-| Scroll | Is the Scroll in a set shared with this peer? |
+| Scroll | Is the requested revision of the Scroll on a Shelf shared with this peer? |
 | Availability | Do the rules for this peer allow work now? |
 | Inputs | Do the inputs match what the Scroll accepts? |
 | Capacity | Can the Animators it needs finish it before the deadline? |
@@ -118,7 +119,9 @@ A lost reply must not make two peers do the same work. The sender gives each tas
 
 ## Open questions
 
-1. **Protocol** — How do the peer credential, the task ID, and the states map to the [A2A protocol](https://a2a-protocol.org/)? Its public Agent Card should carry only what a stranger may know, never the ScrollSets. The [A2A decision](../../../covenants/26-a2a.md) should settle this.
-2. **Credential rotation** — When does a peer credential expire, and can two instances replace it without a new invitation?
-3. **Silent peers** — Is waiting for the deadline acceptable for urgent work, or may the operator accept the risk of doing it twice?
-4. **Decline reasons** — Should a peer learn whether a retry could help, for example that the inputs were wrong?
+1. **Reducing availability** — Should a stricter availability rule, such as **Never** for one peer, take effect at once like other reductions, or wait for the host in locked mode? Waiting would mean that the instance keeps taking work the operator wants to stop.
+2. **Revoking an invitation** — Does revoking an unused invitation only cancel its code, or does it also stage the removal of the peer from the Codex?
+3. **Protocol** — How do the peer credential, the task ID, and the states map to the [A2A protocol](https://a2a-protocol.org/)? Its public Agent Card should carry only what a stranger may know, never the Shelves. The [A2A decision](../../../covenants/26-a2a.md) should settle this.
+4. **Credential rotation** — When does a peer credential expire, and can two instances replace it without a new invitation?
+5. **Silent peers** — Is waiting for the deadline acceptable for urgent work, or may the operator accept the risk of doing it twice?
+6. **Decline reasons** — Should a peer learn whether a retry could help, for example that the inputs were wrong?
