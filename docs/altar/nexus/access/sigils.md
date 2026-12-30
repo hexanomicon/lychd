@@ -82,8 +82,10 @@ In a custom Sigil, a minor permission nests under its major one: **View projects
 | [Execution](../sandbox/execution.md) | **View Nexus** | **Edit sandbox** |
 | [Soulstones](../animators/soulstones.md) | **View Nexus** | **Edit Animators** to edit a Rune, **Switch Soulstones** to switch or stop, and **Force switch** for **Interrupt active work** |
 | [Portals](../animators/portals.md) | **View Nexus** | **Edit Animators** |
+| [Scrolls](../animators/scrolls.md) | **View Nexus** | **Edit A2A** |
 | [Users](users.md) | **Manage access** | **Manage access** |
 | Sigils | **View Nexus** | **Manage access** |
+| [Peers](../a2a/peers.md) | **View Nexus** | **Edit A2A** |
 
 A view hides an action that the user may not take, and Vessel checks the permission again when the request arrives. Hiding a button only spares the user a refusal.
 

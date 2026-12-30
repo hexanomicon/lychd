@@ -9,7 +9,7 @@ icon: material/lightning-bolt-outline
 > _No spark answers until it is bound and named._
 
 !!! summary "Introduction"
-    An Animator is a source of model work that LychD can call. A [Soulstone](soulstones.md) runs a model on this machine, and LychD can start, stop, and switch it. A [Portal](portals.md) calls a model at a remote provider, which LychD can reach but not control. Nexus shows the two kinds in separate views that share the readiness labels and saving rules described here.
+    An Animator is a source of model work that LychD can call. A [Soulstone](soulstones.md) runs a model on this machine, and LychD can start, stop, and switch it. A [Portal](portals.md) calls a model at a remote provider, which LychD can reach but not control. Nexus shows the two kinds in separate views that share the readiness labels and saving rules described here. [Scrolls](scrolls.md), the third view, groups the workflows that Animators run so that they can be shared with peers.
 
 !!! note "Design draft"
     The mockups show the planned views. Today LychD defines the Animator Rune schemas but loads no Rune and serves no Animator endpoint. See [Current API](#current-api) for what exists now.

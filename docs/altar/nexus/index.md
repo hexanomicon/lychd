@@ -1,6 +1,6 @@
 ---
 title: Nexus
-description: The operator’s view of a Vessel instance, its security status, and the entry to Sandbox, Animators, and Access.
+description: The operator’s view of a Vessel instance, its security status, and the entry to Sandbox, Animators, Access, and A2A.
 icon: material/lan
 ---
 
@@ -9,11 +9,11 @@ icon: material/lan
 > _Know what the host permits._
 
 !!! summary "Introduction"
-    Nexus is the operator’s view of a Vessel instance. It shows the active settings and which protections the host has verified. [Sandbox](sandbox/index.md) covers the folders and commands that Vessel and its jobs may use, [Animators](animators/index.md) the models that can answer, and [Access](access/index.md) the people who can use the instance.
+    Nexus is the operator’s view of a Vessel instance. It shows the active settings and which protections the host has verified. [Sandbox](sandbox/index.md) covers the folders and commands that Vessel and its jobs may use, [Animators](animators/index.md) the models that can answer and the Scrolls that can be shared, [Access](access/index.md) the people who can use the instance, and [A2A](a2a/index.md) the instances of other owners it works with.
 
 ## Saving changes
 
-Every edit in Sandbox, Animators, and Access is a Codex edit, so the [configuration mode](../../covenants/12-configuration.md#configuration-modes) decides what saving does. Each section adds only its own exceptions.
+Every edit in Sandbox, Animators, Access, and A2A is a Codex edit, so the [configuration mode](../../covenants/12-configuration.md#configuration-modes) decides what saving does. Each section adds only its own exceptions.
 
 | Codex mode | What saving does | What the row shows |
 | --- | --- | --- |

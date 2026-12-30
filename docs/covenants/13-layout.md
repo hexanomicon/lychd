@@ -39,6 +39,7 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 | --- | --- | --- |
 | Codex | `runes/animators/soulstones/`, `runes/animators/portals/` | Local and remote Animator definitions |
 | Codex | `runes/access/users/`, `runes/access/sigils/` | User and Sigil definitions |
+| Codex | `runes/a2a/peers/`, `runes/shelves/` | A2A peers and the Scrolls shared with them |
 | Crypt | `lab/`, `core/`, `compositions/` | Working files, editable source mirror, installed Compositions |
 | Crypt | `reactor/policy.toml` | The operator's [approvals](../sepulcher/extensions/runes.md#approvals) for bind, which no container can change |
 | Crypt | `postgres/data/` | Host folder bind-mounted as the data directory of the LychD-managed PostgreSQL container |
