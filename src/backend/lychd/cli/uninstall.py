@@ -26,17 +26,15 @@ if TYPE_CHECKING:
 @click.option("--keep-config", is_flag=True, help="Keep lychd.toml, the Runes and the bind approvals.")
 @click.option("--keep-core", is_flag=True, help="Keep the editable source mirror.")
 @click.option("--keep-database", is_flag=True, help="Keep the PostgreSQL data.")
+@click.option("--keep-lab", is_flag=True, help="Keep the working files in lab/.")
 @click.option("--keep-snapshots", is_flag=True, help="Keep the database snapshots.")
-@click.option("--delete-lab", is_flag=True, help="Also delete the working files in lab/, which are kept by default.")
-def uninstall(*, yes: bool, delete_lab: bool, **keep: bool) -> None:
-    """Unregister the services and delete LychD's files, including the database and configuration.
+def uninstall(*, yes: bool, **keep: bool) -> None:
+    """Unregister the services and delete LychD's files, including the database, configuration and working files in lab/.
 
-    The working files in lab/, Podman secrets, images, external databases and files that LychD does not
-    manage stay in place. Nothing changes while LychD is running.
+    Podman secrets, images, external databases and files that LychD does not manage stay in place. Nothing changes while LychD is running.
 
     Args:
         yes (bool): Skip the confirmation.
-        delete_lab (bool): Delete the working files too.
         keep (bool): One flag per group of files to keep.
 
     Raises:
@@ -60,10 +58,7 @@ def uninstall(*, yes: bool, delete_lab: bool, **keep: bool) -> None:
     filesystem = default_filesystem()
     private = roots.data / PATH_REACTOR_DIR
     scopes = {UninstallScope(name.removeprefix("keep_")) for name, chosen in keep.items() if chosen}
-    chosen_flags = {**keep, "delete_lab": delete_lab, "yes": yes}
-    options = [f"--{name.replace('_', '-')}" for name, chosen in chosen_flags.items() if chosen]
-    if not delete_lab:
-        scopes.add(UninstallScope.LAB)
+    options = [f"--{name.replace('_', '-')}" for name, chosen in {**keep, "yes": yes}.items() if chosen]
 
     registrar = SystemdRegistrar(roots.config.parent)
     registrations = _registrations(registrar)

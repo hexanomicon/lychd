@@ -21,4 +21,4 @@ The [platform registration adapter](08-services.md#integration) handles the OS-s
 
 The [declared layout](13-layout.md#shared-layout) identifies the managed files. Uninstall checks the paths on disk instead of a record of what install created, so a database restored by the operator still belongs to the deployment.
 
-By default, uninstall removes the managed installation, including the database and configuration, and keeps the operator’s working files in `lab/`. [Uninstalling](../summoning.md#uninstalling) lists the flags and safety checks.
+By default, uninstall removes the managed installation, including the database, the configuration and the operator’s working files in `lab/`. [Uninstalling](../summoning.md#uninstalling) lists the flags and safety checks.

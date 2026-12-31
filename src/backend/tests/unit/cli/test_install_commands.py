@@ -126,21 +126,21 @@ def registrar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeRegistrar:
 
 
 def test_clean_reinstall(roots: paths.SystemRoots, registrar: FakeRegistrar) -> None:
-    """Keep only lab/ by default, then install again.
+    """Keep only lab/ with --keep-lab, install again, then remove everything by default.
 
     Args:
         roots (paths.SystemRoots): Installed roots.
         registrar (FakeRegistrar): Registered services.
     """
     runner = CliRunner()
-    result = runner.invoke(commands.cli, ["uninstall"], input="y\n")
+    result = runner.invoke(commands.cli, ["uninstall", "--keep-lab"], input="y\n")
     assert result.exit_code == 0, result.output
     assert not registrar.directory.exists()
     assert not roots.config.exists()
     assert list(roots.data.iterdir()) == [roots.data / "lab"]
 
     assert runner.invoke(commands.cli, ["install"]).exit_code == 0
-    assert runner.invoke(commands.cli, ["uninstall", "--yes", "--delete-lab"]).exit_code == 0
+    assert runner.invoke(commands.cli, ["uninstall", "--yes"]).exit_code == 0
     assert not roots.data.exists()
     again = runner.invoke(commands.cli, ["uninstall"])
     assert again.exit_code == 0

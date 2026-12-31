@@ -44,7 +44,7 @@ If the configuration is invalid, bind prints `Nothing was changed.` followed by 
 ## Uninstalling
 
 !!! warning "Default removal"
-    `lychd uninstall` deletes the local database, its snapshots and the configuration unless a flag keeps them.
+    `lychd uninstall` deletes the local database, its snapshots, the configuration and the working files in `lab/` unless a flag keeps them.
 
 The command refuses to run while LychD services are running, even if their Quadlet files are gone. It lists every path with its file count and estimated size, asks for confirmation, unregisters the services and then deletes the files. If the services cannot be unregistered, no files are deleted.
 
@@ -52,8 +52,8 @@ The command refuses to run while LychD services are running, even if their Quadl
 | --- | --- |
 | `--keep-database`, `--keep-snapshots` | Keep the PostgreSQL data or its snapshots |
 | `--keep-config` | Keep `lychd.toml`, the Runes and the bind approvals in `reactor/policy.toml` |
+| `--keep-lab` | Keep the working files in `lab/` |
 | `--keep-cache`, `--keep-compositions`, `--keep-core` | Keep the named folder |
-| `--delete-lab` | Also delete the working files in `lab/`, which stay by default |
 | `--yes` | Skip the confirmation, but no safety check |
 
 Podman secrets and images, external databases and files that LychD does not manage always stay. The Codex, Crypt and cache roots are removed only when empty.
