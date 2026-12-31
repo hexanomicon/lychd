@@ -38,7 +38,7 @@ def test_external_worker_probe(postgres: str, tmp_path: Path) -> None:
         **os.environ,
         "HOME": str(tmp_path),
         "USERPROFILE": str(tmp_path),
-        "APPDATA": str(tmp_path),
+        "WIN_PD_OVERRIDE_APPDATA": str(tmp_path),
         "XDG_CONFIG_HOME": str(tmp_path),
         "SERVER__DATABASE__PROFILE": "postgres",
         "SERVER__DATABASE__URL": postgres,

@@ -22,7 +22,7 @@ from lychd.system.containers.definitions import (
     PublishedPort,
     SecretFile,
 )
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 NETWORK: Final = APP_NAME
 VESSEL_ID: Final = f"{APP_NAME}-vessel"
@@ -76,12 +76,12 @@ def soulstone_id(name: str) -> str:
     return f"{APP_NAME}-soulstone-{name}"
 
 
-def build_deployment(codex: Codex, paths: SystemPaths) -> Deployment:
+def build_deployment(codex: Codex, paths: SystemRoots) -> Deployment:
     """Describe every managed container declared by the Codex.
 
     Args:
         codex (Codex): Validated settings and runes.
-        paths (SystemPaths): Host directories. Vessel mounts the configuration directory.
+        paths (SystemRoots): Host directories. Vessel mounts the configuration directory.
 
     Returns:
         Deployment: The services in start order, with notes for the operator.
@@ -256,11 +256,11 @@ def _postgres(database: DatabaseSettings, data_dir: Path) -> ContainerService:
     )
 
 
-def _codex_mount(paths: SystemPaths) -> Mount:
+def _codex_mount(paths: SystemRoots) -> Mount:
     """Mount the Codex read-only, the locked mode in the Configuration covenant.
 
     Args:
-        paths (SystemPaths): Host directories, including the Codex.
+        paths (SystemRoots): Host directories, including the Codex.
 
     Returns:
         Mount: The Codex where Vessel's image looks for it.
@@ -290,14 +290,14 @@ def _client_environment(role: str, secret: SecretFile) -> dict[str, str]:
     }
 
 
-def _migrate(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
+def _migrate(settings: SettingsDocument, paths: SystemRoots) -> ContainerService:
     """Describe the job that migrates the database.
 
     Nothing starts it automatically. Once the database exists, only this job needs the table owner's password.
 
     Args:
         settings (SettingsDocument): Supplies Vessel's image, which holds the migrations.
-        paths (SystemPaths): Host directories, including the Codex.
+        paths (SystemRoots): Host directories, including the Codex.
 
     Returns:
         ContainerService: A one-shot container that needs PostgreSQL.
@@ -318,14 +318,14 @@ def _migrate(settings: SettingsDocument, paths: SystemPaths) -> ContainerService
     )
 
 
-def _vessel(settings: SettingsDocument, paths: SystemPaths) -> ContainerService:
+def _vessel(settings: SettingsDocument, paths: SystemRoots) -> ContainerService:
     """Describe Vessel's container.
 
     Library and work directories keep their host paths, so paths in lychd.toml mean the same thing inside.
 
     Args:
         settings (SettingsDocument): Server, database and workspace settings.
-        paths (SystemPaths): Host directories, including the Codex.
+        paths (SystemRoots): Host directories, including the Codex.
 
     Returns:
         ContainerService: Vessel published on host loopback at server.port.

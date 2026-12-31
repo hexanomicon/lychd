@@ -1,6 +1,6 @@
 ---
 title: Packaging
-description: Installer responsibilities for registering services and the outstanding decisions about removing a deployment.
+description: How the installer identifies its services and files, and what removing a deployment deletes by default.
 icon: material/package-variant-closed
 ---
 
@@ -17,10 +17,8 @@ icon: material/package-variant-closed
 
 ## Decision
 
-The [platform registration adapter](08-services.md#integration) handles the OS-specific registrations and paths. Service IDs cover the registration part of R1. Ownership tracking for protected files remains open.
+The [platform registration adapter](08-services.md#integration) handles the OS-specific registrations and paths. Service IDs cover the registration part of R1.
 
-Data retention on uninstall is a product decision shared across platforms.
+The [declared layout](13-layout.md#shared-layout) identifies the managed files. Uninstall checks the paths on disk instead of a record of what install created, so a database restored by the operator still belongs to the deployment.
 
-## Open questions
-
-Which files and volumes should uninstall retain by default, and how should the operator explicitly request their removal?
+By default, uninstall removes the managed installation, including the database, the configuration and the operator’s working files in `lab/`. [Uninstalling](../summoning.md#uninstalling) lists the flags and safety checks.

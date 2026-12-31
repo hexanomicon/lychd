@@ -21,7 +21,7 @@ icon: material/file-tree
 
 ### User directories
 
-Keeping rebuildable artifacts under a separate cache root satisfies R2. The table shows the default roots returned by the resolver for the current user. Linux honors absolute XDG overrides. Windows uses the user's roaming and local AppData locations. For a machine service, the installer records which deployment directories it serves.
+Keeping rebuildable artifacts under a separate cache root satisfies R2. The table shows the default roots returned by the resolver for the current user. Windows uses the user's roaming and local AppData locations. For a machine service, the installer records which deployment directories it serves.
 
 | Root | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Keeping rebuildable artifacts under a separate cache root satisfies R2. The tabl
 | Local data (Crypt) | `~/.local/share/lychd` | `~/Library/Application Support/lychd` | `%LOCALAPPDATA%\lychd` |
 | Cache | `~/.cache/lychd` | `~/Library/Caches/lychd` | `%LOCALAPPDATA%\lychd\Cache` |
 
-On macOS, Codex and Crypt share an Application Support directory. On Windows, the database and workspace stay local even when the user’s settings roam. [XDG base directories](https://specifications.freedesktop.org/basedir/latest/) · [Apple Library directories](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) · [Windows known folders](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
+`platformdirs` resolves these locations. On Linux and macOS, an absolute `XDG_CONFIG_HOME`, `XDG_DATA_HOME` or `XDG_CACHE_HOME` replaces the default. On macOS, Codex and Crypt share an Application Support directory by default. On Windows, the database and workspace stay local even when the user’s settings roam. [XDG base directories](https://specifications.freedesktop.org/basedir/latest/) · [Apple Library directories](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html) · [Windows known folders](https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid)
 
 ### Shared layout
 
@@ -47,7 +47,11 @@ The resolver locates `lychd.toml` and `runes/` under Codex. The table gives the 
 
 Changing how Vessel runs can reuse the same workspace and database endpoint. Moving PostgreSQL itself can reuse its data directory if the old server has stopped, the new server can access the complete cluster, and its version and storage format are compatible. For example, a server on another machine may need a [backup and restore](07-snapshots.md#decision) to move data out of a volume inside Podman Machine.
 
-For R1, `lychd.system.constants` defines shared relative paths as `PATH_*` constants typed `Final[Path]`. Derive child paths from their parents, such as `PATH_RUNES_DIR`. Platform modules supply the OS defaults. `get_paths()` resolves the user’s roots at call time and returns a `SystemPaths` instance that also provides the settings file and runes directory paths.
+For R1, `lychd.system.constants` defines shared relative paths as `PATH_*` constants typed `Final[Path]`. Derive child paths from their parents, such as `PATH_RUNES_DIR`. `get_paths()` resolves the user’s roots at call time and returns a `SystemRoots` instance that also provides the settings file and runes directory paths.
+
+`lychd.system.layout.LAYOUT` lists the managed folders. Each entry names its root, relative path and uninstall scope. [`lychd status`](../summoning.md#checking-the-folders) compares the list with the disk.
+
+`LayoutService`, install and uninstall access the disk through the `Filesystem` interface in `lychd.system.layout.filesystems`. `default_filesystem()` picks the adapter for the platform. The generic adapter creates regular directories, and the Linux adapter adds mounts, filesystem types and Btrfs subvolumes. Support for another platform’s storage needs a new adapter.
 
 ### Protected installation
 

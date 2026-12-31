@@ -1,18 +1,15 @@
 """Resolve LychD paths for the current host without creating them."""
 
-import os
-import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from platformdirs import PlatformDirs
+
 from lychd.config.constants import APP_NAME
 from lychd.system.constants import PATH_LYCHD_TOML, PATH_POLICY_TOML, PATH_RUNES_DIR
-from lychd.system.linux import constants as linux
-from lychd.system.macos import constants as macos
-from lychd.system.windows import constants as windows
 
 
-class SystemPaths(NamedTuple):
+class SystemRoots(NamedTuple):
     """Application-specific directories for one user.
 
     Attributes:
@@ -53,53 +50,23 @@ class SystemPaths(NamedTuple):
         return self.data / PATH_POLICY_TOML
 
 
-def _base_dir(variable: str, fallback: Path) -> Path:
-    """Resolve an absolute environment override or a home-relative default.
-
-    Args:
-        variable (str): Environment variable that can override the default with an absolute path.
-        fallback (Path): Default path relative to the user's home.
-
-    Returns:
-        Path: The absolute override, or the user's home joined with the fallback.
-
-    Raises:
-        RuntimeError: No absolute override is set and the user's home cannot be resolved.
-    """
-    value = os.environ.get(variable)
-    # A relative override would tie the installation to the working directory.
-    if value and Path(value).is_absolute():
-        return Path(value)
-    return Path.home() / fallback
-
-
-def get_paths() -> SystemPaths:
+def get_paths() -> SystemRoots:
     """Resolve paths for the running platform without creating them.
 
+    Absolute XDG variables take precedence on Linux and macOS. Relative ones are ignored, because they
+    would tie the installation to the working directory.
+
     Returns:
-        SystemPaths: The config, data, and cache directories for the current user. On macOS,
-            config and data share the application support directory.
+        SystemRoots: The config, data, and cache directories for the current user. On macOS,
+            config and data share the application support directory by default.
 
     Raises:
-        NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
-    if sys.platform == "linux":
-        return SystemPaths(
-            _base_dir("XDG_CONFIG_HOME", linux.CONFIG_HOME) / APP_NAME,
-            _base_dir("XDG_DATA_HOME", linux.DATA_HOME) / APP_NAME,
-            _base_dir("XDG_CACHE_HOME", linux.CACHE_HOME) / APP_NAME,
-        )
-    if sys.platform == "darwin":
-        home = Path.home()
-        support = home / macos.APPLICATION_SUPPORT / APP_NAME
-        return SystemPaths(support, support, home / macos.CACHES / APP_NAME)
-    if sys.platform == "win32":
-        roaming = _base_dir("APPDATA", windows.ROAMING_APP_DATA) / APP_NAME
-        local = _base_dir("LOCALAPPDATA", windows.LOCAL_APP_DATA) / APP_NAME
-        return SystemPaths(roaming, local, local / windows.CACHE_DIR)
-    msg = f"Unsupported platform: {sys.platform}"
-    raise NotImplementedError(msg)
+    # On Windows, settings may roam between machines while the database and workspace stay local.
+    config = PlatformDirs(APP_NAME, appauthor=False, roaming=True).user_config_path
+    local = PlatformDirs(APP_NAME, appauthor=False)
+    return SystemRoots(config, local.user_data_path, local.user_cache_path)
 
 
 def get_config_dir() -> Path:
@@ -109,7 +76,6 @@ def get_config_dir() -> Path:
         Path: The current user's platform-specific LychD configuration directory.
 
     Raises:
-        NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
     return get_paths().config
@@ -122,7 +88,6 @@ def get_config_path() -> Path:
         Path: The path to lychd.toml in the user's configuration directory, which may not exist yet.
 
     Raises:
-        NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
     return get_paths().config_file
@@ -135,7 +100,6 @@ def get_runes_dir() -> Path:
         Path: The runes subdirectory of the user configuration directory, which may not exist yet.
 
     Raises:
-        NotImplementedError: The current operating system is unsupported.
         RuntimeError: The user's home is required but cannot be resolved.
     """
     return get_paths().runes_dir

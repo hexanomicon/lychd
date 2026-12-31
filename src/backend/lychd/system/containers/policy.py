@@ -16,7 +16,7 @@ from lychd.config.server import ServerSettings
 from lychd.config.settings import LychdSettings
 from lychd.system.containers.deployment import soulstone_mounts
 from lychd.system.linux.constants import QUADLET_SEARCH_DIR
-from lychd.system.paths import SystemPaths
+from lychd.system.paths import SystemRoots
 
 # SELinux labels change neither the content nor the owner of a folder. Other options, such as U, do.
 _LABELS: Final = {"z", "Z"}
@@ -79,12 +79,12 @@ class _Folder(NamedTuple):
     read_only: bool
 
 
-def check_policy(codex: Codex, paths: SystemPaths) -> list[str]:
+def check_policy(codex: Codex, paths: SystemRoots) -> list[str]:
     """Find everything in the Codex that the operator has not approved.
 
     Args:
         codex (Codex): Settings and runes to check.
-        paths (SystemPaths): Host directories, including the one with policy.toml.
+        paths (SystemRoots): Host directories, including the one with policy.toml.
 
     Returns:
         list[str]: One message per problem, naming the setting and the approval it needs. An unreadable
@@ -207,12 +207,12 @@ def _unapproved_folders(folders: list[_Folder], policy: Policy) -> list[tuple[st
     ]
 
 
-def _exposed(folders: list[_Folder], paths: SystemPaths) -> list[str]:
+def _exposed(folders: list[_Folder], paths: SystemRoots) -> list[str]:
     """Find mounts that would let a container approve its own requests, even if the operator allowed them.
 
     Args:
         folders (list[_Folder]): Folders that the Codex asks for.
-        paths (SystemPaths): Host directories that hold the policy and the service files.
+        paths (SystemRoots): Host directories that hold the policy and the service files.
 
     Returns:
         list[str]: One message per mount and protected folder.

@@ -942,6 +942,7 @@ name = "lychd"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
+    { name = "platformdirs" },
     { name = "structlog" },
 ]
 
@@ -1010,6 +1011,7 @@ requires-dist = [
     { name = "litestar-granian", marker = "extra == 'server'", specifier = ">=0.17.0" },
     { name = "litestar-queues", extras = ["advanced-alchemy"], marker = "extra == 'server'", specifier = ">=0.16.2,<0.17" },
     { name = "pgvector", marker = "extra == 'server'", specifier = ">=0.5.1" },
+    { name = "platformdirs", specifier = ">=4.16.0" },
     { name = "pydantic", marker = "extra == 'server'", specifier = ">=2.14.3" },
     { name = "pydantic-ai-slim", extras = ["logfire", "openai"], marker = "extra == 'server'", specifier = "==2.77.0" },
     { name = "pydantic-settings", extras = ["toml"], marker = "extra == 'server'", specifier = ">=2.16.2" },
@@ -1602,6 +1604,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f8/23/96aa38899fbf8e103766db608d6e42acac269a96e08f3003fe9da3396fed/pgvector-0.5.1.tar.gz", hash = "sha256:94998a54b801b1075d623b8fa677fcb8210a7977b88f8e2203ab115c155af2e4", size = 35714, upload-time = "2026-10-09T01:50:22.779Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a2/8d/a9c2a531da0ebb54b4a7174450e8534a39db112a141ae3a437de28420111/pgvector-0.5.1-py3-none-any.whl", hash = "sha256:ec5bcd5ffaefe6ecb2dcc9564ca921d284564b969183bc837a144604773af8ea", size = 31056, upload-time = "2026-10-09T01:50:21.614Z" },
+]
+
+[[package]]
+name = "platformdirs"
+version = "4.16.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/8d/c3b0840a40572d99481fdec63432d5c628be59b9757f1c94252c6196a8b6/platformdirs-4.16.0.tar.gz", hash = "sha256:95b650a05a7ff99a7b1dc618e19ae3fd4711431d0bd42fef3ece7d4014b6a2ef", size = 90767, upload-time = "2026-12-18T00:04:30.806Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f3/6a/0fa5bfa0587d7d9285b6d07bfbd1b27bd73cfd934119bd58998e77550c4d/platformdirs-4.16.0-py3-none-any.whl", hash = "sha256:b1e850499b77dd0c1d949a34c72f54efa964c59e66eb94bcc9ea05ceeb33dc18", size = 95660, upload-time = "2026-12-18T00:04:29.487Z" },
 ]
 
 [[package]]

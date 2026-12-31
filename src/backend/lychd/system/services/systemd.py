@@ -183,6 +183,22 @@ class SystemdRegistrar(ServiceRegistrar):
                 self._run(["reset-failed", *stopping, *removed])
         return plan
 
+    def running_containers(self) -> list[str]:
+        """List LychD's running services, including any whose Quadlet file is gone.
+
+        systemd keeps running a service after its file is deleted, until the service stops.
+
+        Returns:
+            list[str]: Unit names. The network is left out, because it outlives its containers.
+
+        Raises:
+            RegistrationError: The user manager cannot be reached.
+        """
+        states = "--state=active,activating,reloading,deactivating"
+        output = self._run(["list-units", "--plain", "--no-legend", states, f"{APP_NAME}-*.service"])
+        names = [line.split()[0] for line in output.splitlines() if line.strip()]
+        return [name for name in names if name != service_name(f"{APP_NAME}.network")]
+
     def _registered(self) -> dict[str, str]:
         """Read the Quadlets currently in the managed directory.
 

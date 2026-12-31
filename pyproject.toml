@@ -28,7 +28,7 @@ classifiers = [
 ]
 
 # The base install contains the CLI.
-dependencies = ["click>=8.1.0", "structlog>=24.4.0"]
+dependencies = ["click>=8.1.0", "platformdirs>=4.16.0", "structlog>=24.4.0"]
 
 [project.optional-dependencies]
 # Install the daemon dependencies with lychd[server].
